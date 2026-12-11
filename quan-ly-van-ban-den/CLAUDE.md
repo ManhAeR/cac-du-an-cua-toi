@@ -1,0 +1,24 @@
+## Project-Specific Guidelines
+
+Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (không cần Internet, không gửi dữ liệu ra ngoài).
+
+### Cấu trúc
+- `src/Server.cs` — toàn bộ máy chủ trong một file C# (.NET Framework 4.5+): HTTP server tự viết, SQLite qua P/Invoke `winsqlite3.dll` (lớp `Db`), khay hệ thống (WinForms), launcher.
+- `src/build.bat` — biên dịch `VanBanDen.exe` bằng `csc.exe` có sẵn trong Windows. Tắt máy chủ trước khi build.
+- `www/` — giao diện tĩnh (HTML/CSS/JS thuần, không có bước build). `www/index.html` là ứng dụng chính. `www/khung/index.html` là khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập, menu Khác): mọi trang khác chạy trong `<iframe>` của nó (`theme.js` tự chuyển trang mở trực tiếp về `/khung/?p=...`).
+- `data/` — dữ liệu thật của người dùng (`vanban.db`, tệp đính kèm, sao lưu). **Không sửa/xóa, không commit.**
+- `HUONG-DAN.txt` — hướng dẫn sử dụng; cập nhật khi thay đổi tính năng người dùng thấy được.
+
+### Quy tắc
+- Chỉ dùng API có trong .NET Framework 4.x + các assembly đang tham chiếu trong `build.bat` (System.Web.Extensions, System.Windows.Forms, System.Drawing). Không NuGet, không thư viện ngoài.
+- Không dùng thư viện JS/CSS từ CDN — phải chạy được khi không có Internet.
+- Mọi endpoint API (`/api/*` trong `App.Route`) phải có test. Chưa có khung test: dùng script PowerShell gọi API trên một bản sao `data/` tạm (không chạy trên `data/` thật), nhớ gửi header `X-VBD: 1` cho yêu cầu khác GET.
+- Xử lý lỗi theo mẫu sẵn có trong `Server.cs`:
+  - Lỗi phía người dùng: `throw new HttpError(status, "<thông báo tiếng Việt>")` (400 dữ liệu sai, 401 chưa đăng nhập, 403 không có quyền, 404, 413). Vòng xử lý yêu cầu tự chuyển thành `Err(status, msg)` → JSON `{"error": "..."}`.
+  - Lỗi SQLite đi qua `DbError`; lỗi khác được bắt chung và trả 500 — không nuốt lỗi im lặng trong handler.
+  - Lỗi nền (sao lưu, mở thư mục…) ghi nhật ký bằng `App.Log(...)` / `Console.WriteLine("[" + LogNow() + "] ...")`.
+- SQL luôn dùng tham số `?` qua `db.Exec/Query/Scalar`, không nối chuỗi giá trị vào câu lệnh.
+- Thao tác thay đổi dữ liệu phải ghi nhật ký người dùng bằng `Log(u, "<hành động>", docId, "<chi tiết>")`.
+- Kiểm tra quyền bằng hàm kiểm tra vai trò sẵn có trước khi thực hiện thao tác quản trị.
+- Thay đổi lược đồ CSDL: thêm bước nâng cấp tự động (kiểu `PRAGMA table_info` + `ALTER TABLE`) để CSDL cũ vẫn chạy.
+- Giao diện và thông báo viết bằng tiếng Việt.

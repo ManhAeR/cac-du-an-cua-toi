@@ -1,0 +1,54 @@
+ManhNT Video Downloader {VERSION} - Giấy phép các thành phần bên thứ ba
+
+File Video-Downloader.exe chỉ chứa mã của ứng dụng và bộ icon Tabler Icons.
+Các thành phần còn lại KHÔNG đi kèm trong file ZIP: lần chạy đầu, ứng dụng tải chúng
+trực tiếp từ trang chính thức (python.org, pypi.org) về máy người dùng, vào thư mục
+%LOCALAPPDATA%\FBTikTokDownloader. Mỗi thành phần thuộc bản quyền của tác giả và
+tuân theo giấy phép riêng dưới đây.
+
+------------------------------------------------------------------------
+Đi kèm trong Video-Downloader.exe
+------------------------------------------------------------------------
+Tabler Icons          Giấy phép MIT       © Paweł Kuna
+                      https://github.com/tabler/tabler-icons
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+------------------------------------------------------------------------
+Tải về máy người dùng khi cài đặt lần đầu
+------------------------------------------------------------------------
+Python (bản embeddable)  Python Software Foundation License
+                         https://www.python.org/
+yt-dlp                   The Unlicense (phạm vi công cộng)
+                         https://github.com/yt-dlp/yt-dlp
+curl_cffi                Giấy phép MIT
+                         https://github.com/lexiforest/curl_cffi
+Flask (và Werkzeug, Jinja2, MarkupSafe, itsdangerous, click, blinker)
+                         Giấy phép BSD-3-Clause / MIT - Pallets
+                         https://palletsprojects.com/
+imageio-ffmpeg           Giấy phép BSD-2-Clause
+                         https://github.com/imageio/imageio-ffmpeg
+FFmpeg (do imageio-ffmpeg tải kèm)
+                         Giấy phép GPL v3 / LGPL tuỳ bản build
+                         https://ffmpeg.org/legal.html
+pip                      Giấy phép MIT
+                         https://pip.pypa.io/
+
+Danh sách thư viện phụ thuộc đầy đủ và giấy phép của từng gói có thể xem trong
+thư mục %LOCALAPPDATA%\FBTikTokDownloader\python\Lib\site-packages (các thư mục *.dist-info).

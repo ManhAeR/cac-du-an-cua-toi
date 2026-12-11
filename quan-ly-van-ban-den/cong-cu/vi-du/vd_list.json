@@ -1,0 +1,312 @@
+[
+ {
+  "ma": "VD01",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Vào sổ / Sửa văn bản",
+  "o": "Ô \"Số, ký hiệu\"",
+  "tep": "www/index.html",
+  "dong": 518,
+  "cu": "Ví dụ: 123/QĐ-CAP",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD02",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Vào sổ / Sửa văn bản",
+  "o": "Ô \"Số tờ/số bản\"",
+  "tep": "www/index.html",
+  "dong": 533,
+  "cu": "Ví dụ: 2 tờ, 1 bản",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD03",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Quản lý tài khoản (thêm tài khoản)",
+  "o": "Ô \"Tên đăng nhập\"",
+  "tep": "www/index.html",
+  "dong": 626,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD04",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Quản lý tài khoản (thêm tài khoản)",
+  "o": "Ô \"Tên đăng nhập\" – chữ hiện khi rê chuột",
+  "tep": "www/index.html",
+  "dong": 627,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD05",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Quản lý tài khoản (thêm tài khoản)",
+  "o": "Ô \"Tổ công tác\"",
+  "tep": "www/index.html",
+  "dong": 630,
+  "cu": "Ví dụ: Tổ Tham mưu tổng hợp",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD06",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Ô \"Tên đăng nhập\"",
+  "tep": "www/index.html",
+  "dong": 666,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD07",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Ô \"Chức danh\"",
+  "tep": "www/index.html",
+  "dong": 669,
+  "cu": "Ví dụ: Chuyên viên chính",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD08",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Ô \"Chức vụ\"",
+  "tep": "www/index.html",
+  "dong": 670,
+  "cu": "Ví dụ: Trưởng CAP",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD09",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Ô \"Tổ công tác\"",
+  "tep": "www/index.html",
+  "dong": 671,
+  "cu": "Ví dụ: Tổ Tham mưu tổng hợp",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD10",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Ô \"Số điện thoại\"",
+  "tep": "www/index.html",
+  "dong": 673,
+  "cu": "Ví dụ: 0912 345 678",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD11",
+  "nhom": "1. Gợi ý mờ trong ô nhập",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Ô \"Thư điện tử\"",
+  "tep": "www/index.html",
+  "dong": 674,
+  "cu": "Ví dụ: tencanhan@donvi.gov.vn",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD12",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Quản lý tài khoản",
+  "o": "Lưu ý \"Quy định tên đăng nhập\"",
+  "tep": "www/index.html",
+  "dong": 637,
+  "cu": "ldh_manhnt_123456",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD13",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Báo lỗi tên đăng nhập sai cấu trúc",
+  "tep": "www/index.html",
+  "dong": 1711,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD14",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Quản lý tài khoản",
+  "o": "Báo lỗi tên đăng nhập sai cấu trúc",
+  "tep": "www/index.html",
+  "dong": 1759,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD15",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Báo lỗi ngày sinh không hợp lệ",
+  "tep": "www/index.html",
+  "dong": 1716,
+  "cu": "Ví dụ: 29091989",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD16",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Sửa thông tin cá nhân",
+  "o": "Báo lỗi thư điện tử không hợp lệ",
+  "tep": "www/index.html",
+  "dong": 1717,
+  "cu": "Ví dụ: tencanhan@donvi.gov.vn",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD17",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Mọi ô chọn ngày",
+  "o": "Báo lỗi ngày không hợp lệ",
+  "tep": "www/index.html",
+  "dong": 903,
+  "cu": "Ví dụ: 05/12/2026",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD18",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Mọi biểu mẫu (dùng chung)",
+  "o": "Báo lỗi thư điện tử không hợp lệ",
+  "tep": "www/assets/theme.js",
+  "dong": 66,
+  "cu": "Ví dụ: tendonvi@donvi.gov.vn",
+  "ghiChu": "Lệch: các chỗ khác dùng ten@donvi.gov.vn"
+ },
+ {
+  "ma": "VD19",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Sửa thông tin liên hệ",
+  "o": "Báo lỗi thư điện tử không hợp lệ",
+  "tep": "www/lien-he/index.html",
+  "dong": 202,
+  "cu": "Ví dụ: tenvanthu@donvi.gov.vn",
+  "ghiChu": "Lệch: các chỗ khác dùng ten@donvi.gov.vn"
+ },
+ {
+  "ma": "VD20",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Trang Liên hệ – Câu hỏi thường gặp",
+  "o": "Địa chỉ máy chủ khi cài máy trạm",
+  "tep": "www/lien-he/index.html",
+  "dong": 73,
+  "cu": "192.168.1.10:8080",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD21",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Trang Liên hệ – Câu hỏi thường gặp",
+  "o": "Cách nhập ngày – dạng dd/mm/yyyy",
+  "tep": "www/lien-he/index.html",
+  "dong": 89,
+  "cu": "Ví dụ: 05/12/2026",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD22",
+  "nhom": "2. Thông báo / hướng dẫn trên màn hình",
+  "manHinh": "Trang Liên hệ – Câu hỏi thường gặp",
+  "o": "Cách nhập ngày – gõ liền 8 chữ số",
+  "tep": "www/lien-he/index.html",
+  "dong": 89,
+  "cu": "Ví dụ: 05122026",
+  "ghiChu": "Nên khớp với VD21"
+ },
+ {
+  "ma": "VD23",
+  "nhom": "3. Máy chủ (Server.cs – sửa xong phải build lại)",
+  "manHinh": "Báo lỗi từ máy chủ",
+  "o": "Tên đăng nhập sai cấu trúc",
+  "tep": "src/Server.cs",
+  "dong": 378,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD24",
+  "nhom": "3. Máy chủ (Server.cs – sửa xong phải build lại)",
+  "manHinh": "Báo lỗi từ máy chủ",
+  "o": "Thư điện tử không hợp lệ",
+  "tep": "src/Server.cs",
+  "dong": 1092,
+  "cu": "Ví dụ: tencanhan@donvi.gov.vn",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD25",
+  "nhom": "3. Máy chủ (Server.cs – sửa xong phải build lại)",
+  "manHinh": "Hộp báo lỗi khi khởi động",
+  "o": "Cổng bị chiếm – gợi ý cổng khác",
+  "tep": "src/Server.cs",
+  "dong": 463,
+  "cu": "Ví dụ: 8090",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD26",
+  "nhom": "3. Máy chủ (Server.cs – sửa xong phải build lại)",
+  "manHinh": "Cửa sổ cài đặt máy trạm",
+  "o": "Địa chỉ máy chủ",
+  "tep": "src/Server.cs",
+  "dong": 2239,
+  "cu": "Ví dụ: 192.168.1.10:8080",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD27",
+  "nhom": "4. Chú thích code (người dùng không thấy)",
+  "manHinh": "(chú thích)",
+  "o": "Quy tắc tên đăng nhập",
+  "tep": "www/index.html",
+  "dong": 1769,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": "Chú thích này ghi \"số hiệu đúng 6 chữ số\" – quy tắc thật là 1 đến 6 chữ số"
+ },
+ {
+  "ma": "VD28",
+  "nhom": "4. Chú thích code (người dùng không thấy)",
+  "manHinh": "(chú thích)",
+  "o": "Ngày trong nhật ký",
+  "tep": "www/index.html",
+  "dong": 1791,
+  "cu": "1989-09-29",
+  "ghiChu": ""
+ },
+ {
+  "ma": "VD29",
+  "nhom": "4. Chú thích code (người dùng không thấy)",
+  "manHinh": "(chú thích)",
+  "o": "Quy tắc tên đăng nhập",
+  "tep": "src/Server.cs",
+  "dong": 375,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": "Chú thích ghi cấu trúc đơnvị_tênviếttắt_sốhiệu, khác cách ghi trên giao diện"
+ },
+ {
+  "ma": "VD30",
+  "nhom": "4. Chú thích code (người dùng không thấy)",
+  "manHinh": "(chú thích)",
+  "o": "Quy tắc tên đăng nhập",
+  "tep": "src/Server.cs",
+  "dong": 1001,
+  "cu": "Ví dụ: ldh_manhnt_123456",
+  "ghiChu": "Như VD29"
+ },
+ {
+  "ma": "VD31",
+  "nhom": "4. Chú thích code (người dùng không thấy)",
+  "manHinh": "(chú thích)",
+  "o": "Tên tệp sao lưu",
+  "tep": "src/Server.cs",
+  "dong": 1733,
+  "cu": "Sao_luu_03-38-25_06-12-2026_10.db",
+  "ghiChu": ""
+ }
+]

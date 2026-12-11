@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#064e3b">
+<meta name="robots" content="noindex">
+<title>Không tìm thấy trang – MạnhNT</title>
+<!-- Đường dẫn bắt đầu bằng / vì Netlify trả trang này cho mọi địa chỉ sai, kể cả ở thư mục con -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .lost { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; text-align: center; padding: 24px; }
+  .lost .card { max-width: 460px; }
+  .lost .big { font-size: clamp(4.5rem, 20vw, 7rem); font-weight: 800; line-height: 1; letter-spacing: -.05em; margin-bottom: 12px; }
+  .lost p { color: var(--muted); }
+  .lost .btn { margin-top: 18px; }
+</style>
+</head>
+<body>
+  <main class="lost">
+    <div class="card">
+      <div class="big gradient-text">404</div>
+      <h2>Không tìm thấy trang</h2>
+      <p>Page not found. Địa chỉ này không tồn tại hoặc đã được đổi.</p>
+      <a class="btn primary" href="/">Về trang chính · Home</a>
+    </div>
+  </main>
+</body>
+</html>

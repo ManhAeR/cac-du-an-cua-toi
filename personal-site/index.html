@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#064e3b">
+<title>MạnhNT – Trang cá nhân</title>
+<meta name="description" content="Trang cá nhân của MạnhNT: giới thiệu bản thân, dự án, sở thích và thông tin liên hệ.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MạnhNT – Trang cá nhân">
+<meta property="og:description" content="Giới thiệu bản thân, dự án, sở thích và thông tin liên hệ của MạnhNT.">
+<!-- Địa chỉ chính thức của trang; đổi tên miền thì sửa cả 3 dòng này -->
+<link rel="canonical" href="https://manhnt.click/">
+<meta property="og:url" content="https://manhnt.click/">
+<meta property="og:image" content="https://manhnt.click/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<script src="theme.js"></script>
+<script>document.documentElement.classList.add('js');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="social.css">
+</head>
+<body>
+  <!-- Chữ có data-en được đổi sang tiếng Anh khi bấm nút EN; tiếng Việt là chữ gốc trong trang -->
+  <header>
+    <h1><span class="logo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M6.168 18.849a4 4 0 0 1 3.832 -2.849h4a4 4 0 0 1 3.834 2.855"/></svg></span>MạnhNT</h1>
+    <nav aria-label="Menu chính" data-en-label="Main menu">
+      <a href="#trang-chinh" class="active" aria-current="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg><span data-en="Home">Trang chính</span></a>
+      <a href="#gioi-thieu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg><span data-en="About">Giới thiệu</span></a>
+      <a href="#du-an"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M17 16v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2h2"/></svg><span data-en="Projects">Dự án</span></a>
+      <a href="#lien-he"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2"/><path d="M10 16h6"/><path d="M11 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 8h3"/><path d="M4 12h3"/><path d="M4 16h3"/></svg><span data-en="Contact">Liên hệ</span></a>
+    </nav>
+    <div class="progress" aria-hidden="true"></div>
+  </header>
+
+  <main>
+    <!-- ===== Trang chính ===== -->
+    <section id="trang-chinh" class="hero" aria-labelledby="tieu-de-chinh">
+      <div class="avatar-ring">
+        <div class="avatar">
+          <span aria-hidden="true">MN</span>
+          <img src="avatar.webp" alt="Ảnh đại diện của MạnhNT" data-en-alt="Profile photo of MạnhNT" width="240" height="240" onerror="this.remove()">
+        </div>
+      </div>
+      <span class="eyebrow" data-en="Personal page">Trang cá nhân</span>
+      <h2 id="tieu-de-chinh"><span data-en="Hi, I'm">Xin chào, tôi là</span> <br><span class="gradient-text">MạnhNT</span></h2>
+      <p class="typed" aria-hidden="true"></p>
+      <p class="tagline" data-en="I love tinkering with technology and writing code, always balancing work discipline with creative fun. Based in Chi Linh, Hai Phong.">Thích vọc vạch công nghệ và viết code, luôn cân bằng giữa kỷ luật công việc và niềm vui sáng tạo. Sống tại Chí Linh, Hải Phòng.</p>
+      <ul class="chips" aria-label="Sở thích" data-en-label="Interests">
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg><span data-en="Tech &amp; Code">Công nghệ &amp; Code</span></li>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/></svg><span data-en="Music">Âm nhạc</span></li>
+        <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 17l5 1l.75 -1.5"/><path d="M15 21v-4l-4 -3l1 -6"/><path d="M7 12v-3l5 -1l3 3l3 1"/></svg><span data-en="Light exercise">Vận động nhẹ</span></li>
+      </ul>
+      <div class="actions">
+        <a class="btn primary" href="#gioi-thieu"><span data-en="About me">Xem giới thiệu</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></a>
+        <a class="btn ghost" href="#lien-he" data-en="Contact me">Liên hệ với tôi</a>
+      </div>
+    </section>
+
+    <!-- ===== Giới thiệu (lưới bento, chia 2 nhóm) ===== -->
+    <section id="gioi-thieu" aria-labelledby="tieu-de-gioi-thieu">
+      <div class="section-head">
+        <span class="eyebrow" data-en="01 · About me">01 · Về tôi</span>
+        <h2 id="tieu-de-gioi-thieu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg><span data-en="About">Giới thiệu</span></h2>
+        <p data-en="A few things about &lt;strong&gt;MạnhNT&lt;/strong&gt;.">Một vài thông tin về <strong>MạnhNT</strong>.</p>
+      </div>
+
+      <h3 class="group-title" data-en="The basics">Thông tin cơ bản</h3>
+      <div class="bento">
+        <div class="item">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18v-8a3 3 0 0 0 -3 -3h-12a3 3 0 0 0 -3 3v8"/><path d="M3 14.803c.312 .135 .654 .204 1 .197a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1c.35 .007 .692 -.062 1 -.197"/><path d="M12 4l1.465 1.638a2 2 0 1 1 -3.015 .099l1.55 -1.737"/></svg></span>
+          <div><small data-en="Born">Năm sinh</small><b data-en="1989 (Year of the Snake)">1989 (Kỷ Tỵ)</b></div>
+        </div>
+        <div class="item">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21c.5 -4.5 2.5 -8 7 -10"/><path d="M9 18c6.218 0 10.5 -3.288 11 -12v-2h-4.014c-9 0 -11.986 4 -12 9c0 1 0 3 2 5h3l.014 0"/></svg></span>
+          <div><small data-en="Element">Mệnh</small><b data-en="Wood (Great Forest Wood)">Mộc (Đại Lâm Mộc)</b></div>
+        </div>
+        <div class="item span-2">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12l-9 -9l-9 9h2v7a2 2 0 0 0 2 2h6"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2c.39 0 .754 .112 1.061 .304"/><path d="M19 21.5l2.518 -2.58a1.74 1.74 0 0 0 0 -2.413a1.627 1.627 0 0 0 -2.346 0l-.168 .172l-.168 -.172a1.627 1.627 0 0 0 -2.346 0a1.74 1.74 0 0 0 0 2.412l2.51 2.59l0 -.009"/></svg></span>
+          <div><small data-en="Hometown">Quê quán</small><b data-en="Chi Linh Ward, Hai Phong City">Phường Chí Linh, thành phố Hải Phòng</b></div>
+        </div>
+        <div class="item">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 9l-10 -4l-10 4l10 4l10 -4v6"/><path d="M6 10.6v5.4a6 3 0 0 0 12 0v-5.4"/></svg></span>
+          <div><small data-en="Education">Học vấn</small><b data-en="Bachelor's degree">Cử nhân</b></div>
+        </div>
+        <div class="item">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.371c0 4.418 -2.239 6.629 -5 6.629"/><path d="M4 6.371h7"/><path d="M5 9c0 2.144 2.252 3.908 6 4"/><path d="M12 20l4 -9l4 9"/><path d="M19.1 18h-6.2"/><path d="M6.694 3l.793 .582"/></svg></span>
+          <div><small data-en="Languages">Ngôn ngữ</small><b data-en="Vietnamese, English">Tiếng Việt, English</b></div>
+        </div>
+        <div class="item span-2">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -9"/><path d="M8 7v-2a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v2"/><path d="M12 12l0 .01"/><path d="M3 13a20 20 0 0 0 18 0"/></svg></span>
+          <div><small data-en="Occupation">Nghề nghiệp</small><b data-en="A secret (I value focus and real-world results)">Bí mật (Ưu tiên sự tập trung và giá trị thực tế)</b></div>
+        </div>
+      </div>
+
+      <h3 class="group-title" data-en="Interests &amp; skills">Sở thích &amp; kỹ năng</h3>
+      <div class="bento">
+        <div class="item top span-2">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/></svg></span>
+          <div><small data-en="Interests">Sở thích</small>
+            <ul class="tags">
+              <li data-en="Tech tinkering">Vọc vạch công nghệ</li><li data-en="Coding">Coder</li><li data-en="Music">Nghe nhạc</li><li data-en="Light exercise">Vận động nhẹ</li>
+            </ul>
+          </div>
+        </div>
+        <div class="item top span-2">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></svg></span>
+          <div><small data-en="Skills">Kỹ năng</small>
+            <ul class="tags">
+              <li data-en="Logical thinking">Tư duy logic</li><li data-en="Automation">Tự động hóa</li><li data-en="Problem solving">Giải quyết vấn đề</li><li class="more" data-en="…and still learning">…và đang tích lũy thêm</li>
+            </ul>
+          </div>
+        </div>
+        <div class="item goal full">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"/><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></svg></span>
+          <div><small data-en="Goal">Mục tiêu</small><b data-en="Balance work discipline with the joy of personal creativity; stay healthy and keep learning something new every day.">Cân bằng giữa kỷ luật công việc và niềm vui sáng tạo cá nhân; duy trì sức khỏe bền bỉ và không ngừng học hỏi cái mới mỗi ngày.</b></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Dự án ===== -->
+    <section id="du-an" aria-labelledby="tieu-de-du-an">
+      <div class="section-head">
+        <span class="eyebrow" data-en="02 · Projects">02 · Dự án</span>
+        <h2 id="tieu-de-du-an"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2"/><path d="M17 16v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2h2"/></svg><span data-en="Projects">Dự án</span></h2>
+        <p data-en="Things I have built and am still building.">Những thứ tôi đã và đang làm.</p>
+      </div>
+      <div class="projects">
+        <article class="project">
+          <div class="p-head">
+            <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/></svg></span>
+            <div>
+              <h3 data-en="Document Manager">Quản lý văn bản</h3>
+              <span class="status" data-en="In progress">Đang phát triển</span>
+            </div>
+          </div>
+          <p data-en="Software for managing incoming documents at an office. Runs on the local network, needs no Internet and never sends data outside.">Phần mềm quản lý văn bản đến cho cơ quan. Chạy trong mạng nội bộ, không cần Internet và không gửi dữ liệu ra ngoài.</p>
+          <ul class="tags" aria-label="Công nghệ" data-en-label="Technologies">
+            <li>C# · .NET</li><li>SQLite</li><li>HTML/CSS/JS</li>
+          </ul>
+        </article>
+        <div class="project soon">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6"/></svg>
+          <b data-en="Next project">Dự án tiếp theo</b>
+          <span data-en="Brewing — coming soon…">Đang ấp ủ, sắp ra mắt…</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Liên hệ ===== -->
+    <section id="lien-he" aria-labelledby="tieu-de-lien-he">
+      <div class="section-head">
+        <span class="eyebrow" data-en="03 · Connect">03 · Kết nối</span>
+        <h2 id="tieu-de-lien-he"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2"/><path d="M10 16h6"/><path d="M11 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M4 8h3"/><path d="M4 12h3"/><path d="M4 16h3"/></svg><span data-en="Contact">Liên hệ</span></h2>
+        <p data-en="You can reach me through the channels below.">Bạn có thể liên hệ với tôi qua các kênh dưới đây.</p>
+      </div>
+      <nav class="social" data-social="label" aria-label="Mạng xã hội" data-en-label="Social networks"></nav>
+      <!-- Email/số điện thoại tách làm 2 phần (data-a, data-b) để máy quét thư rác không đọc thẳng được -->
+      <div class="grid">
+        <div class="item">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/></svg></span>
+          <div><small>Email</small><b><button type="button" class="reveal" data-kind="email" data-a="metlamroi" data-b="gmail.com" data-en="Click to show email">Bấm để hiện email</button></b></div>
+          <button type="button" class="copy" data-copy="email" aria-label="Sao chép email" title="Sao chép email" data-en-label="Copy email"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></svg></button>
+        </div>
+        <div class="item">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"/></svg></span>
+          <div><small data-en="Phone">Điện thoại</small><b><button type="button" class="reveal" data-kind="tel" data-a="0936" data-b="513222" data-en="Click to show number">Bấm để hiện số</button></b></div>
+          <button type="button" class="copy" data-copy="tel" aria-label="Sao chép số điện thoại" title="Sao chép số điện thoại" data-en-label="Copy phone number"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></svg></button>
+        </div>
+        <div class="item">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg></span>
+          <div><small data-en="Address">Địa chỉ</small><b data-en="Chi Linh Ward, Hai Phong City">Phường Chí Linh, thành phố Hải Phòng</b></div>
+        </div>
+      </div>
+      <div class="contact-actions">
+        <button type="button" class="btn ghost small" id="vcard"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/></svg><span data-en="Save contact">Lưu vào danh bạ</span></button>
+        <button type="button" class="btn ghost small" id="show-qr"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M7 17l0 .01"/><path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M7 7l0 .01"/><path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4"/><path d="M17 7l0 .01"/><path d="M14 14l3 0"/><path d="M20 14l0 .01"/><path d="M14 14l0 3"/><path d="M14 20l3 0"/><path d="M17 17l3 0"/><path d="M20 17l0 3"/></svg><span data-en="QR code">Mã QR trang này</span></button>
+      </div>
+
+      <!-- Form gửi tin nhắn qua Formspree (chạy trên Cloudflare, Netlify hay bất kỳ đâu).
+           Đổi form khác: thay mã cuối địa chỉ action bằng mã form mới lấy ở formspree.io -->
+      <form class="card form" action="https://formspree.io/f/xwlbvwzj" method="POST">
+        <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/></svg><span data-en="Send a message">Gửi tin nhắn</span></h3>
+        <input type="hidden" name="_subject" value="Tin nhắn mới từ trang MạnhNT">
+        <p class="hp"><label>Đừng điền ô này: <input name="_gotcha" tabindex="-1" autocomplete="off"></label></p>
+        <div class="fields">
+          <label><span data-en="Name">Họ tên</span><input name="name" required maxlength="100" autocomplete="name" placeholder="Tên của bạn" data-en-ph="Your name"></label>
+          <label>Email<input name="email" type="email" required maxlength="200" autocomplete="email" placeholder="email@cua-ban.com" data-en-ph="you@example.com"></label>
+          <label class="full"><span data-en="Message">Nội dung</span><textarea name="message" required maxlength="5000" placeholder="Bạn muốn nói gì…" data-en-ph="What's on your mind…"></textarea></label>
+        </div>
+        <div class="form-foot">
+          <button type="submit" class="btn primary"><span data-en="Send message">Gửi tin nhắn</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l14 0"/><path d="M13 18l6 -6"/><path d="M13 6l6 6"/></svg></button>
+          <p class="form-status" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <button type="button" class="to-top" aria-label="Lên đầu trang" title="Lên đầu trang" data-en-label="Back to top"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l0 14"/><path d="M18 11l-6 -6"/><path d="M6 11l6 -6"/></svg></button>
+
+  <dialog class="qr-dialog" aria-labelledby="qr-title">
+    <h3 id="qr-title" data-en="Scan to open this page">Quét để mở trang này</h3>
+    <div class="qr-box"></div>
+    <p class="qr-url"></p>
+    <form method="dialog"><button class="btn primary small" data-en="Close">Đóng</button></form>
+  </dialog>
+
+  <div class="toast" role="status" aria-live="polite"></div>
+
+  <footer>
+    <span>&copy; 2026 MạnhNT.<span class="rights"> All rights reserved.</span></span>
+    <div class="social" data-social="icon">
+      <button type="button" class="lang-toggle" aria-label="Switch to English" title="English / Tiếng Việt">EN</button>
+      <button type="button" class="theme-toggle" aria-label="Bật chế độ tối" title="Chế độ sáng/tối"><svg class="icon moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"/></svg><svg class="icon sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg></button>
+    </div>
+  </footer>
+
+  <script src="social.js"></script>
+  <script src="qr.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

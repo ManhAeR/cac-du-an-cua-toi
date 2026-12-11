@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liên hệ – Quản lý văn bản</title>
+<link rel="icon" href="/favicon.ico?v=2">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+  /* Hộp thoại Sửa thông tin liên hệ: tiêu đề nhóm, nhãn và ô nhập cỡ 14 */
+  #dlgContact h4, #dlgContact .grid label, #dlgContact .grid input{font-size:14px}
+  /* Dấu ":" sau nhãn mỗi dòng thông tin (thêm bằng CSS: chữ trong HTML giữ nguyên vì khay hệ thống đọc mục "Hỗ trợ phần mềm" từ đây) */
+  dl.info dt::after{content:":"}
+  dl.info dt .ico{width:18px;height:18px;vertical-align:-4.5px;margin-right:6px}
+</style>
+</head>
+<body data-vao-so>
+<!-- Thanh tiêu đề, menu Khác và chân trang nằm ở khung ngoài (/khung/): trang này chỉ có phần nội dung -->
+
+<main>
+  <section class="hero">
+    <h2 class="hero-h"><span class="hero-ico" style="--i:url(/assets/icons/phone-call.svg)" aria-hidden="true"></span>Liên hệ</h2>
+    <p>Cần hỗ trợ tài khoản, gửi văn bản đến hoặc báo lỗi phần mềm? Liên hệ các bộ phận dưới đây.</p>
+  </section>
+
+  <!-- Thẻ "Cơ quan / Đơn vị" và "Bộ phận Văn thư": tài khoản quản trị sửa bằng nút ✏️ (lưu trên máy chủ).
+       Thẻ "Hỗ trợ phần mềm": cố định, không sửa được trong phần mềm. -->
+  <div class="cards">
+    <div class="card">
+      <div class="card-head"><div class="icon"><img src="/assets/icons/landmark.svg" alt=""></div><h3>Cơ quan/Đơn vị</h3><button type="button" class="edit-btn" data-edit hidden><img class="ico" src="/assets/icons/pencil.svg" alt="">Sửa</button></div>
+      <dl class="info" id="infoCoQuan"></dl>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="icon"><img src="/assets/icons/inbox.svg" alt=""></div><h3>Văn thư</h3><button type="button" class="edit-btn" data-edit hidden><img class="ico" src="/assets/icons/pencil.svg" alt="">Sửa</button></div>
+      <p style="margin-bottom:10px">Tiếp nhận văn bản đến, vào sổ và chuyển xử lý.</p>
+      <dl class="info" id="infoVanThu"></dl>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="icon"><span class="ico" style="--i:url(/assets/icons/toolbox.svg);--c:#16a34a" aria-hidden="true"></span></div><h3>Hỗ trợ phần mềm</h3></div>
+      <dl class="info">
+        <dt><span class="ico" style="--i:url(/assets/icons/user.svg);--c:#0d9488" aria-hidden="true"></span>Quản trị phần mềm</dt><dd>Nguyễn Tiến Mạnh</dd>
+        <dt><img class="ico" src="/assets/icons/phone.svg" alt="">Điện thoại/Zalo</dt><dd><a href="tel:0973032890">0973032890</a></dd>
+        <dt><img class="ico" src="/assets/icons/mail.svg" alt="">Thư điện tử</dt><dd><a href="mailto:metlamroi@gmail.com">metlamroi@gmail.com</a></dd>
+      </dl>
+    </div>
+  </div>
+  <p class="muted" id="adminHint" hidden style="margin-top:10px;font-size:.9em">Bạn đang đăng nhập bằng tài khoản quản trị: bấm “<img class="ico" src="/assets/icons/pencil.svg" alt="">Sửa” để cập nhật thông tin cơ quan và bộ phận văn thư.</p>
+
+  <h2 class="section-title"><img class="ico" src="/assets/icons/calendar-check.svg" alt="">Thời gian làm việc</h2>
+  <div class="card">
+    <dl class="info">
+      <dt><img class="ico" src="/assets/icons/calendar-check.svg" alt="">Thứ Hai – Thứ Sáu</dt><dd>Sáng 7:30 – 11:30 · Chiều 13:30 – 17:00</dd>
+      <dt><span class="ico" style="--i:url(/assets/icons/calendar.svg);--c:#2563eb" aria-hidden="true"></span>Thứ Bảy, Chủ nhật, ngày lễ</dt><dd>Nghỉ (văn bản hỏa tốc liên hệ trực tiếp lãnh đạo hoặc văn thư đơn vị)</dd>
+    </dl>
+  </div>
+
+  <h2 class="section-title"><img class="ico" src="/assets/icons/book-open-text.svg" alt="">Câu hỏi thường gặp</h2>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/key-round.svg" alt="">Tôi quên mật khẩu, phải làm sao?</summary>
+    <p>Liên hệ người quản trị phần mềm để được đặt lại mật khẩu. Sau khi đăng nhập, hãy vào “<img class="ico" src="/assets/icons/menu.svg" alt="">Khác → <span class="ico" style="--i:url(/assets/icons/key-round.svg);--c:#ca8a04" aria-hidden="true"></span>Đổi mật khẩu” để đặt mật khẩu của riêng bạn.</p>
+  </details>
+  <details class="faq">
+    <summary><span class="ico" style="--i:url(/assets/icons/lock.svg);--c:#dc2626" aria-hidden="true"></span>Tài khoản bị khóa sau khi nhập sai mật khẩu?</summary>
+    <p>Đăng nhập sai 5 lần liên tiếp, tài khoản tạm khóa 5 phút trên máy đó (máy khác vẫn đăng nhập được). Chờ hết thời gian rồi thử lại.</p>
+  </details>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/monitor.svg" alt="">Không mở được phần mềm?</summary>
+    <p>Kiểm tra máy tính đã kết nối mạng nội bộ của cơ quan và máy chủ đang bật (trên máy chủ có biểu tượng phần mềm ở khay hệ thống, góc phải thanh tác vụ). Nếu vẫn không được, báo bộ phận hỗ trợ phần mềm.</p>
+  </details>
+  <details class="faq">
+    <summary><span class="ico" style="--i:url(/assets/icons/download.svg);--c:#64748b" aria-hidden="true"></span>Cài phần mềm lên máy trạm như thế nào?</summary>
+    <p>Chép riêng tệp <b>VanBanDen.exe</b> sang máy trạm rồi bấm đúp để chạy, nhập địa chỉ máy chủ (Ví dụ: <code>192.168.1.10:8080</code>). Địa chỉ này xem trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Phần mềm tự tạo biểu tượng “Quản lý văn bản” ngoài màn hình; lần sau chỉ cần bấm đúp biểu tượng đó. Muốn đổi địa chỉ máy chủ thì chạy lại VanBanDen.exe trên máy trạm.</p>
+  </details>
+  <details class="faq">
+    <summary><span class="ico" style="--i:url(/assets/icons/alarm-clock.svg);--c:#ea580c" aria-hidden="true"></span>Màu ở cột “Hạn xử lý” có ý nghĩa gì?</summary>
+    <p><b style="color:#16a34a">Xanh</b>: còn hơn 72 giờ. <b style="color:#ca8a04">Vàng</b>: sắp đến hạn (còn 24–72 giờ). <b style="color:#dc2626">Đỏ</b>: đến hạn (còn dưới 24 giờ) hoặc đã quá hạn. Văn bản đã xử lý hoặc đã lưu hồ sơ thì không cảnh báo. Bấm các ô thống kê “Sắp đến hạn”, “Đến hạn”, “Quá hạn” ở đầu trang để lọc nhanh.</p>
+  </details>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/pencil.svg" alt="">Cán bộ xử lý cập nhật kết quả xử lý ở đâu?</summary>
+    <p>Bấm “<img class="ico" src="/assets/icons/eye.svg" alt="">Xem” ở văn bản → “Cập nhật”. Cán bộ xử lý được sửa Trạng thái, Ngày hoàn thành, Kết quả xử lý và đính kèm tệp; các thông tin khác của văn bản do văn thư nhập. Cán bộ chỉ xóa được tệp do chính mình tải lên.</p>
+  </details>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/paperclip.svg" alt="">Đính kèm được loại tệp nào, dung lượng bao nhiêu?</summary>
+    <p>Hầu hết các loại tệp, tối đa 100 MB mỗi tệp; riêng tệp chương trình (.exe, .bat, .js, .msi…) bị chặn để tránh virus. Tệp PDF, ảnh (JPG, PNG…) và tệp văn bản (.txt) xem và in được ngay bằng nút “Xem trực tiếp”; các loại khác (Word, Excel…) được tải về để mở.</p>
+  </details>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/calendar-days.svg" alt="">Nhập ngày tháng thế nào cho nhanh?</summary>
+    <p>Gõ theo dạng <code>dd/mm/yyyy</code> (Ví dụ: 05/12/2026) hoặc gõ liền 8 chữ số (Ví dụ: 05122026), phần mềm tự thêm dấu “/”. Cũng có thể bấm biểu tượng lịch ở cuối ô để chọn ngày.</p>
+  </details>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/file-spreadsheet.svg" alt="">Xuất Excel lấy những văn bản nào?</summary>
+    <p>Lấy đúng các văn bản đang hiện theo bộ lọc (năm, loại, trạng thái, khoảng ngày, ô tìm kiếm…). Muốn xuất cả sổ thì bấm “Xóa lọc” trước.</p>
+  </details>
+  <details class="faq">
+    <summary><span class="ico" style="--i:url(/assets/icons/user-pen.svg);--c:#0d9488" aria-hidden="true"></span>Muốn sửa họ tên, số điện thoại của mình?</summary>
+    <p>Vào “<img class="ico" src="/assets/icons/menu.svg" alt="">Khác → <span class="ico" style="--i:url(/assets/icons/user-pen.svg);--c:#7c3aed" aria-hidden="true"></span>Sửa thông tin cá nhân”. Tên đăng nhập và vai trò do quản trị viên cấp; Cơ quan/đơn vị lấy theo thông tin liên hệ của đơn vị.</p>
+  </details>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/log-out.svg" alt="">Vì sao đang dùng thì bị yêu cầu đăng nhập lại?</summary>
+    <p>Mỗi lần đăng nhập dùng được 12 giờ. Ngoài ra phải đăng nhập lại khi quản trị viên đặt lại mật khẩu, khóa tài khoản, hoặc sau khi khôi phục dữ liệu từ bản sao lưu.</p>
+  </details>
+  <details class="faq">
+    <summary><img class="ico" src="/assets/icons/database-backup.svg" alt="">Dữ liệu có được sao lưu không? Xóa nhầm văn bản thì sao?</summary>
+    <p>Máy chủ tự sao lưu mỗi ngày và mỗi khi tắt máy chủ, giữ 30 bản gần nhất; tệp đính kèm cũng được chép vào bản sao lưu. Chỉ quản trị viên xóa được văn bản. Văn bản bị xóa được chuyển vào Thùng rác và giữ 30 ngày: nếu xóa nhầm, báo quản trị viên khôi phục từ Thùng rác, không mất dữ liệu. Văn bản đã xóa vĩnh viễn thì chỉ lấy lại được từ bản sao lưu, và các thay đổi sau thời điểm sao lưu sẽ mất.</p>
+  </details>
+  <details class="faq">
+    <summary><span class="ico" style="--i:url(/assets/icons/search.svg);--c:#16a34a" aria-hidden="true"></span>Tôi không thấy văn bản được giao cho mình?</summary>
+    <p>Tài khoản cán bộ xử lý chỉ thấy văn bản có họ tên của mình trong ô “Đơn vị/người xử lý”. Nếu thiếu văn bản, hãy báo văn thư kiểm tra lại người xử lý đã chọn đúng tài khoản của bạn chưa.</p>
+  </details>
+  <details class="faq">
+    <summary><span class="ico" style="--i:url(/assets/icons/palette.svg);--c:#db2777" aria-hidden="true"></span>Làm sao đổi màu sắc, cỡ chữ của phần mềm?</summary>
+    <p>Bấm nút “<span class="ico" style="--i:url(/assets/icons/palette.svg);--c:#db2777" aria-hidden="true"></span>Giao diện” ở chân trang (góc dưới bên phải). Giao diện chọn được lưu vào tài khoản của bạn: giữ nguyên khi đăng xuất, đăng nhập lại hoặc dùng máy khác.</p>
+  </details>
+</main>
+
+<!-- Hộp thoại sửa thông tin (chỉ quản trị) -->
+<dialog id="dlgContact">
+  <form id="fContact" novalidate>
+    <div class="dlg-h"><span><img class="ico" src="/assets/icons/address-book.svg" alt="">Sửa thông tin liên hệ</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+    <div class="dlg-b">
+      <h4 style="margin:0 0 10px"><img class="ico" src="/assets/icons/landmark.svg" alt="">Cơ quan/Đơn vị</h4>
+      <div class="grid">
+        <label class="full"><span class="req">Tên cơ quan, đơn vị:</span><input name="coQuan.ten" maxlength="300" required></label>
+        <label class="full">Địa chỉ:<input name="coQuan.diaChi" maxlength="300"></label>
+        <label>Điện thoại:<input name="coQuan.dienThoai" maxlength="300"></label>
+        <label class="two">Thư điện tử:<input name="coQuan.email" type="email" maxlength="300"></label>
+      </div>
+      <h4 style="margin:18px 0 10px"><img class="ico" src="/assets/icons/inbox.svg" alt="">Văn thư</h4>
+      <div class="grid">
+        <label>Phụ trách:<input name="vanThu.phuTrach" maxlength="300"></label>
+        <label>Điện thoại:<input name="vanThu.dienThoai" maxlength="300"></label>
+        <label>Phòng làm việc:<input name="vanThu.phong" maxlength="300"></label>
+      </div>
+    </div>
+    <div class="dlg-f"><button type="button" data-close>Hủy</button><button class="pri" id="btnSaveContact">Lưu thông tin</button></div>
+  </form>
+</dialog>
+
+<script>
+const SECTIONS = {
+  coQuan: { el: 'infoCoQuan', fields: [['ten', 'Tên'], ['diaChi', 'Địa chỉ'], ['dienThoai', 'Điện thoại'], ['email', 'Thư điện tử']] },
+  vanThu: { el: 'infoVanThu', fields: [['phuTrach', 'Phụ trách'], ['dienThoai', 'Điện thoại'], ['phong', 'Phòng']] },
+};
+let contact = {};
+// Icon trước từng dòng thông tin liên hệ
+const DT_ICO = { ten: 'landmark', diaChi: 'home', dienThoai: 'phone', email: 'mail', phuTrach: 'user', phong: 'building-2' };
+const DT_MAU = { phuTrach: '#0d9488', phong: '#4f46e5' }; // khác màu icon thẻ bên cạnh
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function value(k, v){
+  if (!v) return '<span class="muted">Chưa cập nhật</span>';
+  if (k === 'email') return `<a href="mailto:${esc(v)}">${esc(v)}</a>`;
+  if (k === 'dienThoai') return `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}">${esc(v)}</a>`;
+  return esc(v);
+}
+function render(){
+  for (const [sec, cfg] of Object.entries(SECTIONS)) {
+    const d = contact[sec] || {};
+    document.getElementById(cfg.el).innerHTML = cfg.fields.map(([k, l]) => `<dt>${iconHtml(DT_ICO[k], DT_MAU[k])}${l}</dt><dd>${value(k, d[k])}</dd>`).join('');
+  }
+}
+async function load(){
+  try { contact = await (await fetch('/api/contact')).json(); } catch { contact = {}; }
+  render();
+  // Hiện nút sửa nếu đang đăng nhập bằng tài khoản quản trị
+  try {
+    const me = (await (await fetch('/api/me')).json()).user;
+    const admin = me && me.role === 'admin';
+    document.querySelectorAll('[data-edit]').forEach(b => b.hidden = !admin);
+    $('#adminHint').hidden = !admin;
+    if (admin && new URLSearchParams(location.search).has('sua')) openEdit();
+  } catch {}
+}
+function openEdit(){
+  const f = $('#fContact');
+  for (const el of f.elements) if (el.name) { const [s, k] = el.name.split('.'); el.value = (contact[s] || {})[k] || ''; }
+  $('#dlgContact').showModal();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-edit]')) openEdit();
+  if (e.target.dataset.close !== undefined) e.target.closest('dialog').close();
+});
+$('#fContact').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, body = {};
+  // Kiểm tra trước khi lưu: thiếu trường bắt buộc (*) hoặc thông tin sai -> bảng "Không thể lưu thông tin"
+  const els = [...f.elements].filter(el => el.name);
+  els.forEach(el => el.classList.remove('field-err'));
+  const ten = el => el.closest('label').firstChild.textContent.trim().replace(/:$/, '');
+  const thieu = els.filter(el => el.required && !el.value.trim());
+  const sai = els.filter(el => !thieu.includes(el) && el.value.trim() && !el.checkValidity());
+  if (thieu.length || sai.length) {
+    [...thieu, ...sai].forEach(el => el.classList.add('field-err'));
+    await thongBao('Không thể lưu thông tin.' +
+      (thieu.length ? '\nVui lòng kiểm tra lại các trường bắt buộc (có dấu *): ' + thieu.map(ten).join(', ') + '.' : '') +
+      (sai.length ? '\nThông tin chưa hợp lệ: ' + sai.map(el => ten(el) + (el.type === 'email' ? ' (Ví dụ: tenvanthu@donvi.gov.vn)' : '')).join(', ') + '.' : ''), 'loi');
+    return (thieu[0] || sai[0]).focus();
+  }
+  for (const el of els) { const [s, k] = el.name.split('.'); (body[s] ||= {})[k] = el.value.trim(); }
+  try {
+    const res = await fetch('/api/contact', { method: 'PUT', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || 'Lỗi ' + res.status);
+    contact = j; render(); $('#dlgContact').close();
+    if (window.capNhatTieuDe) capNhatTieuDe();   // tên cơ quan/đơn vị mới -> tiêu đề cửa sổ
+    await thongBao('Đã lưu thành công thông tin liên hệ.\nTên cơ quan, đơn vị đã được cập nhật cho tất cả tài khoản.', 'ok');
+  } catch (err) { await thongBao('Không thể lưu thông tin.\n' + err.message, 'loi'); }
+});
+$('#fContact').addEventListener('input', e => e.target.classList.remove('field-err'));
+load();
+</script>
+
+</body>
+</html>

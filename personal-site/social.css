@@ -1,0 +1,13 @@
+/* Màu thương hiệu và hiệu ứng rê chuột cho nút mạng xã hội: dùng chung cho chân trang (index.html) và trang Liên hệ */
+/* Rê chuột vào nút mạng xã hội: đổi sang màu thương hiệu (tối hơn chút để chữ trắng dễ đọc), nổi lên, vầng sáng, icon nảy nghiêng */
+.social .fb { --brand: #1565d8; }
+.social .zalo { --brand: #0057d9; }
+.social .yt { --brand: #d90000; }
+.social a { transition: background-color .25s, color .25s, transform .25s cubic-bezier(.2, .7, .3, 1.4), box-shadow .25s; }
+.social a .icon { transition: transform .35s cubic-bezier(.2, .7, .3, 1.6); }
+.social a:hover { background: var(--brand); color: #fff; transform: translateY(-3px); box-shadow: 0 8px 18px -6px var(--brand); }
+.social a:hover .icon { transform: scale(1.2) rotate(-10deg); }
+@media (prefers-reduced-motion: reduce) {
+  .social a, .social a .icon { transition: none; }
+  .social a:hover, .social a:hover .icon { transform: none; }
+}

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý văn bản</title>
+<link rel="icon" href="/favicon.ico?v=2">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+/* Giao diện "cửa sổ trong cửa sổ": thanh tiêu đề trên + chân trang dưới đứng yên, nội dung các trang hiện trong khung giữa */
+html,body{height:100%}
+body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
+.site-header{position:static!important;flex:none}
+.site-footer{position:static!important;flex:none;margin-top:0!important}
+#khung{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg);transition:opacity .16s ease}
+/* Chuyển trang: khung giữa mờ đi lúc rời trang, hiện dần khi trang mới tải xong */
+#khung.chuyen{opacity:0}
+@media(prefers-reduced-motion:reduce){#khung{transition:none}}
+/* Cửa sổ đăng nhập nổi trên cả app (khung ngoài), thay cho màn hình đăng nhập trong khung giữa */
+#dlgLogin{width:min(400px,94vw)}
+#dlgLogin form{padding:26px 28px 24px}
+#dlgLogin .auth-brand img{height:84px}
+#dlgLogin .auth-brand h2{margin:0 0 4px}
+#dlgLogin .auth-brand p{margin:0 0 16px;color:var(--muted)}
+#dlgLogin button.pri{width:100%;margin-top:6px;padding:10px}
+#dlgLogin .msg{color:var(--bad);min-height:1.2em}
+#dlgLogin .dn-lk{text-align:center;margin:4px 0 0;color:var(--muted)}
+/* Sửa giao diện mặc định (menu Khác, đang hiện nút Hủy): bỏ nút X góc trên phải; hộp "Giao diện" thường vẫn giữ X */
+.theme-dlg:has([data-theme-cancel]:not([hidden])) .dlg-h [data-theme-close]{display:none}
+</style>
+</head>
+<body>
+<header class="site-header">
+  <h1 class="brand"><a href="/"><img src="/assets/logo.png" alt="">Quản lý văn bản</a></h1>
+  <nav data-nav></nav>
+  <div class="hdr-btns" id="khungMenu"></div>
+</header>
+<iframe id="khung" class="chuyen" title="Nội dung"></iframe>
+<footer id="siteFooter"></footer>
+<dialog id="dlgLogin">
+  <form id="fLoginKhung" class="stack">
+    <div class="auth-brand"><img src="/assets/logo.png" alt="Biểu trưng"><h2>Quản lý văn bản</h2><p>Đăng nhập để tiếp tục</p></div>
+    <label><span class="req">Tên đăng nhập</span><input name="username" autocomplete="username" required></label>
+    <label><span class="req">Mật khẩu</span><input name="password" type="password" autocomplete="current-password" required></label>
+    <div class="msg" id="loginMsgKhung" role="alert"></div>
+    <button class="pri">Đăng nhập</button>
+    <p class="dn-lk"><a href="/gioi-thieu/">Giới thiệu</a> · <a href="/lien-he/">Liên hệ</a></p>
+  </form>
+</dialog>
+<script>
+(() => {
+  const fr = document.getElementById('khung');
+  const cuaSoCon = () => fr.contentWindow;
+  // Trang mở trong khung giữa lúc đầu: /khung/?p=<trang> (trang mở trực tiếp được chuyển về đây, F5 giữ trang đang xem).
+  // Chỉ nhận đường dẫn trong phần mềm ("/..."), không nhận "//máy-khác" hay chính /khung/
+  const dau = new URLSearchParams(location.search).get('p') || '/';
+  fr.src = dau[0] === '/' && dau[1] !== '/' && dau[1] !== '\\' && !dau.startsWith('/khung/') ? dau : '/';
+  // Hộp thoại "khung chức năng" của Trang chính chạy ngay trong khung giữa (trải đầy, không nổi);
+  // hộp hỏi / báo nhỏ (Đồng ý-Hủy, thông báo, đường dẫn) vẫn nổi như cũ
+  // (Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu: cửa sổ nổi, rộng bằng "Sửa giao diện mặc định" – theme.css)
+  const TRONG_KHUNG = 'dialog:is(#dlgForm,#dlgView,#dlgUsers,#dlgLog,#dlgTK,#dlgTR)';
+  // 5 cửa sổ nổi đó: khi cửa sổ app đang ở "Hẹp" thì phủ kín khung giữa như các trang trên
+  const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup)';
+  // Các trang của menu Khác: bỏ nút X góc trên phải (đã có nút Đóng / Hủy ở đáy)
+  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgPw,#dlgContact,#dlgTK,#dlgNhap)';
+  const MENU_KHAC_BO_X = MENU_KHAC_DLG + ' .dlg-h [data-close]';
+  const MENU = VbdTheme.menuKhac;   // [mục, chữ, icon, màu, chỉ quản trị viên] – khai báo trong /assets/theme.js
+
+  // Đi tới một trang: chỉ đổi nội dung khung giữa, thanh tiêu đề và chân trang không tải lại
+  function diToi(url) {
+    try { if (cuaSoCon().location.pathname + cuaSoCon().location.search === url) return; } catch (e) {}
+    moDi(); fr.src = url;
+  }
+  // Khung giữa mờ đi trước khi đổi trang (1,5 giây chưa có trang mới thì hiện lại, vd. bấm tải tệp)
+  function moDi() {
+    fr.classList.add('chuyen');
+    clearTimeout(fr.hienLai); fr.hienLai = setTimeout(() => fr.classList.remove('chuyen'), 1500);
+  }
+  // Bấm liên kết nội bộ trên thanh tiêu đề / chân trang (menu, logo, Giới thiệu, Liên hệ) -> mở trong khung giữa
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (!a || a.target || a.origin !== location.origin || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    diToi(a.pathname + a.search);
+  });
+
+  // Menu Khác: dựng theo tài khoản đang đăng nhập
+  // Mỗi nhóm một hàng: cột trái tên nhóm (nhãn, không bấm được), cột phải các mục; nhóm không còn mục nào (theo vai trò) thì bỏ
+  function nhomMenu(ds) {
+    const nhom = [];
+    ds.forEach(m => m[0] === '#' ? nhom.push({ ten: m[1], muc: [] }) : nhom[nhom.length - 1].muc.push(m));
+    return nhom.filter(g => g.muc.length).map(g => `<div class="mn-g">${g.ten ? `<div class="mn-nhom">${g.ten}</div>` : ''}<div class="mn-ds">`
+      + g.muc.map(([m, t, ic, c]) => `<button type="button" data-m="${m}">${iconHtml(ic, c)}${t}</button>`).join('') + '</div></div>').join('');
+  }
+  let user = null;
+  async function dungMenu() {
+    try { user = (await (await fetch('/api/me')).json()).user || null; } catch (e) { user = null; }
+    const cho = document.getElementById('khungMenu');
+    if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
+    const ad = user.role === 'admin';
+    cho.innerHTML = `<span class="menu"><button type="button" id="btnMenu">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
+      + nhomMenu(MENU.filter(m => m[0] === '#' || (m[4] === 2 ? user.role !== 'canbo' : ad || !m[4]))) + '</div></span>';
+    const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList');
+    btn.onclick = e => { e.stopPropagation(); list.hidden = !list.hidden; };
+    list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
+  }
+  document.addEventListener('click', () => { const l = document.getElementById('menuList'); if (l) l.hidden = true; });
+  document.addEventListener('keydown', e => { const l = document.getElementById('menuList'); if (e.key === 'Escape' && l && !l.hidden) l.hidden = true; });
+
+  // Chạy một mục của menu Khác: đang ở Trang chính thì gọi thẳng chức năng trong khung (không tải lại gì cả),
+  // trang khác thì đưa khung về Trang chính kèm ?mo=<mục> để Trang chính tự mở
+  // Sửa giao diện mặc định (mở từ menu Khác): Hủy / Esc -> về Trang chính; hộp "Giao diện" thường không bị ảnh hưởng
+  document.addEventListener('click', e => { if (e.target.closest('.theme-dlg [data-theme-cancel]')) diToi('/'); }, true);
+  document.addEventListener('cancel', e => {
+    const t = e.target;
+    if (t.matches && t.matches('.theme-dlg') && !t.querySelector('[data-theme-cancel]').hidden) diToi('/');
+  }, true);
+  async function chayMuc(m) {
+    if (m === 'theme') return VbdTheme.suaMacDinh();
+    if (m === 'contact') return diToi('/lien-he/?sua=1');
+    if (m === 'logout') {
+      try { await VbdTheme.luuNgay(); await fetch('/api/logout', { method: 'POST', headers: { 'X-VBD': '1' } }); } catch (e) {}
+      moDi(); fr.src = '/'; return;
+    }
+    const w = cuaSoCon();
+    if (w.location.pathname === '/' && typeof w.chayMenu === 'function') w.chayMenu(m);
+    else diToi('/?mo=' + m);
+  }
+
+  // Mỗi lần khung giữa tải trang: ẩn thanh tiêu đề / chân trang riêng của trang đó, tô sáng mục menu đúng trang,
+  // theo dõi đăng nhập / đăng xuất trong khung để dựng lại menu Khác
+  fr.addEventListener('load', () => {
+    const w = cuaSoCon(), d = w.document;
+    if (w.location.href === 'about:blank') return;
+    // Hiện dần trang mới; trang tự chuyển đi (bấm liên kết trong khung) thì cũng mờ đi trước
+    fr.classList.remove('chuyen'); clearTimeout(fr.hienLai);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      fr.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    w.addEventListener('beforeunload', moDi);
+    // Ghi trang đang xem lên địa chỉ khung ngoài (F5 / mở lại vẫn đúng trang)
+    // (bỏ ?mo= / ?sua=: lệnh mở chức năng chỉ chạy một lần, F5 không mở lại)
+    const u = new URL(w.location.href); u.searchParams.delete('mo'); u.searchParams.delete('sua');
+    const dangXem = u.pathname + u.search + u.hash;
+    history.replaceState(null, '', '/khung/' + (dangXem === '/' ? '' : '?p=' + encodeURIComponent(dangXem)));
+    // Bấm / nhấn Esc trong khung giữa cũng đóng menu Khác của khung ngoài (sự kiện trong khung không lan ra ngoài)
+    const dongMenu = () => { const l = document.getElementById('menuList'); if (l) l.hidden = true; };
+    d.addEventListener('click', dongMenu);
+    d.addEventListener('keydown', e => { if (e.key === 'Escape') dongMenu(); });
+    const st = d.createElement('style');
+    const phuKin = K => K + '[open]{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;overflow:hidden;animation:none}'
+      + K + '::backdrop{background:transparent;backdrop-filter:none}'
+      + K + '[open]>form{display:flex;flex-direction:column;flex:1;min-height:0}'
+      + K + ' .dlg-b{flex:1;max-height:none;overflow:auto}'
+      + K + ' .dlg-h{flex:none}' + K + ' .dlg-f{flex:none;border-radius:0}';
+    st.textContent = '#vLogin{display:none!important}'   // tiêu đề / chân trang riêng đã ẩn bằng .trong-khung (theme.css)
+      + phuKin(TRONG_KHUNG) + phuKin(NOI_HEP)
+      + MENU_KHAC_BO_X + '{display:none!important}';
+    d.head.append(st);
+    // Trang của menu Khác: bấm Đóng / Hủy (hoặc Esc) -> về Trang chính (đang ở Trang chính thì chỉ đóng)
+    const veTrangChinh = () => setTimeout(() => { if (w.location.pathname !== '/') diToi('/'); }, 0);
+    d.addEventListener('click', e => { if (e.target.closest(MENU_KHAC_DLG + ' .dlg-f [data-close]')) veTrangChinh(); }, true);
+    d.querySelectorAll(MENU_KHAC_DLG).forEach(x => x.addEventListener('cancel', veTrangChinh));
+    dongBoGiaoDien();
+    const p = w.location.pathname;
+    document.querySelectorAll('.site-nav a').forEach(a => {
+      const h = a.getAttribute('href') || a.dataset.lk, on = h === '/' ? p === '/' : p.startsWith(h);
+      a.classList.toggle('active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    });
+    if (typeof w.showView === 'function') {   // Trang chính: đổi màn hình đăng nhập <-> ứng dụng thì dựng lại menu
+      const goc = w.showView;
+      w.showView = (...a) => { goc(...a); dungMenu(); VbdTheme.taiLai(); if (a[0] === 'vLogin') moDangNhap(); };   // giao diện cá nhân của tài khoản vừa vào / thoát
+      if (!w.document.getElementById('vLogin').hidden) moDangNhap();
+    }
+    dungMenu();
+  });
+
+  // ---- Cửa sổ đăng nhập nổi ----
+  const dlgLogin = document.getElementById('dlgLogin'), fLogin = document.getElementById('fLoginKhung');
+  function moDangNhap() {
+    if (dlgLogin.open) return;
+    document.getElementById('loginMsgKhung').textContent = '';
+    dlgLogin.showModal();
+    fLogin.username.focus();
+  }
+  // Đang ở Trang chính mà chưa đăng nhập thì không có gì để xem: không cho đóng cửa sổ đăng nhập.
+  // Trình duyệt chỉ cho chặn Esc khi người dùng đã bấm vào trang, nên bị đóng thì mở lại ngay.
+  let vuaDangNhap = false;
+  const oTrangChinh = () => { try { return cuaSoCon().location.pathname === '/'; } catch (err) { return false; } };
+  dlgLogin.addEventListener('cancel', e => { if (oTrangChinh()) e.preventDefault(); });
+  dlgLogin.addEventListener('close', () => { if (!vuaDangNhap && oTrangChinh()) setTimeout(moDangNhap, 0); vuaDangNhap = false; });
+  // Chưa đăng nhập vẫn xem được Giới thiệu / Liên hệ: đóng cửa sổ đăng nhập rồi mở trang trong khung giữa
+  dlgLogin.addEventListener('click', e => { if (e.target.closest('a[href]')) { vuaDangNhap = true; dlgLogin.close(); } });
+  fLogin.addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = document.getElementById('loginMsgKhung'), nut = fLogin.querySelector('button');
+    msg.textContent = ''; nut.disabled = true;
+    try {
+      const res = await fetch('/api/login', { method: 'POST', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData(fLogin))) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Lỗi ' + res.status);
+      fLogin.reset(); vuaDangNhap = true; dlgLogin.close();
+      const w = cuaSoCon();
+      if (w.location.pathname === '/' && typeof w.enter === 'function') await w.enter(j.user);   // vào thẳng Trang chính, không tải lại
+      else { w.location.reload(); dungMenu(); VbdTheme.taiLai(); }
+    } catch (err) { msg.textContent = err.message; }
+    finally { nut.disabled = false; }
+  });
+  // Nút "Đăng nhập" trên thanh tiêu đề (chưa đăng nhập): mở cửa sổ nổi tại chỗ, không đổi trang
+  document.addEventListener('click', e => {
+    if (e.target.closest('#khungMenu a.light')) { e.preventDefault(); e.stopImmediatePropagation(); moDangNhap(); }
+  }, true);
+
+  // Giao diện (màu, cỡ chữ, chế độ tối...) chỉnh ở khung ngoài -> chép sang khung giữa ngay
+  function dongBoGiaoDien() {
+    let d; try { d = cuaSoCon().document.documentElement; } catch (e) { return; }
+    if (!d) return;   // khung giữa đang chuyển trang, chưa có tài liệu: lần tải xong sẽ đồng bộ lại
+    const r = document.documentElement;
+    for (const { name, value } of [...r.attributes]) if (name.startsWith('data-') || name === 'style') d.setAttribute(name, value);
+    d.style.zoom = '';   // thu phóng 90% của khung ngoài đã áp cho cả khung giữa
+  }
+  new MutationObserver(dongBoGiaoDien).observe(document.documentElement, { attributes: true });
+
+  // Tiêu đề cửa sổ theo trang đang xem trong khung
+  setInterval(() => { try { const t = cuaSoCon().document.title; if (t && document.title !== t) document.title = t; } catch (e) {} }, 1000);
+})();
+</script>
+</body>
+</html>

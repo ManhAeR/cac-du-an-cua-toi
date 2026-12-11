@@ -1,0 +1,483 @@
+/* =====================================================================
+   GIAO DIỆN CHUNG CHO MỌI TRANG
+   Màu sắc, cỡ chữ, bố cục được điều khiển bằng các biến bên dưới.
+   Người dùng thay đổi qua nút "🎨 Giao diện" (xem assets/theme.js).
+   ===================================================================== */
+:root{
+  /* Màu chủ đạo theo Cổng TTĐT Bộ Công an: đỏ #BA0C2F, điểm nhấn vàng #FBB040 */
+  --pri:#15803d; --pri2:#116932; --pri-soft:#e8f2ec; --pri-line:#b9d9c5; --pri-ink:#0f5a2b; --on-pri:#fff;
+  --accent:#fbb040; --accent-ink:#5c0718;
+  --bg:#f5f5f5; --card:#fff; --line:#e5e7eb; --text:#1d1f24; --muted:#6b7280;
+  --input:#fff; --hover:#eef2f7; --thead:#f8fafc; --chip:#f1f5f9; --disabled:#f3f4f6;
+  --ok:#15803d; --warn:#b45309; --bad:#b91c1c;
+  --fs:14px; --maxw:none; --radius:6px; --radius-lg:10px; --pad:8px;
+  --footer-h:52px;
+  color-scheme:light;
+}
+:root[data-mode=dark]{
+  --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e5e7eb; --muted:#94a3b8;
+  --input:#0f172a; --hover:#273449; --thead:#172033; --chip:#273449; --disabled:#1a2436;
+  --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  color-scheme:dark;
+}
+
+/* Phông Roboto đi kèm phần mềm (assets/fonts, giấy phép SIL OFL – xem OFL.txt):
+   mọi máy trong mạng LAN hiển thị giống nhau, không phụ thuộc phông cài trên từng máy.
+   Một tệp chứa đủ mọi độ đậm (100–900); tiếng Việt có dấu đầy đủ. */
+@font-face{font-family:"Roboto";src:url("/assets/fonts/Roboto.ttf") format("truetype");
+  font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Roboto";src:url("/assets/fonts/Roboto-Italic.ttf") format("truetype");
+  font-weight:100 900;font-style:italic;font-display:swap}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;font-family:Roboto,"Segoe UI",Arial,sans-serif;
+  background:var(--bg);color:var(--text);font-size:var(--fs);line-height:1.45}
+a{color:var(--pri-ink);text-decoration:none}   /* liên kết không gạch chân */
+a[data-lk]{cursor:pointer}   /* liên kết đang tạm cất href (theme.js) vẫn hiện bàn tay */
+main{width:100%;max-width:var(--maxw);margin:0 auto;padding:16px 20px}
+h1,h2,h3,h4{line-height:1.25}
+
+/* ---------- Thanh tiêu đề ---------- */
+.site-header{background:linear-gradient(180deg,var(--pri) 0%,var(--pri2) 100%);color:var(--on-pri);padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:3px solid var(--accent)}
+.site-header h1{font-size:1.3em;margin:0 8px 0 0;min-width:180px;text-transform:uppercase;letter-spacing:.3px;font-weight:700}
+.site-header h1 a{color:inherit;text-decoration:none}
+.brand,.brand a{display:inline-flex;align-items:center;gap:10px}
+.brand img{height:2.1em;width:auto;display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.auth-brand{text-align:center}
+.auth-brand img{height:96px;width:auto;display:block;margin:0 auto 12px}
+.site-nav{display:flex;gap:8px;flex:1 0 auto;flex-wrap:nowrap;justify-content:flex-end}   /* Trang chính · Giới thiệu · Liên hệ: 1 hàng, không co/xuống dòng, dồn phải sát nút Khác */
+/* Mục menu đóng khung giống nút "Xuất Excel" (cùng viền, nền, bo góc, đệm) */
+.site-nav a{color:inherit;text-decoration:none;padding:7px 12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);border-radius:var(--radius);white-space:nowrap}
+.site-nav a:hover{background:rgba(255,255,255,.25)}
+.site-nav a.active{background:rgba(255,255,255,.25);font-weight:600;box-shadow:inset 0 -3px 0 var(--accent)}
+/* Mọi độ rộng (kể cả "Hẹp"): logo + tên và các nút Trang chính · Giới thiệu · Liên hệ · Khác trên CÙNG một hàng,
+   các nút sát lề phải. Thiếu chỗ thì tên phần mềm bị cắt bớt, các nút không xuống dòng. */
+.site-header{flex-wrap:nowrap}
+.site-header h1{min-width:0;flex:0 1 auto}
+.site-header h1 a{min-width:0;white-space:nowrap;overflow:hidden}
+/* ---- Menu Khác, nút nổi: dùng chung cho Trang chính, Giới thiệu, Liên hệ ---- */
+.menu{position:relative}
+.hdr-btns{display:flex;align-items:center;gap:8px;flex:none}
+/* Nút nổi góc dưới phải ("Vào sổ văn bản"): sticky nên khi cuộn luôn hiện, cuộn tới cuối thì dừng ngay trên chân trang.
+   Dải chứa trong suốt, không chặn bấm vào bảng phía sau (pointer-events). */
+.fab-btns{position:sticky;bottom:0;margin-top:auto;z-index:40;display:flex;justify-content:flex-end;gap:8px;padding:0 20px 14px;pointer-events:none}
+.fab-btns :is(button,.btn){pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.fab-btns :is(button,.btn).light{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.fab-btns :is(button,.btn).light:hover{background:#ffc766}
+:root[data-footer=fixed] .fab-btns{bottom:var(--footer-h)}
+.menu-list{position:absolute;right:0;top:110%;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:45;min-width:220px;padding:4px}
+.site-header .menu-list button{display:block;width:100%;text-align:left;white-space:nowrap;border:none;background:none;color:var(--text)}
+.site-header .menu-list button:hover{background:var(--hover)}
+.fab-btns + .site-footer{margin-top:0}   /* trang phụ: nút nổi đã chiếm phần trống phía trên chân trang */
+.site-header button,.site-header .btn{background:rgba(255,255,255,.12);color:inherit;border-color:rgba(255,255,255,.35)}
+.site-header button:hover,.site-header .btn:hover{background:rgba(255,255,255,.25)}
+.site-header button.light,.site-header .btn.light{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.site-header button.light:hover,.site-header .btn.light:hover{background:#ffc766}
+:root[data-header=light] .site-header{background:var(--card);color:var(--text);border-bottom:3px solid var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.05)}
+:root[data-header=light] .site-header h1{color:var(--pri-ink)}
+:root[data-header=light] .site-nav a{background:var(--input);border-color:var(--line)}
+:root[data-header=light] .site-nav a:hover{background:var(--hover)}
+:root[data-header=light] .site-nav a.active{background:var(--pri-soft);color:var(--pri-ink)}
+:root[data-header=light] .site-header button,:root[data-header=light] .site-header .btn{background:var(--input);border-color:var(--line)}
+:root[data-header=light] .site-header button:hover,:root[data-header=light] .site-header .btn:hover{background:var(--hover)}
+:root[data-header=light] .site-header button.light,:root[data-header=light] .site-header .btn.light{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+
+/* ---------- Nút & ô nhập ---------- */
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--input);color:var(--text);padding:7px 12px;border-radius:var(--radius);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:var(--hover)}
+button:disabled{opacity:.5;cursor:default}
+button.pri,.btn.pri{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+button.pri:hover,.btn.pri:hover{background:var(--pri2)}
+button.danger{color:var(--bad)}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:var(--radius);padding:7px 9px;background:var(--input);color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pri-line);border-color:var(--pri)}
+input:disabled,select:disabled,textarea:disabled{background:var(--disabled);color:var(--muted)}
+
+/* ---------- Thẻ, bảng, nhãn ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:18px 20px}
+.tablewrap{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:var(--pad) 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--thead);font-weight:600;position:sticky;top:0;white-space:nowrap}
+tbody tr:hover{background:var(--thead)}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.86em;white-space:nowrap;border:1px solid transparent}
+/* Trạng thái / Độ khẩn / Độ mật: nền nhạt + viền đậm hơn cùng tông (giống ô Hạn xử lý) */
+.s-cho{background:#e5e7eb;color:#374151;border-color:#d1d5db}.s-dang{background:#dbeafe;color:#1e40af;border-color:#93c5fd}.s-xong{background:#dcfce7;color:#15803d;border-color:#86efac}.s-luu{background:#f3e8ff;color:#6b21a8;border-color:#d8b4fe}
+.k-thuong{background:#f8fafc;color:#334155;border-color:#cbd5e1}.k-khan{background:#fef3c7;color:#b45309;border-color:#fcd34d}.k-hoatoc{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+:root[data-mode=dark] .s-cho{background:#374151;color:#e5e7eb;border-color:#6b7280}
+:root[data-mode=dark] .s-dang{background:#1e3a8a;color:#bfdbfe;border-color:#2563eb}
+:root[data-mode=dark] .s-xong{background:#14532d;color:#bbf7d0;border-color:#166534}
+:root[data-mode=dark] .s-luu{background:#4c1d95;color:#e9d5ff;border-color:#7c3aed}
+:root[data-mode=dark] .k-thuong{background:#1e293b;color:#e2e8f0;border-color:#475569}
+:root[data-mode=dark] .k-khan{background:#78350f;color:#fde68a;border-color:#b45309}
+:root[data-mode=dark] .k-hoatoc{background:#7f1d1d;color:#fecaca;border-color:#b91c1c}
+.overdue{color:var(--bad);font-weight:600}
+.soon{color:#eab308;font-weight:600}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.muted{color:var(--muted)}
+.note{background:var(--pri-soft);border:1px solid var(--pri-line);border-radius:var(--radius);padding:8px 10px;font-size:.93em;color:var(--pri-ink)}
+.msg{color:var(--bad);font-size:.93em;min-height:18px}
+
+/* ---------- Hộp thoại & biểu mẫu ---------- */
+/* Khung thao tác: rộng theo cửa sổ (96%), tối đa 1230px, tối thiểu 769px (= khung nội dung khi cửa sổ ở bề ngang nhỏ nhất 800px) */
+dialog{border:none;border-radius:var(--radius-lg);padding:0;width:clamp(769px,96vw,1230px);max-width:none;box-shadow:0 20px 50px rgba(0,0,0,.3);background:var(--card);color:var(--text)}
+dialog.small{width:min(420px,96vw);max-width:calc(100% - 6px - 2em)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.notice-dlg .dlg-b{display:flex;align-items:center;gap:14px;font-size:15px}
+.notice-dlg .nt-ico{flex:0 0 40px;height:40px;display:flex;align-items:center;justify-content:center}
+.notice-dlg .nt-ico img{width:40px;height:40px}
+.notice-dlg.is-ok .dlg-h{color:#16a34a}.notice-dlg.is-err .dlg-h{color:var(--bad)}
+.notice-dlg .dlg-f{justify-content:center}
+.field-err{border-color:var(--bad)!important;outline:2px solid color-mix(in srgb,var(--bad) 35%,transparent)}
+.dlg-h{padding:12px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:1.15em;display:flex;justify-content:space-between;align-items:center}
+.dlg-h button{border:none;background:none;font-size:1em;color:var(--text)}
+.dlg-b{padding:16px 18px;max-height:72vh;overflow:auto}
+.dlg-f{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+/* Cửa sổ hẹp ("Hẹp"): các nút ở chân hộp thoại nằm giữa; ô trạng thái tài khoản (nếu có) lên một hàng riêng, cũng ở giữa */
+@media(max-width:880px){.dlg-f{justify-content:center}.dlg-f .pf-status,.pf-acts .pf-status{margin-right:0;flex-basis:100%;justify-content:center}}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
+.grid > *{min-width:0}   /* chữ dài liền (VD đường dẫn) không kéo giãn cột, không tràn khung */
+.grid label,.stack label{display:flex;flex-direction:column;gap:4px;font-size:.93em;color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.grid .full{grid-column:1/-1}.grid .two{grid-column:span 2}
+.req::after{content:" *";color:var(--bad)}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}.grid .two{grid-column:auto}}
+
+/* ---------- Chân trang ---------- */
+.site-footer{margin-top:auto;background:linear-gradient(180deg,var(--pri) 0%,var(--pri2) 100%);color:#fff;border-top:3px solid var(--accent)}
+/* 3 phần: bản quyền (trái) · đồng hồ (giữa) · liên kết (phải) */
+.footer-inner{max-width:var(--maxw);margin:0 auto;padding:8px 20px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 16px;font-size:.95em}
+.footer-copy{justify-self:start}
+.footer-clock{text-align:center;line-height:1.35}
+.clock-now{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.clock-note{font-size:13px;font-style:italic;opacity:.85}
+.footer-links{display:flex;gap:20px;flex-wrap:wrap;justify-self:end}
+@media(max-width:1000px){.footer-inner{grid-template-columns:1fr;justify-items:center;text-align:center}.footer-copy,.footer-links{justify-self:center}.footer-clock{order:-1}}
+.footer-links a,.footer-links button{color:#fde7b0;text-decoration:none;background:none;border:none;padding:0;font:inherit;cursor:pointer}
+.footer-links a:hover,.footer-links button:hover{color:#fff;background:none}
+/* "Nền tiêu đề và chân trang" = Nền sáng: chân trang nền sáng giống thanh tiêu đề (viền trên màu chủ đạo) */
+/* Chế độ tối + Nền sáng: thanh tiêu đề và chân trang vẫn nền TRẮNG thật -> dùng bảng màu sáng riêng cho 2 vùng này */
+:root[data-mode=dark][data-header=light] :is(.site-header,.site-footer){--card:#fff;--line:#e5e7eb;--text:#1d1f24;--muted:#6b7280;--input:#fff;--hover:#eef2f7;--pri-soft:var(--pri-soft-l);--pri-ink:var(--pri-ink-l)}
+:root[data-header=light] .site-footer{background:var(--card);color:var(--text);border-top:3px solid var(--pri);box-shadow:0 -1px 3px rgba(0,0,0,.05)}
+:root[data-header=light] .footer-links a,:root[data-header=light] .footer-links button{color:var(--pri-ink)}
+:root[data-header=light] .footer-links a:hover,:root[data-header=light] .footer-links button:hover{color:var(--pri)}
+:root[data-footer=fixed] .site-footer{position:fixed;left:0;right:0;bottom:0;z-index:50}
+:root[data-footer=fixed] body{padding-bottom:var(--footer-h)}
+:root[data-footer=hidden] .site-footer{display:none}
+
+/* ---------- Thông báo nhanh ---------- */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:var(--radius-lg);z-index:100;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#toast.err{background:#b91c1c}
+:root[data-footer=fixed] #toast{bottom:calc(var(--footer-h) + 14px)}
+
+/* ---------- Bảng cài đặt giao diện ---------- */
+/* Cửa sổ nổi rộng bằng cửa sổ "Hẹp": Sửa giao diện, và Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu */
+.theme-dlg, dialog:is(#dlgNhap,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup){width:var(--rong-hep,784px);max-width:calc(100% - 6px - 2em)}   /* rộng bằng cửa sổ "Hẹp" (theme.js) */
+.theme-row{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
+.theme-row:last-of-type{border-bottom:none}
+.theme-label{font-weight:600}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-evenly}
+.swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line);padding:0;cursor:pointer}
+.swatch:hover{transform:scale(1.1)}
+.swatch.on{box-shadow:0 0 0 3px var(--text)}
+.swatch-custom{display:inline-flex;align-items:center;gap:6px;font-size:.93em;color:var(--muted);cursor:pointer}
+.swatch-custom input{width:36px;height:30px;padding:2px;cursor:pointer}
+/* Mỗi hàng lựa chọn: các ô rộng bằng nhau, lấp đủ hàng, chữ căn giữa */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.seg button{border:none;border-right:1px solid var(--line);border-radius:0;padding:6px 12px;background:var(--input);display:flex;align-items:center;justify-content:center;gap:4px;text-align:center}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--pri);color:var(--on-pri)}
+@media(max-width:560px){.theme-row{grid-template-columns:1fr}}
+
+/* ---------- Trang nội dung (Giới thiệu, Liên hệ…) ---------- */
+.hero{background:linear-gradient(135deg,var(--pri),var(--pri2));color:var(--on-pri);border-radius:var(--radius-lg);padding:34px 32px;margin-bottom:22px}
+.hero h2{margin:0 0 8px;font-size:1.9em}
+.hero p{margin:0;font-size:1.1em;opacity:.92;max-width:760px}
+.hero{border-bottom:4px solid var(--accent)}
+.hero h2{color:#ffe3a3;text-transform:uppercase;letter-spacing:.3px}
+/* Icon trong tiêu đề lớn: tô bằng màu chữ của tiêu đề (mask), cao bằng chữ và căn giữa theo dòng */
+.hero h2.hero-h{display:flex;align-items:center;gap:.35em}
+.hero-ico{display:inline-block;flex:none;width:1.05em;height:1.05em;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.hero .btn{margin-top:18px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.hero .btn:hover{background:#ffc766}
+/* Tiêu đề mục kiểu "LIÊN KẾT" của Cổng TTĐT Bộ Công an: chữ đỏ in hoa, gạch chân đỏ */
+.section-title{font-size:1.15em;margin:30px 0 14px;padding-bottom:8px;color:var(--pri-ink);text-transform:uppercase;font-weight:700;border-bottom:1px solid var(--line);position:relative}
+.section-title::after{content:"";position:absolute;left:0;bottom:-1px;width:70px;height:3px;background:var(--pri)}
+:root[data-mode=dark] .section-title{color:var(--pri-ink)}
+/* Xếp thẻ kiểu xuống dòng: hàng nào bị lẻ thì thẻ cuối tự giãn cho đầy bề ngang (VD cửa sổ "Hẹp") */
+.cards{display:flex;flex-wrap:wrap;gap:14px}
+.cards > *{flex:1 1 240px;min-width:0}
+.cards .card h3{margin:0 0 6px;font-size:1.08em}
+/* Tiêu đề thẻ nằm cùng dòng với icon, căn giữa theo chiều cao icon; nút ✏️ Sửa (nếu có) dồn sang phải */
+.card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.card-head .icon{margin:0;flex:none}
+.cards .card .card-head h3{margin:0;flex:1;line-height:1.3}
+.card-head .edit-btn{flex:none}
+/* Tính năng chính (Giới thiệu): 3 cột x 2 hàng, giãn theo cửa sổ; cửa sổ hẹp thì 2 cột rồi 1 cột */
+.cards.cards-3 > *{flex-basis:calc((100% - 28px) / 3)}
+@media (max-width:900px){.cards.cards-3 > *{flex-basis:calc((100% - 14px) / 2)}}
+@media (max-width:600px){.cards.cards-3 > *{flex-basis:100%}}
+.edit-btn{padding:4px 10px;font-size:.88em}
+.cards .card p{margin:0;color:var(--muted)}
+.icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-lg);background:var(--pri-soft);color:var(--pri-ink);font-size:1.3em;margin-bottom:10px}
+/* Icon bộ "with icons Dock" (assets/icons/*.svg, giấy phép MIT): ô vuông màu, cao theo cỡ chữ */
+.icon img{width:26px;height:26px}
+/* Khoảng cách icon – chữ bằng đúng 1 dấu cách (.25em ≈ bề rộng dấu cách của Roboto) */
+/* Icon cỡ cố định 20px (bội số 4px): ở mọi mức thu phóng màn hình 100/125/150% đều ra số điểm ảnh nguyên -> không nhòe */
+/* vertical-align -5px: tâm icon 20px trùng tâm chữ (đo bằng trình duyệt, lệch ≤ 0,5px với chữ 13–16px) */
+.ico{display:inline-block;width:20px;height:20px;vertical-align:-5px;margin-right:4px;flex:none}
+.dp-btn .ico, .ico.solo{margin-right:0}
+/* Bấm trúng icon = bấm vào nút (các đoạn xử lý đọc data-… của chính nút qua e.target) */
+button .ico, .btn .ico, button img{pointer-events:none}
+/* Trên nút nền màu (chính / nguy hiểm): lót nền trắng để icon không chìm vào màu nút */
+/* Icon Material một màu: trên nền màu (nút chính, nút xóa, thanh tiêu đề màu, thông báo nổi...) đổi sang trắng */
+.pri .ico, #bkRestore .ico, #toast .ico, .fv-bar .ico, .seg button.on .ico, :root:not([data-header=light]) .site-footer .ico,
+:root:not([data-header=light]) .site-header .ico, :root[data-header=light] .site-header .light .ico{filter:brightness(0) invert(1)}
+:root:not([data-header=light]) .site-header .light .ico{filter:none}
+/* menu "Khác" thả xuống nền sáng (nằm trong thanh tiêu đề): giữ màu gốc của icon */
+:root:not([data-header=light]) .site-header .menu-list .ico{filter:none}
+.steps{display:flex;flex-wrap:wrap;gap:12px;counter-reset:step;padding:0;margin:0;list-style:none}
+/* Mỗi bước: số thứ tự và tiêu đề cùng một dòng (căn giữa theo chiều cao vòng tròn số), mô tả ở dòng dưới */
+.steps li{flex:1 1 170px;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:14px 16px;counter-increment:step;
+  display:grid;grid-template-columns:28px 1fr;column-gap:10px;align-items:center;align-content:start}
+.steps li::before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--pri);color:var(--on-pri);font-weight:700}
+.steps li b{display:block;margin:0;line-height:1.3}
+.steps li span{grid-column:1 / -1;margin-top:8px;color:var(--muted);font-size:.93em}
+dl.info{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px}
+dl.info dt{color:var(--muted)}
+dl.info dd{margin:0;font-weight:500}
+details.faq{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:12px 16px;margin-bottom:8px}
+details.faq summary{cursor:pointer;font-weight:600}
+details.faq p{margin:8px 0 0;color:var(--muted)}
+
+/* ---------- In ấn ---------- */
+@media print{
+  html{zoom:1!important}   /* bản in giữ cỡ thật, không theo thu phóng 90% của màn hình nhỏ */
+  :root[data-mode]{--bg:#fff;--card:#fff;--text:#000;--muted:#333;--line:#000;--thead:#fff;color-scheme:light}
+  .site-header,.site-footer,#toast{display:none!important}
+  body{padding:0!important;background:#fff}
+}
+/* Icon tô màu theo chỗ dùng (để các icon gần nhau khác màu): <span class="ico" style="--i:url(/assets/icons/x.svg);--c:#màu"> */
+.ico[style*="--c"]{background:var(--c);-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.icon .ico{width:26px;height:26px;margin:0}
+
+/* Trang chạy trong khung giữa: khung ngoài đã có tiêu đề + chân trang -> ẩn của trang con ngay từ đầu */
+.trong-khung .site-header,.trong-khung .site-footer{display:none!important}
+.trong-khung body{padding-bottom:0!important}
+:root.trong-khung[data-footer=fixed] .fab-btns{bottom:0!important}
+
+/* =====================================================================
+   GIAO DIỆN HIỆN ĐẠI – lớp phủ cuối tệp: chỉ đổi cách hiển thị (màu nền, bóng đổ, bo góc, hiệu ứng),
+   giữ nguyên bố cục, cấu trúc và mọi tùy chọn "🎨 Giao diện" (màu chủ đạo, Sáng/Tối, cỡ chữ, bo góc, mật độ).
+   ":root" đứng trước để thắng phần CSS riêng của từng trang (khai báo sau theme.css).
+   ===================================================================== */
+:root{
+  --bg:#f3f5f9; --line:#e3e7ee; --text:#18202e; --muted:#5f6b7d; --hover:#f1f4f9; --thead:#f7f9fc; --chip:#eef2f7;
+  --sh-1:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
+  --sh-2:0 4px 12px rgba(16,24,40,.08),0 2px 4px rgba(16,24,40,.04);
+  --sh-3:0 24px 48px -12px rgba(16,24,40,.28);
+  --ring:0 0 0 3px color-mix(in srgb,var(--pri) 22%,transparent);
+  --ease:.15s ease;
+}
+:root[data-mode=dark]{
+  --bg:#0b1220; --card:#151e2e; --line:#263244; --hover:#1d2839; --thead:#111a29; --chip:#1d2839; --input:#0f1726;
+  --sh-1:0 1px 2px rgba(0,0,0,.4); --sh-2:0 6px 16px rgba(0,0,0,.45); --sh-3:0 24px 48px -12px rgba(0,0,0,.7);
+}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+/* Thanh tiêu đề / chân trang: bỏ viền vàng dày, thay bằng vạch mảnh + bóng nhẹ */
+:root .site-header{border-bottom-width:2px;box-shadow:0 2px 10px rgba(16,24,40,.12);position:relative;z-index:5}
+:root .site-footer{border-top-width:2px}
+:root .site-nav a,:root .site-header :is(button,.btn){border-color:transparent;border-radius:999px;padding-left:14px;padding-right:14px;transition:background var(--ease),box-shadow var(--ease)}
+:root .site-nav a.active{background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+:root[data-header=light] .site-nav a,:root[data-header=light] .site-header :is(button,.btn){border-color:var(--line)}
+:root[data-header=light] .site-nav a.active{box-shadow:inset 0 0 0 1px var(--pri-line)}
+:root .site-header .menu-list{border-radius:12px;box-shadow:var(--sh-3);padding:6px}
+:root .site-header .menu-list button{border-radius:8px;padding:8px 12px}
+/* Menu Khác theo nhóm: cột Nhóm (nhãn, không bấm được) bên trái, các mục bên phải; vạch ngăn giữa các nhóm */
+/* Cột Nhóm rộng vừa tên nhóm dài nhất (lưới chung cho mọi nhóm: subgrid); nhóm không tên thì mục chiếm cả hàng */
+.menu-list:has(.mn-g){display:grid;grid-template-columns:auto 1fr;width:max-content}   /* rộng vừa mục dài nhất, không cắt chữ */
+.mn-g{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;grid-template-columns:subgrid}
+.mn-g + .mn-g{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}
+.mn-nhom{display:flex;align-items:center;padding:0 8px;margin-right:4px;border-right:1px solid var(--line);
+  color:var(--muted);font-size:.86em;font-weight:600;white-space:nowrap;cursor:default;user-select:none}
+.mn-g > .mn-ds:only-child{grid-column:1/-1}
+
+/* Nút: chữ đậm vừa, chuyển màu mượt, vòng sáng khi chọn bằng bàn phím */
+button,.btn{font-weight:500;box-shadow:var(--sh-1);transition:background var(--ease),border-color var(--ease),box-shadow var(--ease),color var(--ease)}
+button:hover:not(:disabled),.btn:hover{border-color:color-mix(in srgb,var(--pri) 30%,var(--line))}   /* rê chuột: viền ánh màu chủ đạo nhạt (không xám đậm như viền đen) */
+button.pri,.btn.pri{box-shadow:0 1px 2px rgba(16,24,40,.1),inset 0 1px 0 rgba(255,255,255,.12)}
+button.pri:hover:not(:disabled),.btn.pri:hover{border-color:var(--pri2)}
+button.danger:hover:not(:disabled){background:color-mix(in srgb,var(--bad) 8%,var(--input));border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+:is(button,.btn,a,summary):focus-visible{outline:none;box-shadow:var(--ring)}
+:is(.dlg-h button,.dp-head button,.dp-foot button,.dp-days button,.isel-list button,.seg button,.footer-links button,.clip-more,.dp-btn,.menu-list button){box-shadow:none}
+
+/* Ô nhập: viền nhạt, rê chuột đậm hơn, chọn vào thì viền màu chủ đạo + vòng sáng (thay khung 2px) */
+input,select,textarea,.isel-btn,.flt-chk{transition:border-color var(--ease),box-shadow var(--ease)}
+:is(input,select,textarea,.isel-btn):hover:not(:disabled):not(:focus){border-color:color-mix(in srgb,var(--pri) 35%,var(--line))}
+:root :is(input,select,textarea,.isel-btn):focus,:root .flt-dt:focus-within{outline:none;border-color:var(--pri);box-shadow:var(--ring)}
+:root .flt-dt .dp-text:focus{box-shadow:none}
+::placeholder{color:color-mix(in srgb,var(--muted) 75%,transparent)}
+
+/* Khối nội dung: nền trắng nổi trên nền xám bằng bóng nhẹ */
+:root :is(.card,.tablewrap,.filters,.stat,.steps li,details.faq){box-shadow:var(--sh-1)}
+:root .card{transition:box-shadow var(--ease)}
+:root .stat{transition:box-shadow var(--ease),transform var(--ease)}   /* vạch màu trên mỗi ô giữ nguyên (đặt trong JS) */
+:root .stat:hover{box-shadow:var(--sh-2);transform:translateY(-1px)}
+:root .stat b{font-weight:700;letter-spacing:-.5px}
+:root .note{border-left:3px solid var(--pri);border-radius:var(--radius)}
+/* Ô thông tin trong Chi tiết văn bản: nền xám rất nhạt để tách với nền hộp thoại */
+:root .detail .vf{background:var(--thead)}
+
+/* Bảng: tiêu đề cột chữ xám đậm, dòng rê chuột tô nhạt màu chủ đạo */
+:root th{color:color-mix(in srgb,var(--text) 78%,var(--muted));font-weight:600}
+:root tbody tr{transition:background var(--ease)}
+:root tbody tr:hover{background:color-mix(in srgb,var(--pri) 5%,var(--card))}
+
+/* Nhãn trạng thái / độ khẩn: dạng viên thuốc */
+.badge{border-radius:999px;padding:2px 10px;font-weight:500}
+
+/* Hộp thoại: bo tròn hơn, bóng sâu, nền mờ phía sau, hiện ra mượt */
+:root dialog{border-radius:16px;box-shadow:var(--sh-3);border:1px solid var(--line)}
+:root dialog.fileview{border-radius:0;border:0}
+dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
+:root .dlg-h{padding:14px 20px;font-size:1.12em}
+:root .dlg-f{padding:12px 20px;background:var(--thead);border-radius:0 0 16px 16px}
+:root .dlg-h button{border-radius:8px;transition:background var(--ease)}
+:root .dlg-h button:hover{background:var(--hover)}
+@media(prefers-reduced-motion:no-preference){
+  dialog[open]:not(.fileview){animation:hdHien .18s ease-out}
+  @keyframes hdHien{from{opacity:0;transform:translateY(8px) scale(.985)}}
+}
+
+/* Danh sách thả xuống, lịch, thông báo nhanh */
+:root :is(.isel-list,.dp-pop){border-radius:12px;box-shadow:var(--sh-3)}
+:root #toast{border-radius:12px;box-shadow:var(--sh-3)}
+:root .seg{border-radius:10px;padding:3px;gap:3px;background:var(--chip)}
+:root .seg button{border:none;border-radius:8px;background:transparent}
+/* Lựa chọn đang dùng (hộp Giao diện): nền màu chủ đạo, chữ trắng đậm, nổi hẳn so với các ô khác */
+:root .seg button.on{background:var(--pri);color:var(--on-pri);font-weight:600;box-shadow:0 2px 6px color-mix(in srgb,var(--pri) 45%,transparent)}
+:root .seg button:not(.on):hover{background:var(--card)}
+/* Màu chủ đạo đang dùng: vòng viền đậm + dấu ✓ ở giữa */
+.swatch{position:relative}
+.swatch.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text);transform:scale(1.08)}
+.swatch.on::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+
+/* Thanh cuộn mảnh, bo tròn */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--muted) 65%,transparent)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---- Gọn hơn: thu bớt khoảng trống để thấy nhiều dòng văn bản hơn trên một màn hình ---- */
+:root .site-header{padding-top:7px;padding-bottom:7px}
+:root .brand img{height:1.9em}
+:root .footer-inner{padding-top:5px;padding-bottom:5px}
+:root main{padding-top:12px;padding-bottom:12px}
+:root .stats{gap:8px;margin-bottom:10px}
+:root .stat{padding:7px 12px 8px;min-width:0}
+:root .stat b{font-size:1.75em;line-height:1.1}
+:root .stat span{font-size:.93em;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* chữ dài: "…" + rê chuột xem đủ */
+:root .filters{padding:8px;margin-bottom:10px}
+/* Bảng: tiêu đề cột nền ánh màu chủ đạo, chữ nhỏ hơn nội dung một chút */
+:root th{background:color-mix(in srgb,var(--pri) 5%,var(--card));font-size:.93em}
+:root .tablewrap{overflow:auto}
+/* Dòng cảnh báo hạn (đỏ / vàng): nền nhạt hơn cho dịu mắt, vạch màu đầu dòng và ô Hạn xử lý vẫn giữ màu đậm */
+:root:root{--row-red:#fef2f2;--row-red-hover:#fee2e2;--row-yellow:#fefce8;--row-yellow-hover:#fef9c3}
+:root:root[data-mode=dark]{--row-red:#3a1619;--row-red-hover:#4a1c20;--row-yellow:#33290f;--row-yellow-hover:#423412}
+:root .dl{border-radius:999px}
+/* Thẻ ở trang Giới thiệu / Liên hệ: nhích lên khi rê chuột */
+:root .cards > .card{transition:box-shadow var(--ease),transform var(--ease)}
+:root .cards > .card:hover{box-shadow:var(--sh-2);transform:translateY(-2px)}
+
+@media print{:root :is(.card,.tablewrap,.filters,.stat,dialog,button){box-shadow:none!important}}
+
+/* =====================================================================
+   KIỂU "HIỆN ĐẠI" (Giao diện → Kiểu giao diện), theo phong cách trang manhnt.click:
+   thanh tiêu đề dạng viên nổi chuyển màu, nền có vầng màu mờ, khung bo tròn có bóng mềm, nút chính chuyển màu.
+   Màu nền / viền pha từ màu chủ đạo nên đổi màu chủ đạo vẫn hợp. Kiểu "Cổ điển" không bị ảnh hưởng.
+   Độ bo góc theo lựa chọn "Bo góc" (Vuông / Vừa / Tròn) nhưng luôn tròn hơn kiểu Cổ điển: khung = bo góc + 12px.
+   ===================================================================== */
+:root[data-style=modern]{
+  --bg:color-mix(in srgb,var(--pri) 5%,#f6f8f7);
+  --line:color-mix(in srgb,var(--pri) 14%,#e5e7eb);
+  --thead:color-mix(in srgb,var(--pri) 6%,#fff);
+  --hover:color-mix(in srgb,var(--pri) 8%,#fff);
+  --grad:linear-gradient(120deg,color-mix(in srgb,var(--pri) 40%,#0c4a6e),var(--pri));
+  --glass:rgba(255,255,255,.72);
+  --sh-card:0 1px 2px color-mix(in srgb,var(--pri) 8%,transparent),0 14px 34px -18px color-mix(in srgb,var(--pri) 40%,transparent);
+  --blob-1:color-mix(in srgb,var(--pri) 18%,transparent); --blob-2:rgba(14,116,144,.14); --blob-3:color-mix(in srgb,var(--pri) 12%,transparent);
+}
+:root[data-style=modern][data-mode=dark]{
+  --bg:color-mix(in srgb,var(--pri) 8%,#060c09);
+  --card:color-mix(in srgb,var(--pri) 7%,#101815);
+  --input:color-mix(in srgb,var(--pri) 5%,#0a110e);
+  --line:rgba(255,255,255,.09);
+  --thead:color-mix(in srgb,var(--pri) 9%,#0d1512);
+  --hover:color-mix(in srgb,var(--pri) 14%,#101815);
+  --chip:color-mix(in srgb,var(--pri) 12%,#101815);
+  --glass:color-mix(in srgb,var(--card) 82%,transparent);
+  --sh-card:0 1px 2px rgba(0,0,0,.3),0 14px 34px -18px rgba(0,0,0,.75);
+  --blob-1:color-mix(in srgb,var(--pri) 14%,transparent); --blob-2:rgba(3,105,161,.14); --blob-3:color-mix(in srgb,var(--pri) 7%,transparent);
+}
+/* Nền: 3 vầng màu mờ cố định phía sau nội dung (body trong suốt để thấy) */
+:root[data-style=modern] body{background:transparent}
+:root[data-style=modern] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(42vmax 42vmax at 8% 8%,var(--blob-1),transparent 62%),
+    radial-gradient(38vmax 38vmax at 95% 18%,var(--blob-2),transparent 62%),
+    radial-gradient(46vmax 46vmax at 50% 110%,var(--blob-3),transparent 62%)}
+
+/* Thanh tiêu đề: viên nổi bo tròn, cách mép; menu là các viên trong một rãnh, mục đang chọn là viên trắng */
+:root[data-style=modern] .site-header{margin:10px 12px 0;border-radius:20px;border:1px solid rgba(255,255,255,.16);
+  background:var(--grad);box-shadow:0 12px 30px -14px color-mix(in srgb,var(--pri) 70%,#000)}
+:root[data-style=modern] .site-nav{flex:0 0 auto;margin-left:auto;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.14)}
+:root[data-style=modern] .site-nav a{border:0;background:none;padding:7px 14px;border-radius:999px}
+:root[data-style=modern] .site-nav a:hover{background:rgba(255,255,255,.14)}
+:root[data-style=modern] .site-nav a.active{background:#fff;color:color-mix(in srgb,var(--pri) 55%,#000);font-weight:700;box-shadow:0 4px 12px -4px rgba(0,0,0,.3)}
+:root[data-style=modern]:not([data-header=light]) .site-nav a.active .ico{filter:none}
+/* Chân trang: vẫn nằm sát đáy (không chiếm thêm chỗ của bảng), cùng nền chuyển màu với tiêu đề */
+:root[data-style=modern] .site-footer{background:var(--grad);border-top:0}
+/* "Nền sáng" cho tiêu đề và chân trang: nền kính mờ, mục đang chọn là viên chuyển màu */
+/* Nền sáng luôn là nền sáng thật, kể cả ở chế độ Tối (giống kiểu Cổ điển): kính trắng, rãnh menu xám nhạt */
+:root[data-style=modern][data-header=light] :is(.site-header,.site-footer){--glass:rgba(255,255,255,.82);--chip:#eef2ef;--line:color-mix(in srgb,var(--pri) 14%,#e5e7eb)}
+:root[data-style=modern][data-header=light] .site-header{background:var(--glass);border-color:var(--line);backdrop-filter:blur(14px) saturate(1.3);box-shadow:var(--sh-card)}
+:root[data-style=modern][data-header=light] .site-nav{background:var(--chip)}
+:root[data-style=modern][data-header=light] .site-nav a.active{background:var(--grad);color:#fff}
+:root[data-style=modern][data-header=light] .site-nav a.active .ico{filter:brightness(0) invert(1)}
+:root[data-style=modern][data-header=light] .site-footer{background:var(--glass);border-top:1px solid var(--line);backdrop-filter:blur(14px)}
+
+/* Khung nội dung: bo tròn lớn, viền ánh màu chủ đạo, bóng mềm */
+:root[data-style=modern] :is(.card,.tablewrap,.stat,.filters,.tk-card,.yk-box,.ls-box,.ubox,.auth form,details.faq,.steps li,.detail .vf){border-radius:calc(var(--radius) + 12px);border-color:var(--line);box-shadow:var(--sh-card)}
+:root[data-style=modern] dialog{border-radius:calc(var(--radius) + 16px);border:1px solid var(--line);box-shadow:0 30px 70px -20px rgba(0,0,0,.45)}
+:root[data-style=modern] dialog::backdrop{background:rgba(6,20,14,.42)}
+:root[data-style=modern] .stat{transition:transform var(--ease),box-shadow var(--ease)}
+:root[data-style=modern] .stat:hover{transform:translateY(-2px)}
+
+/* Nút và ô nhập: bo tròn hơn; nút chính nền chuyển màu, bóng màu, rê chuột nhích lên */
+:root[data-style=modern] :is(button,.btn):not(:is(.seg *,.dp-days *,.dlg-h *,.menu-list *,.isel-list *,.footer-links *,.site-header *,.clip-more)){border-radius:calc(var(--radius) + 6px)}
+:root[data-style=modern] :is(input,select,textarea,.isel-btn,.picker-box){border-radius:calc(var(--radius) + 4px)}
+:root[data-style=modern] :is(button.pri,.btn.pri){background:var(--grad);border-color:transparent;box-shadow:0 10px 22px -10px color-mix(in srgb,var(--pri) 75%,transparent);transition:transform var(--ease),box-shadow var(--ease),filter var(--ease)}
+:root[data-style=modern] :is(button.pri,.btn.pri):hover:not(:disabled){background:var(--grad);border-color:transparent;transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 16px 28px -12px color-mix(in srgb,var(--pri) 80%,transparent)}
+@media (prefers-reduced-motion:reduce){:root[data-style=modern] :is(.stat,button,.btn){transform:none!important}}
+@media print{:root[data-style=modern] body::before{display:none}}
+
+/* Phông Be Vietnam Pro cho kiểu Hiện đại (đi kèm phần mềm: assets/fonts/BeVietnamPro, giấy phép SIL OFL – xem OFL.txt
+   trong thư mục đó). Không lấy từ Internet: mọi máy trong mạng LAN hiển thị giống nhau. */
+@font-face{font-family:"Be Vietnam Pro";src:url("/assets/fonts/BeVietnamPro/BeVietnamPro-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url("/assets/fonts/BeVietnamPro/BeVietnamPro-Medium.ttf") format("truetype");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url("/assets/fonts/BeVietnamPro/BeVietnamPro-SemiBold.ttf") format("truetype");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url("/assets/fonts/BeVietnamPro/BeVietnamPro-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url("/assets/fonts/BeVietnamPro/BeVietnamPro-ExtraBold.ttf") format("truetype");font-weight:800 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Be Vietnam Pro";src:url("/assets/fonts/BeVietnamPro/BeVietnamPro-Italic.ttf") format("truetype");font-weight:400;font-style:italic;font-display:swap}
+:root[data-style=modern] body{font-family:"Be Vietnam Pro",Roboto,"Segoe UI",Arial,sans-serif}
+/* Be Vietnam Pro rộng hơn Roboto: chân trang chữ nhỏ hơn chút để không xuống thêm dòng (chiếm chỗ của bảng) */
+:root[data-style=modern] .site-footer{font-size:.92em;letter-spacing:-.01em}
+
+/* Máy không đáp ứng (theme.js thử nhanh khi mở app – thuHieuUng): tắt hiệu ứng làm mờ
+   phía sau hộp thoại và hiệu ứng kính ở thanh tiêu đề / chân trang (nền đặc thay vì kính) cho mượt. Máy mạnh giữ nguyên. */
+:root[data-hieu-ung=tat] dialog::backdrop{backdrop-filter:none}
+:root[data-hieu-ung=tat] :is(.site-header,.site-footer){backdrop-filter:none!important}
+:root[data-hieu-ung=tat][data-style=modern][data-header=light] :is(.site-header,.site-footer){--glass:#fff}

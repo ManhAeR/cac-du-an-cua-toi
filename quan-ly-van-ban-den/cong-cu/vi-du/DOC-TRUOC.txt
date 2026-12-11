@@ -1,0 +1,163 @@
+=====================================================================
+  ĐỌC TRƯỚC – SỬA CÁC VÍ DỤ "VD:" TRONG PHẦN MỀM BẰNG BẢNG EXCEL
+=====================================================================
+
+"Ví dụ" là các chữ mẫu như  VD: 123/QĐ-UBND ,  VD: Tổ Tổng hợp ,  ten@donvi.gov.vn ...
+hiện mờ trong ô nhập, trong câu báo lỗi hoặc câu hướng dẫn của phần mềm.
+Toàn bộ 31 ví dụ được gom vào một bảng Excel: sửa trong Excel rồi nhập lại vào phần mềm,
+không phải mở code ra sửa tay.
+
+Thư mục này là CÔNG CỤ CHO NGƯỜI QUẢN TRỊ PHẦN MỀM. Phần mềm Quản lý văn bản không dùng tới nó;
+xóa thư mục này đi phần mềm vẫn chạy bình thường.
+
+Gồm 2 phần:
+  PHẦN A – Sửa ví dụ trong Excel      (ai cũng làm được, chỉ cần Excel)
+  PHẦN B – Nhập bảng đã sửa vào phần mềm (làm trên máy có mã nguồn E:\Du an\Luu VB Den, cần Node.js)
+
+
+---------------------------------------------------------------------
+PHẦN A – SỬA VÍ DỤ TRONG EXCEL
+---------------------------------------------------------------------
+
+Bước 1. Mở bảng
+   - Mở tệp:  E:\Du an\Luu VB Den\Bang-vi-du-VD.xlsx  bằng Excel.
+   - Nếu Excel hiện thanh vàng "PROTECTED VIEW / Dạng xem được bảo vệ", bấm "Enable Editing / Bật chỉnh sửa".
+   - Bảng có 2 trang (tab ở đáy cửa sổ):
+       + "Ví dụ"     : danh sách 31 ví dụ – nơi sửa.
+       + "Hướng dẫn" : tóm tắt cách điền và một dòng mẫu.
+
+Bước 2. Hiểu các cột trong trang "Ví dụ"
+   Cột A  Mã                      VD01 ... VD31            – KHÔNG SỬA (nền xám)
+   Cột B  Nhóm                    1, 2, 3, 4 (xem dưới)    – chỉ để đọc
+   Cột C  Màn hình / nơi hiện     VD: Sửa thông tin cá nhân– chỉ để đọc
+   Cột D  Ô / nội dung            VD: Ô "Chức vụ"          – chỉ để đọc
+   Cột E  Ví dụ hiện tại          chữ đang hiện trong phần mềm – KHÔNG SỬA (nền xám)
+   Cột F  Ví dụ mới               Ô NỀN VÀNG – CHỈ ĐIỀN VÀO CỘT NÀY
+   Cột G  Ghi chú                 các chỗ đang lệch nhau, cần lưu ý
+   Cột H  Tệp, Cột I Dòng         vị trí trong code        – KHÔNG SỬA (nền xám)
+
+   Nhóm 1  Gợi ý mờ trong ô nhập (chữ xám, tự mất khi bắt đầu gõ)
+   Nhóm 2  Ví dụ trong thông báo lỗi / câu hướng dẫn trên màn hình
+   Nhóm 3  Thông báo do máy chủ gửi – sau khi nhập phải build lại VanBanDen.exe (Phần B, bước 6)
+   Nhóm 4  Chú thích trong code – người dùng không thấy, sửa hay không cũng được
+
+Bước 3. Điền ví dụ mới vào cột F
+   - Ví dụ nào MUỐN ĐỔI: gõ nội dung mới vào ô vàng cột F của dòng đó.
+   - Ví dụ nào GIỮ NGUYÊN: để trống cột F.
+   - Gõ TRỌN phần thay cho cột E:
+       + Cột E có chữ "VD: " thì cột F cũng phải có, nếu muốn giữ chữ "VD: ".
+           E:  VD: Tổ Tổng hợp        F:  VD: Tổ Hành chính – Tổng hợp       (đúng)
+           E:  VD: Tổ Tổng hợp        F:  Tổ Hành chính – Tổng hợp            (mất chữ "VD: ")
+       + Cột E không có "VD: " (VD: ten@donvi.gov.vn) thì cột F cũng không thêm.
+           E:  ten@coquan.gov.vn      F:  ten@donvi.gov.vn                   (đúng)
+   - Ví dụ là ngày, số (VD: 05/12/2026, 8090, 05122026): cột F đã đặt sẵn kiểu Text nên gõ bình
+     thường, Excel không tự đổi thành ngày/số. Nếu lỡ dán đè làm mất kiểu Text (ô hiện 46361, 5/12/26...)
+     thì gõ thêm dấu ' ở đầu, VD: '05/12/2026.
+
+Bước 4. Những điều KHÔNG được làm (công cụ sẽ báo lỗi và không cập nhật gì)
+   - Không dùng các ký tự:   "   '   `   <   >   \    và không xuống dòng trong ô (Alt+Enter).
+     Muốn có ngoặc kép thì dùng ngoặc kép kiểu chữ “ ” (VD: “Tổ Tổng hợp”).
+   - Mỗi ví dụ tối đa 120 ký tự.
+   - Không sửa cột A, E, H, I (nền xám); không xóa dòng, không đổi tên trang "Ví dụ",
+     không đổi tiêu đề các cột ở dòng 1. Thêm cột mới bên phải thì được (công cụ bỏ qua).
+
+Bước 5. Gợi ý nên sửa (cột G đã ghi sẵn)
+   - VD18, VD19: ví dụ thư điện tử đang khác các chỗ còn lại (ten@coquan.gov.vn, vanthu@donvi.gov.vn);
+     nên đổi về một kiểu chung, VD: ten@donvi.gov.vn.
+   - VD21 và VD22 là cùng một ngày viết theo 2 cách – nên sửa cả 2 cho khớp nhau
+     (VD: 05/12/2026 và 05122026).
+
+Bước 6. Lưu và gửi lại
+   - File > Save (Ctrl+S), GIỮ ĐỊNH DẠNG .xlsx (nếu Excel hỏi định dạng, chọn "Excel Workbook (*.xlsx)").
+   - Có thể lưu tên khác, VD: Bang-vi-du-VD_da-sua.xlsx.
+   - Gửi tệp cho người quản trị phần mềm, hoặc tự làm tiếp Phần B.
+
+
+---------------------------------------------------------------------
+PHẦN B – NHẬP BẢNG ĐÃ SỬA VÀO PHẦN MỀM
+---------------------------------------------------------------------
+Làm trên máy có mã nguồn (thư mục E:\Du an\Luu VB Den). Các lệnh gõ trong PowerShell
+(bấm Start, gõ "PowerShell", mở "Windows PowerShell").
+
+Bước 1. Kiểm tra máy có Node.js
+       node -v
+   - Hiện số phiên bản (VD: v22.x) là được.
+   - Báo "node is not recognized": cài Node.js bản LTS từ nodejs.org rồi mở lại PowerShell.
+
+Bước 2. Vào thư mục công cụ
+       cd "E:\Du an\Luu VB Den\cong-cu\vi-du"
+
+Bước 3. XEM TRƯỚC (chưa sửa gì vào phần mềm)
+       node ap_dung.js "E:\Du an\Luu VB Den\Bang-vi-du-VD.xlsx" "E:\Du an\Luu VB Den"
+   (thay đường dẫn tệp .xlsx bằng tệp đã sửa nếu lưu tên khác)
+   Kết quả mẫu:
+       XEM TRƯỚC (chưa ghi): 2 thay đổi, 29 giữ nguyên, 0 lỗi
+         VD05  www/index.html:630  "VD: Tổ Tổng hợp"  ->  "VD: Tổ Hành chính – Tổng hợp"
+         VD18  www/assets/theme.js:66  "ten@coquan.gov.vn"  ->  "ten@donvi.gov.vn"
+   - Đọc kỹ từng dòng "->": bên trái là chữ cũ, bên phải là chữ mới.
+   - Có dòng "LỖI ..." thì sửa lại ô tương ứng trong Excel (xem mục XỬ LÝ LỖI), lưu, chạy lại Bước 3.
+
+Bước 4. CẬP NHẬT THẬT (khi Bước 3 đúng ý và 0 lỗi)
+       node ap_dung.js "E:\Du an\Luu VB Den\Bang-vi-du-VD.xlsx" "E:\Du an\Luu VB Den" --that
+   Kết quả mẫu:
+       ĐÃ CẬP NHẬT: 2 thay đổi, 29 giữ nguyên, 0 lỗi
+         ...
+         Bản cũ đã sao lưu tại: E:\Du an\Luu VB Den\cong-cu\vi-du\sao-luu\2026-12-10_08-30-00
+   - Còn bất kỳ lỗi nào thì công cụ báo "KHÔNG CẬP NHẬT" và không sửa tệp nào.
+   - Bản cũ của mọi tệp bị sửa được tự chép vào thư mục sao-luu\<ngày giờ> (dùng khi cần hoàn tác).
+
+Bước 5. Kiểm tra trên phần mềm (nhóm 1, 2, 4)
+   - Thay đổi trong thư mục www có hiệu lực ngay, không cần khởi động lại máy chủ.
+   - Mở phần mềm, nhấn F5, mở đúng màn hình ở cột C để xem ví dụ mới.
+
+Bước 6. Chỉ khi có thay đổi nhóm 3 (công cụ báo "phải build lại VanBanDen.exe")
+   a. Báo mọi người tạm ngừng dùng phần mềm vài phút.
+   b. Chuột phải biểu tượng phần mềm ở khay hệ thống (góc dưới bên phải màn hình) > "Tắt máy chủ";
+      chờ sao lưu dữ liệu xong.
+   c. Bấm đúp tệp  E:\Du an\Luu VB Den\src\build.bat .
+      Hiện "Xong." là thành công; hiện "BIEN DICH THAT BAI" thì xem lỗi, chưa chạy tiếp.
+   d. Bấm đúp  E:\Du an\Luu VB Den\VanBanDen.exe  để bật lại máy chủ.
+
+Bước 7. Lần sửa sau
+   - Xuất lại bảng mới (đã mang các ví dụ vừa cập nhật):
+       node tao_bang.js "E:\Du an\Luu VB Den" "E:\Du an\Luu VB Den\Bang-vi-du-VD.xlsx"
+   - Luôn xuất bảng mới rồi mới sửa; không dùng lại bảng cũ đã nhập.
+
+
+---------------------------------------------------------------------
+XỬ LÝ LỖI THƯỜNG GẶP
+---------------------------------------------------------------------
+ Thông báo                                         Cách xử lý
+ ------------------------------------------------  --------------------------------------------------
+ có ký tự không dùng được ( " ' ` < > \ ...)       Bỏ ký tự đó trong cột F (ngoặc kép thì dùng “ ”).
+ dài quá 120 ký tự                                 Rút gọn ví dụ trong cột F.
+ cột "Ví dụ hiện tại" đã bị sửa                    Trả cột E về đúng chữ cũ (xuất bảng mới cho chắc).
+ mã không có trong danh sách                       Cột A bị sửa / dòng thêm tay: trả về như cũ.
+ không còn thấy "..." ở <tệp>:<dòng> (code đã đổi?) Code đã thêm/bớt dòng sau lần xuất bảng: chạy
+                                                   tao_bang.js (Bước 7); nếu báo dòng lệch thì sửa số
+                                                   "dong" của mã đó trong vd_list.json cho đúng.
+ Không thấy trang "Ví dụ" / Thiếu cột ...          Trang hoặc tiêu đề cột bị đổi tên: trả về như cũ.
+ Không phải tệp .xlsx (zip) hợp lệ                 Lưu lại đúng định dạng "Excel Workbook (*.xlsx)".
+
+
+---------------------------------------------------------------------
+HOÀN TÁC (trả lại ví dụ cũ)
+---------------------------------------------------------------------
+ 1. Mở thư mục  cong-cu\vi-du\sao-luu\<ngày giờ của lần cập nhật cần hoàn tác>.
+ 2. Chép các tệp trong đó đè lên đúng chỗ cũ:
+       www\...           -> E:\Du an\Luu VB Den\www\...
+       src\Server.cs     -> E:\Du an\Luu VB Den\src\Server.cs   (rồi làm lại Phần B, Bước 6)
+       vd_list.json      -> E:\Du an\Luu VB Den\cong-cu\vi-du\vd_list.json
+ 3. Nhấn F5 trên phần mềm để kiểm tra.
+ Lưu ý: chỉ chép đè khi chưa có sửa đổi nào khác vào các tệp đó sau lần cập nhật.
+
+
+---------------------------------------------------------------------
+CÁC TỆP TRONG THƯ MỤC NÀY
+---------------------------------------------------------------------
+ DOC-TRUOC.txt   hướng dẫn này
+ tao_bang.js     xuất bảng Excel (kiểm tra mỗi ví dụ còn đúng vị trí trong code)
+ ap_dung.js      nhập bảng đã sửa: xem trước / cập nhật (--that), tự sao lưu bản cũ
+ xlsx_mini.js    đọc/ghi tệp .xlsx (không cần cài thêm gì ngoài Node.js)
+ vd_list.json    danh sách 31 ví dụ: mã, vị trí (tệp, dòng), ví dụ hiện tại
+ sao-luu\        bản cũ của các tệp trước mỗi lần cập nhật (tự tạo)

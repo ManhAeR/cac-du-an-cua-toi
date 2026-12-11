@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giới thiệu – Quản lý văn bản</title>
+<link rel="icon" href="/favicon.ico?v=2">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+/* Bảng 2 cột (Phân quyền, Thông tin kỹ thuật): cột đầu rộng 135px không xuống dòng, ô căn giữa theo chiều dọc */
+.tbl-2c th:first-child{width:135px}
+.tbl-2c td:first-child{white-space:nowrap}
+.tbl-2c th,.tbl-2c td{vertical-align:middle}
+/* Tên tệp / thư mục (VanBanDen.exe, data\...): nền xám nhạt cho nổi bật; dùng màu trong suốt nên giao diện tối vẫn hợp */
+main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28);border-radius:4px;padding:1px 6px;font-size:.92em;white-space:nowrap}
+</style>
+</head>
+<body data-vao-so>
+<!-- Thanh tiêu đề, menu Khác và chân trang nằm ở khung ngoài (/khung/): trang này chỉ có phần nội dung -->
+
+<main>
+  <section class="hero">
+    <h2 class="hero-h"><span class="hero-ico" style="--i:url(/assets/icons/info-circle.svg)" aria-hidden="true"></span>Phần mềm Quản lý văn bản</h2>
+    <p>Tiếp nhận, vào sổ, phân công và theo dõi xử lý văn bản đến trong mạng nội bộ, không cần Internet.</p>
+  </section>
+
+  <h2 class="section-title"><span class="ico" style="--i:url(/assets/icons/zap.svg);--c:#dc2626" aria-hidden="true"></span>Tính năng chính</h2>
+  <div class="cards cards-3">
+    <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/book-open-text.svg" alt=""></div><h3>Sổ đăng ký văn bản đến</h3></div>
+      <p>Đầy đủ thông tin: số đến, ngày nhận, hình thức nhận, số, ký hiệu, ngày ban hành, loại văn bản, cơ quan ban hành, người ký, trích yếu, độ mật, độ khẩn, số tờ/số bản… Số đến tự tăng và đánh lại từ đầu mỗi năm; phần mềm báo ngay khi trùng số đến trong cùng năm.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/alarm-clock.svg" alt=""></div><h3>Theo dõi hạn xử lý</h3></div>
+      <p>Cảnh báo 3 mức màu theo hạn xử lý: xanh (còn hơn 72 giờ), vàng (sắp đến hạn), đỏ (đến hạn trong 24 giờ hoặc quá hạn). Ô thống kê trên trang chủ đếm số văn bản chờ xử lý, đang xử lý, đã xử lý, sắp đến hạn, đến hạn, quá hạn; bấm vào để lọc nhanh.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><span class="ico" style="--i:url(/assets/icons/users.svg);--c:#4f46e5" aria-hidden="true"></span></div><h3>Phân công &amp; cập nhật</h3></div>
+      <p>Ghi ý kiến chỉ đạo, giao văn bản cho một hoặc nhiều cán bộ, đơn vị kèm hạn xử lý. Cán bộ xử lý chỉ thấy văn bản giao cho mình và tự sửa được văn bản đó (trạng thái, ngày hoàn thành, kết quả xử lý…); văn thư, quản trị viên lọc nhanh “Việc của tôi”.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/paperclip.svg" alt=""></div><h3>Đính kèm bản scan</h3></div>
+      <p>Đính kèm nhiều tệp cho mỗi văn bản (tối đa 100 MB/tệp). Bản scan PDF, ảnh, tệp văn bản xem và in trực tiếp ngay trong phần mềm; tệp lưu gọn trên máy chủ theo năm và ngày tải lên.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/search.svg" alt=""></div><h3>Tìm kiếm &amp; báo cáo</h3></div>
+      <p>Tìm theo số, ký hiệu, trích yếu, cơ quan ban hành, người xử lý…; lọc theo năm, loại văn bản, trạng thái, độ khẩn, khoảng ngày nhận. Xuất Excel sổ đăng ký văn bản đến đúng theo kết quả lọc.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/shield-check.svg" alt=""></div><h3>An toàn dữ liệu</h3></div>
+      <p>Đăng nhập theo tài khoản, phân quyền theo vai trò, ghi nhật ký mọi thao tác thêm/sửa/xóa. Tự động sao lưu cơ sở dữ liệu mỗi ngày và mỗi khi tắt máy chủ; khôi phục dữ liệu chỉ thực hiện được trên chính máy chủ.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><span class="ico" style="--i:url(/assets/icons/monitor.svg);--c:#ea580c" aria-hidden="true"></span></div><h3>Dùng chung nhiều máy</h3></div>
+      <p>Một máy chủ phục vụ mọi máy trong mạng nội bộ. Máy trạm chỉ cần chép một tệp <code>VanBanDen.exe</code>, nhập địa chỉ máy chủ là có biểu tượng mở phần mềm trong cửa sổ riêng, không cần cài đặt thêm.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><span class="ico" style="--i:url(/assets/icons/user-plus.svg);--c:#ca8a04" aria-hidden="true"></span></div><h3>Quản lý tài khoản</h3></div>
+      <p>Quản trị viên tạo, sửa, khóa/mở, xóa tài khoản và đặt lại mật khẩu. Tên đăng nhập theo quy định thống nhất của đơn vị; mỗi người tự sửa thông tin cá nhân và đổi mật khẩu của mình.</p></div>
+    <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/palette.svg" alt=""></div><h3>Giao diện tùy chỉnh</h3></div>
+      <p>Chọn màu chủ đạo, chế độ sáng/tối, cỡ chữ, độ rộng cửa sổ, mật độ bảng…; mỗi tài khoản lưu giao diện riêng (Quản trị viên đặt giao diện mặc định cho toàn bộ phần mềm). Toàn bộ giao diện, thông báo bằng tiếng Việt; ngày tháng hiển thị dạng dd/mm/yyyy.</p></div>
+  </div>
+
+  <h2 class="section-title"><img class="ico" src="/assets/icons/list-ordered.svg" alt="">Quy trình xử lý văn bản đến</h2>
+  <ol class="steps">
+    <li><b>Tiếp nhận</b><span>Văn thư nhận văn bản qua hình thức trực tiếp, phần mềm QLVB, email…; kiểm tra số tờ, độ mật, độ khẩn.</span></li>
+    <li><b>Vào sổ</b><span>Văn thư bấm “Vào sổ văn bản”: phần mềm cấp số đến tiếp theo của năm; nhập thông tin văn bản và đính kèm bản scan.</span></li>
+    <li><b>Phân công</b><span>Ghi ý kiến chỉ đạo của lãnh đạo, chọn đơn vị/người xử lý và hạn xử lý. Văn bản hiện ngay trong danh sách của cán bộ được giao.</span></li>
+    <li><b>Xử lý</b><span>Cán bộ chuyển trạng thái “Đang xử lý” → “Đã xử lý”, ghi kết quả, đính kèm tệp kết quả; phần mềm tự ghi ngày hoàn thành.</span></li>
+    <li><b>Lưu hồ sơ</b><span>Chuyển trạng thái “Lưu hồ sơ”, ghi số hồ sơ lưu trữ; văn bản thôi cảnh báo hạn và vẫn tra cứu được trong sổ.</span></li>
+  </ol>
+
+  <h2 class="section-title"><img class="ico" src="/assets/icons/shield-check.svg" alt="">Phân quyền người dùng</h2>
+  <div class="tablewrap">
+    <table class="tbl-2c">
+      <thead><tr><th>Vai trò</th><th>Quyền hạn</th></tr></thead>
+      <tbody>
+        <tr><td><b><img class="ico" src="/assets/icons/role-admin.svg" alt="">Quản trị viên</b></td><td>Toàn quyền như Văn thư, thêm: xóa văn bản (chọn giữ hoặc xóa tệp đính kèm); quản lý tài khoản (tạo, sửa, khóa/mở, xóa, đặt lại mật khẩu); sửa thông tin liên hệ của đơn vị; xem nhật ký thao tác; sao lưu và khôi phục dữ liệu (chỉ trên chính máy chủ).</td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/role-vanthu.svg" alt="">Văn thư</b></td><td>Xem toàn bộ sổ văn bản; vào sổ và sửa mọi thông tin văn bản; phân công người xử lý, hạn xử lý; đính kèm và xóa tệp đính kèm; xuất Excel. Không xóa được văn bản.</td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/role-canbo.svg" alt="">Cán bộ xử lý</b></td><td>Chỉ xem văn bản được giao cho mình; sửa được văn bản được giao (trừ mục Đơn vị/người xử lý); đính kèm tệp và xóa tệp do chính mình tải lên.</td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/users.svg" alt="">Mọi tài khoản</b></td><td>Sửa thông tin cá nhân (họ tên, ngày sinh, chức danh, số điện thoại…), đổi mật khẩu, tùy chỉnh giao diện riêng cho tài khoản của mình.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="section-title"><span class="ico" style="--i:url(/assets/icons/server.svg);--c:#ea580c" aria-hidden="true"></span>Thông tin kỹ thuật</h2>
+  <div class="tablewrap">
+    <table class="tbl-2c">
+      <thead><tr><th>Thông số</th><th>Chi tiết</th></tr></thead>
+      <tbody>
+        <tr><td><b><span class="ico" style="--i:url(/assets/icons/lan.svg);--c:#4f46e5" aria-hidden="true"></span>Mô hình</b></td><td>Máy chủ nội bộ, truy cập bằng trình duyệt từ các máy trong mạng LAN (cổng mặc định 8080)</td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/server.svg" alt="">Máy chủ</b></td><td>Windows 10/11, chạy ngầm với biểu tượng ở khay hệ thống; có thể đặt tự chạy khi bật máy</td></tr>
+        <tr><td><b><span class="ico" style="--i:url(/assets/icons/monitor.svg);--c:#ca8a04" aria-hidden="true"></span>Máy trạm</b></td><td>Chỉ cần tệp <code>VanBanDen.exe</code>; mở phần mềm trong cửa sổ riêng bằng Edge (hoặc Chrome, Cốc Cốc…)</td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/puzzle.svg" alt="">Thành phần</b></td><td>.NET Framework 4.5 trở lên và SQLite – đều có sẵn trong Windows 10/11, không phải cài thêm</td></tr>
+        <tr><td><b><span class="ico" style="--i:url(/assets/icons/database-backup.svg);--c:#16a34a" aria-hidden="true"></span>Cơ sở dữ liệu</b></td><td>SQLite, lưu tại thư mục <code>data\</code> trên máy chủ</td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/paperclip.svg" alt="">Tệp đính kèm</b></td><td>Lưu tại <code>data\files\</code> theo năm và ngày tải lên; tối đa 100 MB mỗi tệp</td></tr>
+        <tr><td><b><span class="ico" style="--i:url(/assets/icons/history.svg);--c:#4f46e5" aria-hidden="true"></span>Sao lưu</b></td><td>Tự động mỗi ngày và mỗi khi tắt máy chủ, giữ 30 bản gần nhất tại <code>data\backup\</code></td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/lock-keyhole.svg" alt="">Bảo mật</b></td><td>Mật khẩu được mã hóa một chiều; phiên đăng nhập 12 giờ; sai mật khẩu 5 lần tạm khóa 5 phút</td></tr>
+        <tr><td><b><img class="ico" src="/assets/icons/cloud-off.svg" alt="">Kết nối ngoài</b></td><td>Không. Mọi dữ liệu phát sinh trong quá trình sử dụng phần mềm chỉ được lưu trên hệ thống nội bộ của đơn vị và không đưa ra ngoài, vì phần mềm vận hành độc lập, không phụ thuộc vào kết nối Internet.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+</body>
+</html>

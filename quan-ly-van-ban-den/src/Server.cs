@@ -1,0 +1,3589 @@
+// Máy chủ "Quản lý văn bản" – chạy nội bộ, không cần Internet.
+// Dùng SQLite có sẵn của Windows (winsqlite3.dll) và .NET Framework 4 có sẵn.
+// Biên dịch: chạy src\build.bat
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+// ===================== SQLite =====================
+static class N
+{
+    const string L = "winsqlite3.dll";
+    const CallingConvention C = CallingConvention.StdCall;
+    [DllImport(L, CallingConvention = C, CharSet = CharSet.Unicode)] public static extern int sqlite3_open16(string f, out IntPtr db);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_busy_timeout(IntPtr db, int ms);
+    [DllImport(L, CallingConvention = C, CharSet = CharSet.Unicode)] public static extern int sqlite3_prepare16_v2(IntPtr db, string sql, int n, out IntPtr st, IntPtr tail);
+    [DllImport(L, CallingConvention = C, CharSet = CharSet.Unicode)] public static extern int sqlite3_bind_text16(IntPtr st, int i, string v, int n, IntPtr d);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_bind_int64(IntPtr st, int i, long v);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_bind_double(IntPtr st, int i, double v);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_bind_null(IntPtr st, int i);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_step(IntPtr st);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_finalize(IntPtr st);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_column_count(IntPtr st);
+    [DllImport(L, CallingConvention = C)] public static extern IntPtr sqlite3_column_name16(IntPtr st, int i);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_column_type(IntPtr st, int i);
+    [DllImport(L, CallingConvention = C)] public static extern long sqlite3_column_int64(IntPtr st, int i);
+    [DllImport(L, CallingConvention = C)] public static extern double sqlite3_column_double(IntPtr st, int i);
+    [DllImport(L, CallingConvention = C)] public static extern IntPtr sqlite3_column_text16(IntPtr st, int i);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_column_bytes16(IntPtr st, int i);
+    [DllImport(L, CallingConvention = C)] public static extern IntPtr sqlite3_errmsg16(IntPtr db);
+    [DllImport(L, CallingConvention = C)] public static extern long sqlite3_last_insert_rowid(IntPtr db);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_changes(IntPtr db);
+    [DllImport(L, CallingConvention = C)] public static extern IntPtr sqlite3_libversion();
+    // Mở chỉ đọc (kiểm tra tệp sao lưu) và chép CSDL (khôi phục) bằng Online Backup API của SQLite
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_open_v2(byte[] fileUtf8, out IntPtr db, int flags, IntPtr vfs);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_close(IntPtr db);
+    [DllImport(L, CallingConvention = C, CharSet = CharSet.Ansi)] public static extern IntPtr sqlite3_backup_init(IntPtr dest, string destName, IntPtr src, string srcName);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_backup_step(IntPtr b, int pages);
+    [DllImport(L, CallingConvention = C)] public static extern int sqlite3_backup_finish(IntPtr b);
+}
+
+// ===================== Kiểm tra thành phần cần để chạy =====================
+// Cần: .NET Framework 4.5 trở lên (Windows 10/11 có sẵn 4.8) và SQLite (winsqlite3.dll, có sẵn trong Windows 10/11).
+// Lưu ý: máy KHÔNG có .NET Framework 4 thì VanBanDen.exe không khởi động được; khi đó Windows tự báo
+// cần cài .NET Framework (đường dẫn tải ghi trong HUONG-DAN.txt).
+// Biến môi trường QLVB_GIA_LAP_THIEU=net / sqlite / net,sqlite giả lập máy thiếu (dùng để chạy thử).
+static class Prereq
+{
+    public const string NetUrl = "https://dotnet.microsoft.com/download/dotnet-framework/net48";
+    public const string SqliteUrl = "https://www.sqlite.org/download.html";
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string f);
+
+    static bool Sim(string what)
+    {
+        string v = Environment.GetEnvironmentVariable("QLVB_GIA_LAP_THIEU") ?? "";
+        return v.ToLowerInvariant().Split(',').Contains(what);
+    }
+
+    public static int NetRelease()
+    {
+        try
+        {
+            using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full"))
+            {
+                object v = k == null ? null : k.GetValue("Release");
+                return v is int ? (int)v : 0;
+            }
+        }
+        catch { return 0; }
+    }
+
+    public static string NetName()
+    {
+        int r = Sim("net") ? 0 : NetRelease();   // giả lập: coi như máy chỉ có .NET 4.0
+        if (r >= 533320) return "4.8.1"; if (r >= 528040) return "4.8"; if (r >= 461808) return "4.7.2";
+        if (r >= 461308) return "4.7.1"; if (r >= 460798) return "4.7"; if (r >= 394802) return "4.6.2";
+        if (r >= 394254) return "4.6.1"; if (r >= 393295) return "4.6"; if (r >= 379893) return "4.5.2";
+        if (r >= 378675) return "4.5.1"; if (r >= 378389) return "4.5";
+        return "4.0";
+    }
+
+    public static bool NetOk() { return !Sim("net") && NetRelease() >= 378389; }
+    public static bool SqliteOk() { return !Sim("sqlite") && LoadLibrary("winsqlite3.dll") != IntPtr.Zero; }
+
+    public static string SqliteVersion()
+    {
+        try { return Marshal.PtrToStringAnsi(N.sqlite3_libversion()); } catch { return "?"; }
+    }
+
+    // Trả về true nếu đủ thành phần. Thiếu: báo kèm đường dẫn tải, hỏi có mở trang tải không.
+    // Chế độ không giao diện: đặt mã thoát 3 (thiếu .NET), 4 (thiếu SQLite), 5 (thiếu cả hai).
+    public static bool Check(bool needSqlite, bool quiet)
+    {
+        bool net = NetOk(), sql = !needSqlite || SqliteOk();
+        if (net && sql) return true;
+        if (quiet) { Environment.ExitCode = !net && !sql ? 5 : !net ? 3 : 4; return false; }
+
+        var items = new List<string[]>();   // { tiêu đề, hướng dẫn, đường dẫn }
+        if (!net)
+            items.Add(new[] { "Microsoft .NET Framework 4.8   (máy đang có bản " + NetName() + ")",
+                "Mở trang dưới đây, chọn \"Download .NET Framework 4.8 Runtime\", chạy tệp vừa tải.\nCài xong khởi động lại máy rồi chạy lại VanBanDen.exe.",
+                NetUrl });
+        if (!sql)
+            items.Add(new[] { "SQLite   (tệp winsqlite3.dll – có sẵn trong Windows 10/11)",
+                "Mở trang dưới đây, ở mục \"Precompiled Binaries for Windows\" tải gói sqlite-dll-win-x64.\nGiải nén lấy tệp sqlite3.dll, ĐỔI TÊN thành winsqlite3.dll rồi chép vào cùng thư mục\nvới VanBanDen.exe:  " + AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'),
+                SqliteUrl });
+        ShowMissing(items);
+        return false;
+    }
+
+    static void ShowMissing(List<string[]> items)
+    {
+        System.Windows.Forms.Application.EnableVisualStyles();
+        var f = new System.Windows.Forms.Form();
+        f.Text = "Quản lý văn bản – thiếu thành phần";
+        f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+        f.MaximizeBox = false; f.MinimizeBox = false;
+        f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+        f.AutoSize = true; f.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        f.Font = new System.Drawing.Font("Segoe UI", 10f);
+        f.BackColor = System.Drawing.Color.White;
+        f.Icon = System.Drawing.SystemIcons.Warning;
+
+        var flow = new System.Windows.Forms.FlowLayoutPanel();
+        flow.FlowDirection = System.Windows.Forms.FlowDirection.TopDown; flow.WrapContents = false;
+        flow.AutoSize = true; flow.Padding = new System.Windows.Forms.Padding(20, 16, 20, 8);
+        f.Controls.Add(flow);
+
+        Func<string, bool, System.Drawing.Color, System.Windows.Forms.Label> lab = (txt, bold, color) =>
+        {
+            var l = new System.Windows.Forms.Label();
+            l.Text = txt; l.AutoSize = true; l.ForeColor = color; l.MaximumSize = new System.Drawing.Size(640, 0);
+            if (bold) l.Font = new System.Drawing.Font(f.Font, System.Drawing.FontStyle.Bold);
+            flow.Controls.Add(l); return l;
+        };
+        var head = lab("Máy tính này còn thiếu thành phần cần để chạy phần mềm Quản lý văn bản.", true, System.Drawing.Color.FromArgb(180, 83, 9));
+        head.Font = new System.Drawing.Font(f.Font.FontFamily, 11.5f, System.Drawing.FontStyle.Bold);
+        head.Margin = new System.Windows.Forms.Padding(0, 0, 0, 12);
+
+        int i = 1;
+        foreach (var it in items)
+        {
+            lab(i++ + ".  " + it[0], true, System.Drawing.Color.FromArgb(17, 24, 39));
+            var d = lab(it[1], false, System.Drawing.Color.FromArgb(55, 65, 81));
+            d.Margin = new System.Windows.Forms.Padding(22, 2, 0, 2);
+            // Đường dẫn, bên dưới là hàng nút: [Mở trang]  [Chép đường dẫn]
+            string u = it[2];
+            var link = new System.Windows.Forms.LinkLabel();
+            link.Text = u; link.AutoSize = true; link.Margin = new System.Windows.Forms.Padding(22, 2, 0, 4);
+            link.LinkClicked += (s, e) => { try { System.Diagnostics.Process.Start(u); } catch { } };
+            flow.Controls.Add(link);
+            var row = new System.Windows.Forms.FlowLayoutPanel();
+            row.AutoSize = true; row.WrapContents = false; row.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight;
+            row.Margin = new System.Windows.Forms.Padding(22, 0, 0, 14);
+            var bO = new System.Windows.Forms.Button();
+            bO.Text = "Mở trang"; bO.AutoSize = true; bO.Margin = new System.Windows.Forms.Padding(0, 0, 6, 0);
+            bO.Click += (s, e) => { try { System.Diagnostics.Process.Start(u); } catch { } };
+            Tray.BtnIco(bO, "app-window"); row.Controls.Add(bO);
+            var bC = new System.Windows.Forms.Button();
+            bC.Text = "Chép đường dẫn"; bC.AutoSize = true; bC.Margin = new System.Windows.Forms.Padding(0);
+            bC.Click += (s, e) => { try { System.Windows.Forms.Clipboard.SetText(u); bC.Text = "Đã chép đường dẫn ✓"; } catch { } };
+            Tray.BtnIco(bC, "copy"); row.Controls.Add(bC);
+            flow.Controls.Add(row);
+        }
+        var note = lab("Chú ý: Nếu máy tính này không có Internet. Hãy tải thành phần còn thiếu trên máy tính khác (có internet) rồi chép sang bằng USB và làm theo hướng dẫn.", false, System.Drawing.Color.FromArgb(220, 38, 38));
+        note.Font = new System.Drawing.Font(f.Font.FontFamily, 11.5f, System.Drawing.FontStyle.Bold);
+        note.Margin = new System.Windows.Forms.Padding(0, 0, 0, 12);
+
+        var btns = new System.Windows.Forms.FlowLayoutPanel();
+        btns.AutoSize = true; btns.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight;
+        Func<string, System.Windows.Forms.Button> btn = t =>
+        {
+            var b = new System.Windows.Forms.Button(); b.Text = t; b.AutoSize = true;
+            b.Padding = new System.Windows.Forms.Padding(8, 2, 8, 2); btns.Controls.Add(b); return b;
+        };
+        var bClose = btn("Đóng");
+        bClose.Click += (s, e) => f.Close();
+        f.CancelButton = bClose; Tray.BtnIco(bClose, "close");
+        flow.Controls.Add(btns);
+        System.Windows.Forms.Application.Run(f);
+    }
+}
+
+class DbError : Exception { public int Code; public DbError(int c, string m) : base(m) { Code = c; } }
+
+class Db
+{
+    IntPtr h;
+    public readonly object Lock = new object();
+
+    public Db(string path)
+    {
+        if (N.sqlite3_open16(path, out h) != 0) throw new Exception("Không mở được CSDL: " + path);
+        N.sqlite3_busy_timeout(h, 5000);
+        Query("PRAGMA journal_mode=WAL");
+        Exec("PRAGMA foreign_keys=ON");
+    }
+
+    Db() { }
+
+    // Mở một tệp CSDL ở chế độ CHỈ ĐỌC (không đổi gì trong tệp) – dùng để kiểm tra bản sao lưu
+    public static Db OpenReadOnly(string path)
+    {
+        var d = new Db();
+        byte[] name = Encoding.UTF8.GetBytes(path + "\0");
+        if (N.sqlite3_open_v2(name, out d.h, 1 /* SQLITE_OPEN_READONLY */, IntPtr.Zero) != 0)
+        {
+            if (d.h != IntPtr.Zero) N.sqlite3_close(d.h);
+            throw new Exception("Không mở được tệp CSDL");
+        }
+        N.sqlite3_busy_timeout(d.h, 5000);
+        return d;
+    }
+
+    public void Close() { lock (Lock) { if (h != IntPtr.Zero) { N.sqlite3_close(h); h = IntPtr.Zero; } } }
+
+    // Chép toàn bộ dữ liệu của src đè lên CSDL này (đang mở, không cần tắt máy chủ)
+    public void RestoreFrom(Db src)
+    {
+        lock (Lock)
+        {
+            IntPtr b = N.sqlite3_backup_init(h, "main", src.h, "main");
+            if (b == IntPtr.Zero) throw new Exception("Không khôi phục được: " + Err());
+            int rc = N.sqlite3_backup_step(b, -1);
+            int rc2 = N.sqlite3_backup_finish(b);
+            if (rc != 101 /* SQLITE_DONE */ || rc2 != 0) throw new Exception("Không khôi phục được (mã lỗi " + rc + "/" + rc2 + "): " + Err());
+        }
+    }
+
+    string Err() { return Marshal.PtrToStringUni(N.sqlite3_errmsg16(h)); }
+
+    IntPtr Prep(string sql, object[] a)
+    {
+        IntPtr st;
+        int rc = N.sqlite3_prepare16_v2(h, sql, -1, out st, IntPtr.Zero);
+        if (rc != 0) throw new DbError(rc, "SQL: " + Err());
+        for (int i = 0; i < a.Length; i++)
+        {
+            object v = a[i]; int k = i + 1;
+            if (v == null) N.sqlite3_bind_null(st, k);
+            else if (v is string) { string s = (string)v; N.sqlite3_bind_text16(st, k, s, s.Length * 2, new IntPtr(-1)); }
+            else if (v is double || v is float || v is decimal) N.sqlite3_bind_double(st, k, Convert.ToDouble(v));
+            else if (v is bool) N.sqlite3_bind_int64(st, k, (bool)v ? 1 : 0);
+            else N.sqlite3_bind_int64(st, k, Convert.ToInt64(v));
+        }
+        return st;
+    }
+
+    public List<Dictionary<string, object>> Query(string sql, params object[] a)
+    {
+        lock (Lock)
+        {
+            IntPtr st = Prep(sql, a);
+            var res = new List<Dictionary<string, object>>();
+            try
+            {
+                while (true)
+                {
+                    int rc = N.sqlite3_step(st);
+                    if (rc == 101) break;
+                    if (rc != 100) throw new DbError(rc, Err());
+                    int n = N.sqlite3_column_count(st);
+                    var row = new Dictionary<string, object>();
+                    for (int i = 0; i < n; i++)
+                    {
+                        string name = Marshal.PtrToStringUni(N.sqlite3_column_name16(st, i));
+                        object v = null;
+                        switch (N.sqlite3_column_type(st, i))
+                        {
+                            case 1: v = N.sqlite3_column_int64(st, i); break;
+                            case 2: v = N.sqlite3_column_double(st, i); break;
+                            case 3:
+                                {
+                                    IntPtr p = N.sqlite3_column_text16(st, i);
+                                    int b = N.sqlite3_column_bytes16(st, i);
+                                    v = Marshal.PtrToStringUni(p, b / 2);
+                                    break;
+                                }
+                        }
+                        row[name] = v;
+                    }
+                    res.Add(row);
+                }
+            }
+            finally { N.sqlite3_finalize(st); }
+            return res;
+        }
+    }
+
+    public int Exec(string sql, params object[] a) { lock (Lock) { Query(sql, a); return N.sqlite3_changes(h); } }
+    public long LastId() { return N.sqlite3_last_insert_rowid(h); }
+    public object Scalar(string sql, params object[] a)
+    {
+        var r = Query(sql, a);
+        if (r.Count == 0) return null;
+        foreach (var v in r[0].Values) return v;
+        return null;
+    }
+}
+
+// ===================== HTTP =====================
+class HttpError : Exception { public int Status; public HttpError(int s, string m) : base(m) { Status = s; } }
+
+class Req
+{
+    public string Method, Path, Ip;
+    public Dictionary<string, string> Query = new Dictionary<string, string>();
+    public Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    public byte[] Body = new byte[0];
+    public string H(string k) { string v; return Headers.TryGetValue(k, out v) ? v : null; }
+    public string Q(string k) { string v; return Query.TryGetValue(k, out v) ? v : ""; }
+    public string Cookie(string name)
+    {
+        string c = H("Cookie"); if (c == null) return null;
+        foreach (var part in c.Split(';'))
+        {
+            int i = part.IndexOf('=');
+            if (i > 0 && part.Substring(0, i).Trim() == name) return part.Substring(i + 1).Trim();
+        }
+        return null;
+    }
+    public object JsonAny()
+    {
+        if (Body.Length == 0) return null;
+        try { return App.Json.DeserializeObject(Encoding.UTF8.GetString(Body)); }
+        catch { throw new HttpError(400, "Dữ liệu gửi lên không hợp lệ"); }
+    }
+    public Dictionary<string, object> Json()
+    {
+        var o = JsonAny() as Dictionary<string, object>;
+        return o ?? new Dictionary<string, object>();
+    }
+}
+
+class Resp
+{
+    public int Status = 200;
+    public string Type = "application/json; charset=utf-8";
+    public byte[] Body = new byte[0];
+    public List<string> Headers = new List<string>();
+}
+
+class Fail { public int Count; public DateTime Until, Last; }
+
+static class App
+{
+    public static JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+    static Db db;
+    static string root, www, filesDir, backupDir;
+    const long MAX_BODY = 150L * 1024 * 1024;   // giới hạn chung của một yêu cầu (lớn hơn MAX_FILE để tải được tệp đính kèm)
+    const int MAX_FILE = 100 * 1024 * 1024;     // giới hạn mỗi tệp đính kèm
+    const long MAX_JSON = 2L * 1024 * 1024;     // giới hạn yêu cầu không phải tải tệp
+    const int SESSION_HOURS = 12;
+    static readonly Dictionary<string, Fail> fails = new Dictionary<string, Fail>();
+    const int MAX_LOGIN_FAIL = 5;               // sai bấy nhiêu lần liên tiếp (cùng tài khoản, cùng máy) thì khóa đăng nhập 5 phút
+
+    static readonly string[] FIELDS = { "soDen", "ngayDen", "hinhThuc", "soKyHieu", "ngayVB", "loai", "bcThang", "bcQuy", "bc6Thang", "bcNam",
+        "coQuan", "nguoiKy", "trichYeu", "doMat", "doKhan", "soTo", "nguoiXL", "hanXL", "yKien", "trangThai", "ngayXong", "ketQua", "hoSo", "ghiChu" };
+    // Cán bộ xử lý sửa được văn bản được giao (trừ Đơn vị/người xử lý: việc giao do văn thư / quản trị)
+    static readonly string[] CANBO_FIELDS = FIELDS.Where(f => f != "nguoiXL").ToArray();
+    // 4 ô hạn báo cáo (chữ tự do): chỉ có khi Loại văn bản là "Báo cáo" (giữ giống BAO_CAO trong www\index.html)
+    static readonly string[] BAO_CAO_FIELDS = { "bcThang", "bcQuy", "bc6Thang", "bcNam" };
+    static readonly string[] DATE_FIELDS = { "ngayDen", "ngayVB", "hanXL", "ngayXong" };
+    static readonly string[] STATUSES = { "Chờ xử lý", "Đang xử lý", "Đã xử lý", "Lưu hồ sơ" };
+    static readonly string[] ROLES = { "admin", "vanthu", "canbo" };
+    // Cấu trúc tên đăng nhập bắt buộc khi quản trị viên tạo tài khoản: đơnvị_tênviếttắt_sốhiệu (Ví dụ: ldh_manhnt_123456).
+    // Giữ giống USERNAME_RULE trong www\index.html.
+    const string USERNAME_RULE = "^[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}$";
+    const string USERNAME_RULE_MSG = "Tên đăng nhập phải theo cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: ldh_manhnt_123456 " +
+        "(tên đơn vị viết tắt tối đa 10 chữ cái; tên người dùng 2–20 chữ cái = tên + chữ đầu của họ và tên đệm; số hiệu từ 1 đến 6 chữ số; " +
+        "chữ thường không dấu, ngăn cách bằng dấu gạch dưới \"_\")";
+    // Thông tin cá nhân của tài khoản (ngoài Tên đăng nhập, Họ tên, Vai trò): tên cột -> nhãn dùng trong lỗi / nhật ký
+    static readonly Dictionary<string, string> PROFILE = new Dictionary<string, string> {
+        {"ngaySinh","Ngày tháng năm sinh"},{"chucDanh","Chức danh"},{"chucVu","Chức vụ"},{"toCongTac","Tổ công tác"},
+        {"soDienThoai","Số điện thoại"},{"email","Thư điện tử"},{"noiO","Nơi ở hiện tại"}
+    };
+    static readonly Dictionary<string, string> LABEL = new Dictionary<string, string> {
+        // Tên trường dùng trong thông báo lỗi và nhật ký: giữ giống nhãn trong "Chi tiết văn bản" (www\index.html, LABELS);
+        // "Ngày ban hành" trùng tiêu đề cột bảng / Excel
+        {"soDen","Số đến"},{"ngayDen","Ngày nhận"},{"hinhThuc","Hình thức nhận"},{"soKyHieu","Số, ký hiệu"},{"ngayVB","Ngày ban hành"},
+        {"loai","Loại văn bản"},{"bcThang","Báo cáo tháng"},{"bcQuy","Báo cáo quý"},{"bc6Thang","Báo cáo 6 tháng"},{"bcNam","Báo cáo 1 năm"},
+        {"coQuan","Cơ quan ban hành"},{"nguoiKy","Người ký"},{"trichYeu","Trích yếu"},{"doMat","Độ mật"},{"doKhan","Độ khẩn"},
+        {"soTo","Số tờ/số bản"},{"nguoiXL","Đơn vị/người xử lý"},{"hanXL","Hạn xử lý"},{"yKien","Ý kiến chỉ đạo/phân công"},{"trangThai","Trạng thái"},
+        {"ngayXong","Ngày hoàn thành"},{"ketQua","Kết quả xử lý"},{"hoSo","Lưu hồ sơ số"},{"ghiChu","Ghi chú"} };
+
+    // Máy trạm: giữ cửa sổ cài đặt để người dùng đọc được thông báo.
+    public static void PauseExit()
+    {
+        try
+        {
+            if (!Console.IsInputRedirected)
+            {
+                Console.WriteLine();
+                Console.WriteLine("  Nhấn phím bất kỳ để đóng cửa sổ...");
+                Console.ReadKey(true);
+            }
+        }
+        catch { }
+    }
+
+    [DllImport("kernel32.dll")] static extern bool AllocConsole();
+
+    // Tham số:  [cổng] [local] [may-tram] [--khong-mo-app] [--khong-giao-dien] [--khong-bieu-tuong]
+    //   --khong-mo-app     : máy chủ chạy ngầm nhưng không tự mở cửa sổ phần mềm (dùng khi tự chạy lúc bật máy)
+    //   --khong-giao-dien  : không biểu tượng khay, không mở cửa sổ, không hỏi (dùng để chạy thử)
+    [STAThread]
+    static void Main(string[] args)
+    {
+        bool quiet = args.Contains("--khong-giao-dien");
+        // Máy trạm bấm biểu tượng: "VanBanDen.exe mo-app <địa chỉ>" mở cửa sổ phần mềm và giữ biểu tượng thanh tác vụ
+        // nét tới khi cửa sổ đóng (xem AppWindowIcon).
+        if (args.Length >= 2 && args[0] == "mo-app")
+        {
+            Launcher.Launch(args[1]);
+            if (Launcher.FindAppBrowser() != null) AppWindowIcon.RunUntilClosed();   // mở bằng trình duyệt mặc định: không có cửa sổ app để giữ
+            return;
+        }
+        // Chế độ MÁY TRẠM: bên cạnh exe không có thư mục www (chỉ chép riêng VanBanDen.exe sang máy trạm),
+        // hoặc chạy "VanBanDen.exe may-tram": hỏi địa chỉ máy chủ, tạo biểu tượng, mở phần mềm.
+        bool client = args.Contains("may-tram")
+                      || !Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "www"));
+        // Kiểm tra .NET Framework (cả hai chế độ) và SQLite (chỉ máy chủ cần)
+        if (!Prereq.Check(!client, quiet)) return;
+        if (client)
+        {
+            if (!quiet) AllocConsole();   // exe là ứng dụng cửa sổ: tự mở cửa sổ đen để hỏi địa chỉ
+            try { Console.OutputEncoding = Encoding.UTF8; } catch { }
+            try { Console.Title = "Cài đặt Quản lý văn bản"; } catch { }
+            try { Launcher.Setup(args); }
+            catch (Exception e) { Console.WriteLine("[LỖI] " + e.Message); }
+            if (!quiet) PauseExit();
+            return;
+        }
+
+        // Chế độ MÁY CHỦ: chạy ngầm, biểu tượng ở khay hệ thống, đồng thời mở cửa sổ phần mềm.
+        var log = new LogWriter();
+        Console.SetOut(log);
+        // Lỗi nặng làm máy chủ dừng: ghi lại nguyên nhân vào nhật ký (tệp) để tra cứu sau
+        AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+        { try { Console.WriteLine("[" + LogNow() + "] LỖI NẶNG, máy chủ dừng: " + e.ExceptionObject); } catch { } };
+        int port = 8080;
+        foreach (var a in args) { int p; if (int.TryParse(a, out p) && p > 0 && p < 65536) { port = p; break; } }
+        string url = "http://localhost:" + port;
+        bool started;
+        try { started = Start(args, port); }
+        catch (Exception e)
+        {
+            if (!quiet) System.Windows.Forms.MessageBox.Show("Không khởi động được máy chủ:\n\n" + e.Message, "Quản lý văn bản",
+                System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            return;
+        }
+        if (!started)
+        {
+            // Cổng đang bận: nếu là chính máy chủ này đang chạy thì chỉ mở cửa sổ phần mềm.
+            if (Launcher.TestServer(url)) { if (!quiet && !args.Contains("--khong-mo-app")) Launcher.Launch(url); }
+            else if (!quiet) System.Windows.Forms.MessageBox.Show("Không mở được cổng " + port + ": cổng đang bị phần mềm khác dùng.\n\n" +
+                "Hãy chạy với cổng khác: tạo shortcut của VanBanDen.exe, thêm số cổng vào cuối ô Target (ví dụ: 8090).",
+                "Quản lý văn bản", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+            return;
+        }
+        if (quiet) { Thread.Sleep(Timeout.Infinite); return; }
+        Tray.Run(port, Path.Combine(root, "data"), log, !args.Contains("--khong-mo-app"));
+    }
+
+    // Khởi động máy chủ; trả về false nếu cổng đang bận. Vòng nhận kết nối chạy ở luồng nền.
+    static bool Start(string[] args, int port)
+    {
+        bool localOnly = args.Contains("local");
+
+        root = AppDomain.CurrentDomain.BaseDirectory;
+        www = Path.Combine(root, "www") + "\\";
+        string dataDir = Path.Combine(root, "data");
+        filesDir = Path.Combine(dataDir, "files");
+        backupDir = Path.Combine(dataDir, "backup");
+        Directory.CreateDirectory(filesDir);
+        Directory.CreateDirectory(backupDir);
+        LogWriter.FilePath = Path.Combine(dataDir, "nhat-ky-may-chu.txt");
+        Console.WriteLine("[" + LogNow() + "] ---------- Khởi động máy chủ (cổng " + port + ") ----------");
+
+        db = new Db(Path.Combine(dataDir, "vanban.db"));
+        InitSchema();
+        MigrateFileLayout();
+
+        var listener = new TcpListener(localOnly ? IPAddress.Loopback : IPAddress.Any, port);
+        try { listener.Start(); }
+        catch (SocketException) { return false; }
+
+        var t = new Thread(BackupLoop); t.IsBackground = true; t.Start();
+
+        Console.WriteLine("=================================================");
+        Console.WriteLine(" MÁY CHỦ QUẢN LÝ VĂN BẢN ĐANG CHẠY");
+        Console.WriteLine("=================================================");
+        Console.WriteLine(" Trên máy này:    http://localhost:" + port);
+        if (!localOnly) Console.WriteLine(" Máy khác trong mạng (theo tên máy, không đổi khi đổi IP): http://" + Dns.GetHostName() + ":" + port);
+        if (!localOnly)
+            foreach (var ip in Dns.GetHostAddresses(Dns.GetHostName()).Where(x => x.AddressFamily == AddressFamily.InterNetwork))
+                Console.WriteLine(" Máy khác trong mạng: http://" + ip + ":" + port);
+        Console.WriteLine(" Dữ liệu lưu tại: " + dataDir);
+        Console.WriteLine(" Thành phần: .NET Framework " + Prereq.NetName() + ", SQLite " + Prereq.SqliteVersion());
+        Console.WriteLine(" Máy chủ chạy ngầm: biểu tượng ở khay hệ thống (góc phải thanh tác vụ).");
+        Console.WriteLine(" Tắt máy chủ: chuột phải biểu tượng đó > Tắt máy chủ.");
+        Console.WriteLine("=================================================");
+        string thuMuc = args.Where(a => a.StartsWith("--thu-muc=")).Select(a => a.Substring(10)).FirstOrDefault();
+        if (!args.Contains("--khong-bieu-tuong") && (thuMuc != null || !args.Contains("--khong-giao-dien")))
+            Launcher.EnsureServerShortcut(port, dataDir, thuMuc);
+
+        var acc = new Thread(() =>
+        {
+            while (true)
+            {
+                try { TcpClient c = listener.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(Handle, c); }
+                catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Lỗi nhận kết nối: " + e.Message); Thread.Sleep(200); }
+            }
+        });
+        acc.IsBackground = true; acc.Start();
+        return true;
+    }
+
+    static void InitSchema()
+    {
+        string[] sql = {
+            "CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, fullname TEXT NOT NULL, role TEXT NOT NULL, pwhash TEXT NOT NULL, salt TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, createdAt TEXT)",
+            "CREATE TABLE IF NOT EXISTS sessions(tokenHash TEXT PRIMARY KEY, userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS docs(id INTEGER PRIMARY KEY, nam INTEGER NOT NULL, soDen INTEGER NOT NULL, ngayDen TEXT NOT NULL, hinhThuc TEXT, soKyHieu TEXT, ngayVB TEXT, loai TEXT, coQuan TEXT, nguoiKy TEXT, trichYeu TEXT, doMat TEXT, doKhan TEXT, soTo TEXT, nguoiXL TEXT, hanXL TEXT, yKien TEXT, trangThai TEXT, ngayXong TEXT, ketQua TEXT, hoSo TEXT, ghiChu TEXT, taoLuc TEXT, taoBoi TEXT, capNhat TEXT, capNhatBoi TEXT, UNIQUE(nam, soDen))",
+            "CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, name TEXT NOT NULL, size INTEGER, uploadedBy TEXT, uploadedAt TEXT)",
+            "CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY, at TEXT, username TEXT, action TEXT, docId INTEGER, detail TEXT)",
+            "CREATE INDEX IF NOT EXISTS ix_files_doc ON files(docId)",
+            "CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)",
+            // Ý kiến trao đổi trên từng văn bản (xóa văn bản thì xóa luôn ý kiến)
+            "CREATE TABLE IF NOT EXISTS y_kien(id INTEGER PRIMARY KEY, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, at TEXT, username TEXT, noiDung TEXT NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS ix_ykien_doc ON y_kien(docId)",
+            "CREATE INDEX IF NOT EXISTS ix_log_doc ON log(docId)",
+            // Đã xem: lần đầu mỗi tài khoản mở chi tiết văn bản (xóa văn bản thì xóa theo)
+            "CREATE TABLE IF NOT EXISTS doc_xem(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, username TEXT NOT NULL COLLATE NOCASE, at TEXT, PRIMARY KEY(docId, username))"
+        };
+        foreach (var s in sql) db.Exec(s);
+        // Cột path (đường dẫn tương đối của tệp trong data\files) – thêm cho CSDL tạo từ bản cũ
+        if (!db.Query("PRAGMA table_info(files)").Any(c => S(c["name"]) == "path"))
+            db.Exec("ALTER TABLE files ADD COLUMN path TEXT");
+        // Cột Tổ công tác của tài khoản (quản trị viên nhập khi thêm / sửa tài khoản)
+        // và các cột Thông tin cá nhân (mỗi người tự sửa tại ☰ Khác → Sửa thông tin cá nhân)
+        var ucols = db.Query("PRAGMA table_info(users)").Select(c => S(c["name"])).ToList();
+        foreach (var k in PROFILE.Keys)
+            if (!ucols.Contains(k)) db.Exec("ALTER TABLE users ADD COLUMN " + k + " TEXT");
+        // Giao diện cá nhân của từng tài khoản (JSON {s, md}); NULL = dùng giao diện mặc định
+        if (!ucols.Contains("theme")) db.Exec("ALTER TABLE users ADD COLUMN theme TEXT");
+        // 4 hạn báo cáo của văn bản loại "Báo cáo" – thêm cho CSDL tạo từ bản cũ
+        var dcols = db.Query("PRAGMA table_info(docs)").Select(c => S(c["name"])).ToList();
+        // Thùng rác: văn bản bị xóa giữ lại 30 ngày (xoaLuc = lúc xóa; NULL = đang dùng)
+        if (!dcols.Contains("xoaLuc")) db.Exec("ALTER TABLE docs ADD COLUMN xoaLuc TEXT");
+        if (!dcols.Contains("xoaBoi")) db.Exec("ALTER TABLE docs ADD COLUMN xoaBoi TEXT");
+        foreach (var k in BAO_CAO_FIELDS)
+        {
+            if (!dcols.Contains(k)) db.Exec("ALTER TABLE docs ADD COLUMN " + k + " TEXT");
+            // Bản trước lưu hạn báo cáo dạng ngày yyyy-mm-dd; nay là chữ tự do → đổi thành dd/mm/yyyy cho dễ đọc
+            db.Exec("UPDATE docs SET " + k + "=substr(" + k + ",9,2)||'/'||substr(" + k + ",6,2)||'/'||substr(" + k + ",1,4) WHERE " + k +
+                " GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'");
+        }
+        // Bộ đếm số thứ tự tệp đính kèm theo ngày: chỉ tăng, không dùng lại số của tệp đã xóa
+        db.Exec("CREATE TABLE IF NOT EXISTS file_seq (day TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+    }
+
+    // ---------- Vòng đời một kết nối ----------
+    static void Handle(object o)
+    {
+        using (var client = (TcpClient)o)
+        {
+            try
+            {
+                client.ReceiveTimeout = 30000; client.SendTimeout = 60000;
+                NetworkStream s = client.GetStream();
+                Resp res; Req req = null;
+                try
+                {
+                    req = Read(s, ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString());
+                    if (req == null) return;
+                    res = Route(req);
+                }
+                catch (HttpError e) { res = Err(e.Status, e.Message); }
+                catch (DbError e) { Console.WriteLine("[CSDL] " + e.Message); res = Err(500, "Lỗi cơ sở dữ liệu: " + e.Message); }
+                catch (IOException) { return; }
+                catch (Exception e) { Console.WriteLine("[LỖI] " + e); res = Err(500, "Lỗi máy chủ: " + e.Message); }
+                if (req != null && res.Body.Length > 1024 && (req.H("Accept-Encoding") ?? "").Contains("gzip")
+                    && (res.Type.StartsWith("application/json") || res.Type.StartsWith("text/") || res.Type.Contains("javascript")))
+                {
+                    var ms = new MemoryStream();
+                    using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, true)) gz.Write(res.Body, 0, res.Body.Length);
+                    res.Body = ms.ToArray();
+                    res.Headers.Add("Content-Encoding: gzip"); res.Headers.Add("Vary: Accept-Encoding");
+                }
+                Write(s, res);
+            }
+            catch { }
+        }
+    }
+
+    static Req Read(NetworkStream s, string ip)
+    {
+        var hdr = new MemoryStream();
+        int state = 0;
+        while (state < 4)
+        {
+            int b = s.ReadByte();
+            if (b < 0) return null;
+            hdr.WriteByte((byte)b);
+            if (hdr.Length > 32768) throw new HttpError(400, "Header quá lớn");
+            if (b == '\r' && (state == 0 || state == 2)) state++;
+            else if (b == '\n' && (state == 1 || state == 3)) state++;
+            else state = (b == '\r') ? 1 : 0;
+        }
+        string[] lines = Encoding.UTF8.GetString(hdr.ToArray()).Split(new[] { "\r\n" }, StringSplitOptions.None);
+        string[] first = lines[0].Split(' ');
+        if (first.Length < 3) throw new HttpError(400, "Yêu cầu không hợp lệ");
+        var r = new Req { Method = first[0].ToUpperInvariant(), Ip = ip };
+        string target = first[1];
+        int qi = target.IndexOf('?');
+        r.Path = Uri.UnescapeDataString(qi >= 0 ? target.Substring(0, qi) : target);
+        if (qi >= 0)
+            foreach (var kv in target.Substring(qi + 1).Split('&'))
+            {
+                if (kv.Length == 0) continue;
+                int e = kv.IndexOf('=');
+                string k = e >= 0 ? kv.Substring(0, e) : kv, v = e >= 0 ? kv.Substring(e + 1) : "";
+                r.Query[Uri.UnescapeDataString(k.Replace('+', ' '))] = Uri.UnescapeDataString(v.Replace('+', ' '));
+            }
+        for (int i = 1; i < lines.Length; i++)
+        {
+            int c = lines[i].IndexOf(':');
+            if (c > 0) r.Headers[lines[i].Substring(0, c).Trim()] = lines[i].Substring(c + 1).Trim();
+        }
+        long len = 0;
+        string cl = r.H("Content-Length");
+        if (cl != null && !long.TryParse(cl, out len)) throw new HttpError(400, "Content-Length sai");
+        // Chỉ yêu cầu tải tệp đính kèm (đã đăng nhập) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB
+        // -> máy lạ không thể bắt máy chủ cấp 150 MB bộ nhớ cho mỗi kết nối trước khi đăng nhập
+        bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/docs/\d+/files/?$");
+        if (len > (upload ? MAX_BODY : MAX_JSON)) throw new HttpError(413, "Dữ liệu gửi lên quá lớn");
+        if (upload && len > MAX_JSON && CurrentUser(r) == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
+        if (len > 0)
+        {
+            r.Body = new byte[len];
+            int off = 0;
+            while (off < len)
+            {
+                int n = s.Read(r.Body, off, (int)Math.Min(65536, len - off));
+                if (n <= 0) throw new IOException("Kết nối bị ngắt");
+                off += n;
+            }
+        }
+        return r;
+    }
+
+    static void Write(Stream s, Resp r)
+    {
+        var sb = new StringBuilder();
+        sb.Append("HTTP/1.1 ").Append(r.Status).Append(' ').Append(Reason(r.Status)).Append("\r\n");
+        sb.Append("Content-Type: ").Append(r.Type).Append("\r\n");
+        sb.Append("Content-Length: ").Append(r.Body.Length).Append("\r\n");
+        sb.Append("Connection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nReferrer-Policy: no-referrer\r\n");
+        if (!r.Headers.Any(h => h.StartsWith("Cache-Control:"))) sb.Append("Cache-Control: no-store\r\n");
+        foreach (var h in r.Headers) sb.Append(h).Append("\r\n");
+        sb.Append("\r\n");
+        byte[] hb = Encoding.UTF8.GetBytes(sb.ToString());
+        s.Write(hb, 0, hb.Length);
+        s.Write(r.Body, 0, r.Body.Length);
+        s.Flush();
+    }
+
+    static string Reason(int c)
+    {
+        switch (c)
+        {
+            case 200: return "OK"; case 304: return "Not Modified"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden";
+            case 404: return "Not Found"; case 409: return "Conflict"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests";
+            default: return "Error";
+        }
+    }
+
+    // ---------- Tiện ích ----------
+    static Resp J(object o) { var r = new Resp(); r.Body = Encoding.UTF8.GetBytes(Json.Serialize(o)); return r; }
+    static Resp Ok() { return J(new Dictionary<string, object> { { "ok", true } }); }
+    static Resp Err(int st, string msg) { var r = J(new Dictionary<string, object> { { "error", msg } }); r.Status = st; return r; }
+    static string S(object o) { return o == null ? "" : Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture); }
+    static string S(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) ? S(v) : ""; }
+    static string Now() { return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"); }   // dạng lưu trong CSDL
+    static string LogNow() { return DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"); }   // dạng hiển thị trong nhật ký máy chủ
+    static string Today() { return DateTime.Now.ToString("yyyy-MM-dd"); }
+    static long Unix() { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds; }
+    static bool IsDate(string s)
+    {
+        DateTime d;
+        return DateTime.TryParseExact(s, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out d);
+    }
+    static long ParseId(string s) { long v; return long.TryParse(s, out v) ? v : 0; }
+    static string Short(string s) { s = s ?? ""; return s.Length > 80 ? s.Substring(0, 80) + "…" : s; }
+
+    static void Require(Dictionary<string, object> u, params string[] roles)
+    {
+        if (!roles.Contains((string)u["role"])) throw new HttpError(403, "Tài khoản của bạn không có quyền thực hiện thao tác này");
+    }
+
+    static void Log(Dictionary<string, object> u, string action, object docId, string detail)
+    {
+        db.Exec("INSERT INTO log(at,username,action,docId,detail) VALUES(?,?,?,?,?)",
+            Now(), u == null ? "" : (string)u["username"], action, docId, detail);
+    }
+
+    // ---------- Mật khẩu & phiên đăng nhập ----------
+    static string NewSalt() { var b = new byte[16]; using (var g = RandomNumberGenerator.Create()) g.GetBytes(b); return Convert.ToBase64String(b); }
+    static string HashPw(string pw, string salt)
+    {
+        using (var k = new Rfc2898DeriveBytes(pw, Convert.FromBase64String(salt), 100000))
+            return Convert.ToBase64String(k.GetBytes(32));
+    }
+    static bool VerifyPw(string pw, string salt, string hash)
+    {
+        byte[] a = Encoding.ASCII.GetBytes(HashPw(pw, salt)), b = Encoding.ASCII.GetBytes(hash);
+        if (a.Length != b.Length) return false;
+        int diff = 0;
+        for (int i = 0; i < a.Length; i++) diff |= a[i] ^ b[i];
+        return diff == 0;
+    }
+    static string Sha(string s)
+    {
+        using (var h = SHA256.Create())
+            return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(s))).Replace("-", "");
+    }
+
+    static Dictionary<string, object> CurrentUser(Req r)
+    {
+        string tok = r.Cookie("vbd");
+        if (string.IsNullOrEmpty(tok)) return null;
+        string th = Sha(tok);
+        var rows = db.Query("SELECT u.id,u.username,u.fullname,u.role FROM sessions s JOIN users u ON u.id=s.userId WHERE s.tokenHash=? AND s.expires>? AND u.active=1", th, Unix());
+        if (rows.Count == 0) return null;
+        rows[0]["_tok"] = th;
+        return rows[0];
+    }
+
+    static Dictionary<string, object> Public(Dictionary<string, object> u)
+    {
+        return new Dictionary<string, object> { { "id", u["id"] }, { "username", u["username"] }, { "fullname", u["fullname"] }, { "role", u["role"] } };
+    }
+
+    static Resp StartSession(Dictionary<string, object> u, string ip)
+    {
+        var b = new byte[32];
+        using (var g = RandomNumberGenerator.Create()) g.GetBytes(b);
+        string tok = BitConverter.ToString(b).Replace("-", "").ToLowerInvariant();
+        db.Exec("DELETE FROM sessions WHERE expires<?", Unix());
+        db.Exec("INSERT INTO sessions(tokenHash,userId,expires) VALUES(?,?,?)", Sha(tok), u["id"], Unix() + SESSION_HOURS * 3600);
+        Log(u, "Đăng nhập", null, "Từ máy " + ip);
+        var res = J(new Dictionary<string, object> { { "user", Public(u) } });
+        res.Headers.Add("Set-Cookie: vbd=" + tok + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" + (SESSION_HOURS * 3600));
+        return res;
+    }
+
+    // ---------- Định tuyến ----------
+    static Resp Route(Req r)
+    {
+        if (!r.Path.StartsWith("/api/")) return Static(r);
+        if (r.Method != "GET" && r.H("X-VBD") != "1") throw new HttpError(403, "Yêu cầu không hợp lệ");
+
+        string[] seg = r.Path.Substring(5).Trim('/').Split('/');
+        string a = seg[0], m = r.Method;
+        long id = seg.Length > 1 ? ParseId(seg[1]) : 0;
+        var u = CurrentUser(r);
+
+        if (a == "me" && m == "GET")
+        {
+            if (u != null)
+            {
+                var me = new Dictionary<string, object> { { "user", Public(u) }, { "mayChu", Dns.GetHostName() } };
+                if ((string)u["role"] == "admin") me["canhBao"] = CanhBaoSaoLuu();
+                return J(me);
+            }
+            return J(new Dictionary<string, object> { { "user", null }, { "mayChu", Dns.GetHostName() }, { "setup", Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users")) == 0 } });
+        }
+        if (a == "contact" && m == "GET") return GetContact();   // trang Liên hệ: ai cũng xem được
+        if (a == "theme" && m == "GET") return GetTheme(u);      // giao diện mặc định: mọi trang (kể cả chưa đăng nhập) đều đọc; kèm giao diện cá nhân nếu đã đăng nhập
+        if (a == "setup" && m == "POST") return Setup(r);
+        if (a == "login" && m == "POST") return Login(r);
+
+        if (u == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
+
+        if (a == "logout" && m == "POST")
+        {
+            db.Exec("DELETE FROM sessions WHERE tokenHash=?", u["_tok"]);
+            Log(u, "Đăng xuất", null, "");
+            var res = Ok(); res.Headers.Add("Set-Cookie: vbd=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+            return res;
+        }
+        if (a == "password" && m == "POST") return ChangeOwnPassword(r, u);
+        // Thông tin cá nhân của chính mình: ai cũng xem / tự sửa được (trừ Tên đăng nhập, Vai trò, Cơ quan/đơn vị)
+        if (a == "profile" && seg.Length == 1)
+        {
+            if (m == "GET") return J(UserRow((long)u["id"]));
+            if (m == "PUT") return SaveProfile(r.Json(), u, (long)u["id"], false);
+        }
+        if (a == "names" && m == "GET")
+            // Danh sách cán bộ đang hoạt động để chọn người xử lý (không kèm thông tin nhạy cảm)
+            return J(db.Query("SELECT fullname, username, role FROM users WHERE active=1 ORDER BY CASE role WHEN 'canbo' THEN 0 WHEN 'vanthu' THEN 1 ELSE 2 END, fullname"));
+
+        // Cán bộ xử lý chỉ được truy cập văn bản giao cho mình (kể cả tệp đính kèm của văn bản đó)
+        if (a == "docs" && id > 0)
+        {
+            EnsureDocAccess(u, id);
+            // Quản trị viên với văn bản trong Thùng rác: chỉ xem, khôi phục hoặc xóa vĩnh viễn
+            if (DaXoa(id) && !(m == "GET" || (seg.Length == 2 && m == "DELETE") || (seg.Length == 3 && seg[2] == "khoi-phuc" && m == "POST")))
+                throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
+        }
+        if (a == "files" && id > 0)
+        {
+            var fr = db.Query("SELECT docId FROM files WHERE id=?", id);
+            if (fr.Count > 0)
+            {
+                EnsureDocAccess(u, (long)fr[0]["docId"]);
+                if (m != "GET" && DaXoa((long)fr[0]["docId"])) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
+            }
+        }
+        // Thùng rác: danh sách văn bản đã xóa (quản trị viên)
+        if (a == "thung-rac" && seg.Length == 1 && m == "GET")
+        {
+            Require(u, "admin");
+            var ds = db.Query("SELECT d.id, d.nam, d.soDen, d.ngayDen, d.soKyHieu, d.coQuan, d.trichYeu, d.xoaLuc, d.xoaBoi, " +
+                "(SELECT COUNT(*) FROM files f WHERE f.docId=d.id) AS fileCount FROM docs d WHERE d.xoaLuc IS NOT NULL ORDER BY d.xoaLuc DESC");
+            foreach (var x in ds) x["xoaBoiTen"] = FullName(S(x["xoaBoi"]));
+            return J(new Dictionary<string, object> { { "ngayGiu", NGAY_GIU_THUNG_RAC }, { "ds", ds } });
+        }
+
+        if (a == "docs")
+        {
+            if (seg.Length == 1 && m == "GET")
+            {
+                string etag = "\"" + db.Scalar("SELECT total_changes()") + "-" + phienKhoiPhuc + "-" + u["id"] + "\"";
+                if (r.H("If-None-Match") == etag)
+                {
+                    var nm = new Resp { Status = 304 };
+                    nm.Headers.Add("ETag: " + etag); nm.Headers.Add("Cache-Control: private, no-cache");
+                    return nm;
+                }
+                var rows = db.Query("SELECT d.*, (SELECT COUNT(*) FROM files f WHERE f.docId=d.id) AS fileCount FROM docs d WHERE d.xoaLuc IS NULL ORDER BY d.nam DESC, d.soDen DESC");
+                if ((string)u["role"] == "canbo")
+                    rows = rows.Where(d => IsAssigned(S(d["nguoiXL"]), (string)u["fullname"])).ToList();
+                var ds = J(rows);
+                ds.Headers.Add("ETag: " + etag); ds.Headers.Add("Cache-Control: private, no-cache");
+                return ds;
+            }
+            if (seg.Length == 2 && seg[1] == "next" && m == "GET")
+            {
+                long nam = ParseId(r.Q("nam"));
+                long next = Convert.ToInt64(db.Scalar("SELECT IFNULL(MAX(soDen),0)+1 FROM docs WHERE nam=?", nam));
+                return J(new Dictionary<string, object> { { "soDen", next } });
+            }
+            if (seg.Length == 1 && m == "POST") { Require(u, "admin", "vanthu"); return SaveDoc(r, u, 0); }
+            // Văn bản có thể trùng (cùng số ký hiệu + cơ quan ban hành, cùng ngày ban hành nếu có): hỏi lại trước khi lưu
+            if (seg.Length == 2 && seg[1] == "trung" && m == "GET") { Require(u, "admin", "vanthu"); return J(TimTrung(r)); }
+            // Lịch sử thay đổi của một văn bản (lấy từ nhật ký thao tác)
+            if (seg.Length == 3 && seg[2] == "lich-su" && id > 0 && m == "GET")
+                return J(db.Query("SELECT l.id, l.at, l.username, IFNULL(u.fullname, l.username) AS fullname, l.action, l.detail FROM log l " +
+                    "LEFT JOIN users u ON u.username = l.username COLLATE NOCASE WHERE l.docId=? ORDER BY l.id DESC LIMIT 500", id));
+            // Ý kiến trao đổi
+            if (seg.Length == 3 && seg[2] == "y-kien" && id > 0)
+            {
+                if (db.Scalar("SELECT 1 FROM docs WHERE id=?", id) == null) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
+                if (m == "GET") return J(DsYKien(id));
+                if (m == "POST")
+                {
+                    string nd = S(r.Json()["noiDung"]).Trim();
+                    if (nd.Length == 0) throw new HttpError(400, "Chưa nhập nội dung ý kiến");
+                    if (nd.Length > 2000) throw new HttpError(400, "Ý kiến dài quá 2000 ký tự");
+                    db.Exec("INSERT INTO y_kien(docId, at, username, noiDung) VALUES(?,?,?,?)", id, Now(), u["username"], nd);
+                    Log(u, "Thêm ý kiến", id, Short(nd));
+                    return J(DsYKien(id));
+                }
+            }
+            if (seg.Length == 2 && id > 0)
+            {
+                if (m == "GET")
+                {
+                    // Đã xem: ghi lần đầu tài khoản này mở văn bản (chỉ thêm, không đổi nội dung văn bản)
+                    if (!DaXoa(id)) db.Exec("INSERT OR IGNORE INTO doc_xem(docId, username, at) SELECT id, ?, ? FROM docs WHERE id=?", u["username"], Now(), id);
+                    return GetDoc(id);
+                }
+                if (m == "PUT") return SaveDoc(r, u, id);
+                // Xóa lần 1: chuyển vào Thùng rác; xóa văn bản đang ở Thùng rác: xóa vĩnh viễn
+                if (m == "DELETE")
+                {
+                    Require(u, "admin");
+                    if (!DaXoa(id)) return TrashDoc(u, id);
+                    // Xóa vĩnh viễn chỉ khi đã chọn cách xử lý tệp (hộp xóa của Thùng rác); lệnh xóa thường trên văn bản
+                    // vừa bị người khác chuyển vào Thùng rác (màn hình cũ) thì báo, không xóa hẳn.
+                    string tep = r.Q("tep");
+                    if (tep != "giu" && tep != "xoa") throw new HttpError(409, "Văn bản này đã ở Thùng rác. Muốn xóa vĩnh viễn: vào menu Khác > Thùng rác.");
+                    return DeleteDoc(u, id, tep == "xoa");
+                }
+            }
+            if (seg.Length == 3 && seg[2] == "khoi-phuc" && id > 0 && m == "POST") { Require(u, "admin"); return UntrashDoc(u, id); }
+            if (seg.Length == 3 && seg[2] == "files" && id > 0 && m == "POST") return Upload(r, u, id);
+        }
+        // Xóa ý kiến: người viết hoặc quản trị viên
+        if (a == "y-kien" && id > 0 && m == "DELETE")
+        {
+            var yk = db.Query("SELECT docId, username, noiDung FROM y_kien WHERE id=?", id);
+            if (yk.Count == 0) throw new HttpError(404, "Không tìm thấy ý kiến (có thể đã bị xóa)");
+            long docId = Convert.ToInt64(yk[0]["docId"]);
+            EnsureDocAccess(u, docId);
+            if ((string)u["role"] != "admin" && !string.Equals(S(yk[0]["username"]), S(u["username"]), StringComparison.OrdinalIgnoreCase))
+                throw new HttpError(403, "Chỉ người viết ý kiến hoặc quản trị viên được xóa ý kiến này");
+            db.Exec("DELETE FROM y_kien WHERE id=?", id);
+            Log(u, "Xóa ý kiến", docId, Short(S(yk[0]["noiDung"])));
+            return J(DsYKien(docId));
+        }
+        if (a == "files" && id > 0)
+        {
+            if (seg.Length == 3 && seg[2] == "thu-muc" && m == "POST") return OpenFileFolder(r, id);
+            if (m == "GET") return Download(id);
+            if (m == "DELETE") return DeleteFile(u, id);
+        }
+        if (a == "users")
+        {
+            Require(u, "admin");
+            if (seg.Length == 1 && m == "GET")
+            {
+                // Cơ quan/đơn vị không lưu riêng từng tài khoản mà luôn lấy từ "Tên cơ quan, đơn vị"
+                // của Thông tin liên hệ -> sửa thông tin liên hệ là mọi tài khoản đổi theo.
+                var list = db.Query("SELECT " + USER_COLS + " FROM users ORDER BY active DESC, username");
+                string org = OrgName();
+                foreach (var row in list) row["coQuan"] = org;
+                return J(list);
+            }
+            if (seg.Length == 1 && m == "POST") { var b = r.Json(); CreateUser(b, S(b, "role"), u); return Ok(); }
+            if (seg.Length == 2 && id > 0 && m == "GET") return J(UserRow(id));
+            if (seg.Length == 2 && id > 0 && m == "PUT") return UpdateUser(r, u, id);
+            if (seg.Length == 2 && id > 0 && m == "DELETE") return DeleteUser(u, id);
+        }
+        if (a == "contact" && m == "PUT") { Require(u, "admin"); return SaveContact(r, u); }
+        if (a == "theme" && seg.Length == 2 && seg[1] == "me" && m == "PUT") return SaveMyTheme(r, u);   // mọi tài khoản
+        if (a == "theme" && seg.Length == 1 && m == "PUT") { Require(u, "admin"); return SaveTheme(r, u); }
+        if (a == "log" && m == "GET")
+        {
+            Require(u, "admin");
+            // Lọc theo khoảng ngày (tu, den dạng yyyy-mm-dd) để xem được nhật ký cũ; mỗi lần tối đa 2000 dòng mới nhất trong khoảng
+            string tu = r.Q("tu"), den = r.Q("den");
+            if ((tu.Length > 0 && !IsDate(tu)) || (den.Length > 0 && !IsDate(den))) throw new HttpError(400, "Ngày lọc nhật ký không hợp lệ");
+            return J(db.Query("SELECT * FROM log WHERE (?='' OR at>=?) AND (?='' OR at<?) ORDER BY id DESC LIMIT 2000",
+                tu, tu, den, den.Length > 0 ? DateTime.ParseExact(den, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(1).ToString("yyyy-MM-dd") : ""));
+        }
+        // Sao lưu / Khôi phục: chỉ Quản trị viên, và chỉ khi thao tác trên chính máy chủ (máy trạm bị khóa)
+        if (a == "backup" && seg.Length == 1 && m == "POST")
+        {
+            Require(u, "admin"); RequireServerMachine(r);
+            string f = Backup();
+            Log(u, "Sao lưu", null, f);
+            return J(new Dictionary<string, object> { { "file", f }, { "dir", backupDir }, { "kiemTra", KiemTraBanMoiNhat() } });
+        }
+        // Danh sách bản sao lưu trong data\backup (mới nhất trước)
+        if (a == "backups" && m == "GET")
+        {
+            Require(u, "admin");
+            var list = BackupFiles().Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTime)
+                .Select(f => (object)new Dictionary<string, object> {
+                    { "name", f.Name }, { "size", f.Length }, { "time", f.LastWriteTime.ToString("dd/MM/yyyy HH:mm:ss") } }).ToList();
+            return J(new Dictionary<string, object> { { "dir", backupDir }, { "local", IsLocalRequest(r) }, { "files", list },
+                { "tep", TinhTrangTep() }, { "them", TinhTrangNoiThem() }, { "kiemTra", KiemTraBanMoiNhat() } });
+        }
+        // "Chọn file": trên chính máy chủ thì mở cửa sổ chọn tệp của Windows, trỏ sẵn vào thư mục sao lưu
+        if (a == "backup" && seg.Length == 2 && seg[1] == "pick" && m == "POST")
+        {
+            Require(u, "admin"); RequireServerMachine(r);
+            string picked = PickBackupFile();
+            return J(new Dictionary<string, object> { { "local", true }, { "path", picked },
+                { "name", picked == null ? null : Path.GetFileName(picked) } });
+        }
+        // "Mở thư mục" (Sao lưu): mở thư mục sao lưu bằng Explorer trên máy chủ
+        if (a == "backup" && seg.Length == 2 && seg[1] == "thu-muc" && m == "POST")
+        {
+            Require(u, "admin"); RequireServerMachine(r);
+            bool opened = false;
+            try { Directory.CreateDirectory(backupDir); OpenExplorerOnTop(backupDir, null, true); opened = true; }
+            catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Không mở được thư mục sao lưu: " + e.Message); }
+            return J(new Dictionary<string, object> { { "dir", backupDir }, { "opened", opened } });
+        }
+        if (a == "restore" && m == "POST") { Require(u, "admin"); RequireServerMachine(r); return Restore(r, u); }
+        // Nơi sao lưu thêm (ổ khác / USB): {path} = đặt thẳng đường dẫn; không có path = mở cửa sổ chọn thư mục trên máy chủ
+        if (a == "backup" && seg.Length == 2 && seg[1] == "noi-them" && m == "POST")
+        {
+            Require(u, "admin"); RequireServerMachine(r);
+            string p = S(r.Json(), "path");
+            if (p.Length == 0) p = PickFolder();
+            if (p == null) return J(new Dictionary<string, object> { { "path", null } });   // bấm Hủy
+            string dich = DatNoiThem(p);
+            Log(u, "Đặt nơi sao lưu thêm", null, dich);
+            var t = new Thread(() => { try { DongBoNoiThem(null); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); } });
+            t.IsBackground = true; t.Start();   // lần đầu có thể chép nhiều tệp: chạy nền, bảng Sao lưu hiện "đang chép"
+            return J(new Dictionary<string, object> { { "path", dich } });
+        }
+        if (a == "backup" && seg.Length == 2 && seg[1] == "noi-them" && m == "DELETE")
+        {
+            Require(u, "admin"); RequireServerMachine(r);
+            string cu = NoiThem();
+            try { File.Delete(NoiThemFile()); } catch (Exception e) { throw new HttpError(500, "Không bỏ được nơi sao lưu thêm: " + e.Message); }
+            if (cu != null) Log(u, "Bỏ nơi sao lưu thêm", null, cu);
+            return J(new Dictionary<string, object> { { "ok", true } });
+        }
+
+        throw new HttpError(404, "Không tìm thấy");
+    }
+
+    static Resp Static(Req r)
+    {
+        if (r.Method != "GET") throw new HttpError(404, "Không tìm thấy");
+        string p = r.Path.TrimStart('/').Replace('/', '\\');
+        if (p.Length == 0 || p.EndsWith("\\")) p += "index.html";   // thư mục -> index.html
+        string full;
+        try { full = Path.GetFullPath(Path.Combine(www, p)); } catch { return NotFoundPage(); }
+        if (!full.StartsWith(www, StringComparison.OrdinalIgnoreCase)) return NotFoundPage();
+        if (Directory.Exists(full) && File.Exists(Path.Combine(full, "index.html")))
+        {
+            // /gioi-thieu  ->  /gioi-thieu/  (để đường dẫn tương đối trong trang hoạt động đúng)
+            var red = new Resp { Status = 301, Type = "text/plain; charset=utf-8" };
+            red.Headers.Add("Location: " + r.Path.TrimEnd('/') + "/");
+            return red;
+        }
+        if (!File.Exists(full)) return NotFoundPage();
+        return new Resp { Body = File.ReadAllBytes(full), Type = Mime(full) };
+    }
+
+    static Resp NotFoundPage()
+    {
+        string f = Path.Combine(www, "404.html");
+        var res = new Resp { Status = 404, Type = "text/html; charset=utf-8" };
+        res.Body = File.Exists(f) ? File.ReadAllBytes(f)
+            : Encoding.UTF8.GetBytes("<!DOCTYPE html><meta charset=utf-8><p>Không tìm thấy trang. <a href=\"/\">Về trang chủ</a></p>");
+        return res;
+    }
+
+    static string Mime(string name)
+    {
+        switch (Path.GetExtension(name).ToLowerInvariant())
+        {
+            case ".html": return "text/html; charset=utf-8";
+            case ".js": return "text/javascript; charset=utf-8";
+            case ".css": return "text/css; charset=utf-8";
+            case ".pdf": return "application/pdf";
+            case ".png": return "image/png";
+            case ".jpg": case ".jpeg": return "image/jpeg";
+            case ".gif": return "image/gif";
+            case ".bmp": return "image/bmp";
+            case ".webp": return "image/webp";
+            case ".svg": return "image/svg+xml";
+            case ".ico": return "image/x-icon";
+            case ".txt": return "text/plain; charset=utf-8";
+            case ".ttf": return "font/ttf";
+            case ".woff": return "font/woff";
+            case ".woff2": return "font/woff2";
+            default: return "application/octet-stream";
+        }
+    }
+
+    // ---------- Tài khoản ----------
+    static Resp Setup(Req r)
+    {
+        var b = r.Json();
+        Dictionary<string, object> u;
+        lock (db.Lock)
+        {
+            if (Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users")) > 0) throw new HttpError(403, "Hệ thống đã có tài khoản quản trị");
+            long id = CreateUser(b, "admin", null);
+            u = db.Query("SELECT * FROM users WHERE id=?", id)[0];
+        }
+        return StartSession(u, r.Ip);
+    }
+
+    static Resp Login(Req r)
+    {
+        var b = r.Json();
+        // Khóa theo cặp (tài khoản, máy gửi): máy khác cố ý nhập sai không khóa được người dùng thật ở máy của họ
+        string un = S(b, "username").Trim(), pw = S(b, "password"), key = un.ToLowerInvariant() + "|" + r.Ip;
+        lock (fails)
+        {
+            Fail f;
+            if (fails.TryGetValue(key, out f) && f.Until > DateTime.Now)
+                throw new HttpError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
+        }
+        var rows = db.Query("SELECT * FROM users WHERE username=? AND active=1", un);
+        if (rows.Count == 0 || !VerifyPw(pw, (string)rows[0]["salt"], (string)rows[0]["pwhash"]))
+        {
+            int lan;
+            lock (fails)
+            {
+                Fail f;
+                // Dọn các mục cũ (sai lần cuối quá 15 phút, không còn bị khóa) để bộ đếm không phình mãi khi bị dò nhiều tên
+                if (fails.Count > 200)
+                    foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
+                        fails.Remove(k);
+                if (!fails.TryGetValue(key, out f) || (f.Until != DateTime.MinValue && f.Until <= DateTime.Now)) { f = new Fail(); fails[key] = f; }
+                f.Count++; f.Last = DateTime.Now;
+                if (f.Count >= MAX_LOGIN_FAIL) f.Until = DateTime.Now.AddMinutes(5);
+                lan = f.Count;
+            }
+            Console.WriteLine("[" + LogNow() + "] Đăng nhập sai: " + un + " từ " + r.Ip + " (lần " + lan + ")");
+            Log(new Dictionary<string, object> { { "username", Short(un) } }, "Đăng nhập sai", null,
+                "Từ máy " + r.Ip + " (lần " + lan + "/" + MAX_LOGIN_FAIL + (lan >= MAX_LOGIN_FAIL ? ", tạm khóa 5 phút" : "") + ")");
+            throw new HttpError(401, "Sai tên đăng nhập hoặc mật khẩu (sai lần " + lan + "/" + MAX_LOGIN_FAIL + "). " +
+                (lan >= MAX_LOGIN_FAIL ? "Đăng nhập tạm khóa 5 phút."
+                    : "Còn " + (MAX_LOGIN_FAIL - lan) + " lần thử, sai " + MAX_LOGIN_FAIL + " lần sẽ tạm khóa đăng nhập 5 phút."));
+        }
+        lock (fails) fails.Remove(key);
+        return StartSession(rows[0], r.Ip);
+    }
+
+    static void CheckPassword(string pw)
+    {
+        if (pw.Length < 6) throw new HttpError(400, "Mật khẩu phải có ít nhất 6 ký tự");
+    }
+
+    static long CreateUser(Dictionary<string, object> b, string role, Dictionary<string, object> by)
+    {
+        string un = S(b, "username").Trim(), fn = S(b, "fullname").Trim(), pw = S(b, "password"), to = CleanTo(S(b, "toCongTac"));
+        if (by == null)   // tài khoản quản trị đầu tiên (màn hình khởi tạo): giữ quy tắc cũ
+        {
+            if (!Regex.IsMatch(un, "^[A-Za-z0-9._-]{3,32}$")) throw new HttpError(400, "Tên đăng nhập 3–32 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang");
+        }
+        else
+        {
+            // Quản trị viên tạo tài khoản: bắt buộc theo cấu trúc  đơnvị_tênviếttắt_sốhiệu  (Ví dụ: ldh_manhnt_123456)
+            un = un.ToLowerInvariant();
+            if (!Regex.IsMatch(un, USERNAME_RULE)) throw new HttpError(400, USERNAME_RULE_MSG);
+        }
+        if (fn.Length == 0) throw new HttpError(400, "Chưa nhập họ tên");
+        if (fn.Length > 100) throw new HttpError(400, "Họ tên quá dài (tối đa 100 ký tự)");
+        fn = Regex.Replace(fn, @"\s+", " ");
+        if (!ROLES.Contains(role)) throw new HttpError(400, "Vai trò không hợp lệ");
+        CheckPassword(pw);
+        lock (db.Lock)
+        {
+            // Chỉ chặn khi trùng cả tên đơn vị viết tắt, tên người dùng viết tắt và số hiệu (tức trùng hẳn tên đăng nhập);
+            // trùng một hoặc hai phần vẫn được tạo.
+            if (db.Query("SELECT id FROM users WHERE username=?", un).Count > 0)
+                throw new HttpError(409, "Tên đăng nhập \"" + un + "\" đã có tài khoản sử dụng (trùng cả tên đơn vị viết tắt, tên người dùng viết tắt và số hiệu). Vui lòng chọn tên khác.");
+            CheckDuplicateName(fn, 0);
+            string salt = NewSalt();
+            db.Exec("INSERT INTO users(username,fullname,toCongTac,role,pwhash,salt,active,createdAt) VALUES(?,?,?,?,?,?,1,?)", un, fn, to, role, HashPw(pw, salt), salt, Now());
+            long id = db.LastId();
+            Log(by ?? new Dictionary<string, object> { { "username", un } }, "Tạo tài khoản", null, un + " (" + fn + ", " + role + ")");
+            return id;
+        }
+    }
+
+    // So khớp họ tên: bỏ khoảng trắng thừa, không phân biệt hoa/thường
+    static string NameKey(string s)
+    {
+        return Regex.Replace((s ?? "").Trim(), @"\s+", " ").Normalize().ToLowerInvariant();
+    }
+
+    // Không cho hai tài khoản trùng họ tên (văn bản được giao theo họ tên). Nếu trùng, yêu cầu thêm ký hiệu
+    // phân biệt (A), (B), (C)… và gợi ý ký hiệu còn trống. exceptId: tài khoản đang sửa (0 khi tạo mới).
+    static void CheckDuplicateName(string fn, long exceptId)
+    {
+        var others = db.Query("SELECT username, fullname FROM users WHERE id<>?", exceptId);
+        var taken = new HashSet<string>(others.Select(x => NameKey(S(x["fullname"]))));
+        if (!taken.Contains(NameKey(fn))) return;
+        string dup = others.First(x => NameKey(S(x["fullname"])) == NameKey(fn))["username"] as string;
+        string ten = Regex.Replace(fn.Trim(), @"\s+", " ");
+        string goc = Regex.Replace(ten, @"\s*\([A-Za-z]\)$", "");     // bỏ ký hiệu (X) cũ nếu có
+        string goiY = null;
+        for (char c = 'A'; c <= 'Z' && goiY == null; c++)
+            if (!taken.Contains(NameKey(goc + " (" + c + ")"))) goiY = goc + " (" + c + ")";
+        throw new HttpError(409, "Họ tên \"" + ten + "\" trùng với tài khoản \"" + dup + "\". " +
+            "Vui lòng thêm ký hiệu phân biệt (A), (B), (C)… sau họ tên" + (goiY != null ? ", ví dụ: " + goiY : "") + ".");
+    }
+
+    static string CleanTo(string s)
+    {
+        s = (s ?? "").Trim();
+        return s.Length > 200 ? s.Substring(0, 200) : s;
+    }
+
+    // "Tên cơ quan, đơn vị" trong Thông tin liên hệ (chuỗi rỗng nếu chưa nhập)
+    static string OrgName()
+    {
+        object v = db.Scalar("SELECT value FROM settings WHERE key='contact'");
+        if (v == null || v == DBNull.Value) return "";
+        try
+        {
+            var d = Json.DeserializeObject((string)v) as Dictionary<string, object>;
+            object cq;
+            if (d != null && d.TryGetValue("coQuan", out cq))
+            {
+                var c = cq as Dictionary<string, object>;
+                if (c != null) return S(c, "ten").Trim();
+            }
+        }
+        catch { }
+        return "";
+    }
+
+    // Các cột trả về cho bảng "Thông tin cá nhân" (không bao giờ kèm mật khẩu)
+    static readonly string USER_COLS = "id,username,fullname,role,active,createdAt," + string.Join(",", PROFILE.Keys.ToArray());
+
+    static Dictionary<string, object> UserRow(long id)
+    {
+        var rows = db.Query("SELECT " + USER_COLS + " FROM users WHERE id=?", id);
+        if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy tài khoản");
+        rows[0]["coQuan"] = OrgName();   // luôn lấy từ Thông tin liên hệ
+        return rows[0];
+    }
+
+    // Kiểm tra và chuẩn hóa một trường Thông tin cá nhân
+    static string CleanProfile(string k, string v)
+    {
+        v = CleanTo(v);
+        if (v.Length == 0) return v;
+        if (k == "ngaySinh" && (!IsDate(v) || string.CompareOrdinal(v, Today()) > 0 || string.CompareOrdinal(v, "1900-01-01") < 0))
+            throw new HttpError(400, "Ngày tháng năm sinh không hợp lệ");
+        if (k == "email" && !Regex.IsMatch(v, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+            throw new HttpError(400, "Thư điện tử không hợp lệ (Ví dụ: tencanhan@donvi.gov.vn)");
+        if (k == "soDienThoai" && !Regex.IsMatch(v, @"^[0-9 +().\-]{6,20}$"))
+            throw new HttpError(400, "Số điện thoại chỉ gồm chữ số (6–20 ký tự), có thể có dấu cách, +, -, ., ( )");
+        return v;
+    }
+
+    static Resp UpdateUser(Req r, Dictionary<string, object> me, long id)
+    {
+        return SaveProfile(r.Json(), me, id, true);
+    }
+
+    // Lưu Thông tin cá nhân. asAdmin = quản trị viên sửa trong Quản lý tài khoản (được đổi cả vai trò, khóa/mở, đặt lại mật khẩu);
+    // ngược lại là người dùng tự sửa thông tin của mình.
+    static Resp SaveProfile(Dictionary<string, object> b, Dictionary<string, object> me, long id, bool asAdmin)
+    {
+        lock (db.Lock)
+        {
+            var rows = db.Query("SELECT * FROM users WHERE id=?", id);
+            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy tài khoản");
+            var old = rows[0];
+            string fn = b.ContainsKey("fullname") ? S(b, "fullname").Trim() : (string)old["fullname"];
+            string role = asAdmin && b.ContainsKey("role") ? S(b, "role") : (string)old["role"];
+            long active = asAdmin && b.ContainsKey("active") ? (Convert.ToBoolean(b["active"]) ? 1 : 0) : (long)old["active"];
+            if (fn.Length == 0) throw new HttpError(400, "Chưa nhập họ tên");
+            if (fn.Length > 100) throw new HttpError(400, "Họ tên quá dài (tối đa 100 ký tự)");
+            if (!ROLES.Contains(role)) throw new HttpError(400, "Vai trò không hợp lệ");
+            fn = Regex.Replace(fn, @"\s+", " ");
+            if (NameKey(fn) != NameKey((string)old["fullname"])) CheckDuplicateName(fn, id);   // chỉ kiểm tra khi đổi họ tên
+            // Tự đổi họ tên sang một tên đang ghi ở "Đơn vị/người xử lý" (VD "Phòng Tổng hợp") sẽ xem được văn bản giao cho tên đó -> chặn
+            if (!asAdmin && NameKey(fn) != NameKey((string)old["fullname"])
+                && db.Query("SELECT nguoiXL FROM docs WHERE nguoiXL IS NOT NULL AND nguoiXL<>''").Any(d => IsAssigned(S(d["nguoiXL"]), fn)))
+                throw new HttpError(403, "Họ tên \"" + fn + "\" đang được ghi ở mục Đơn vị/người xử lý của văn bản. Đổi sang họ tên này phải do Quản trị viên thực hiện.");
+
+            // Quản trị viên đổi tên đăng nhập: theo đúng cấu trúc quy định và không trùng tài khoản khác
+            string oldUn = (string)old["username"], un = oldUn;
+            if (asAdmin && b.ContainsKey("username"))
+            {
+                un = S(b, "username").Trim().ToLowerInvariant();
+                if (un == oldUn.ToLowerInvariant()) un = oldUn;   // không đổi (tên cũ kiểu "quantri" vẫn giữ được)
+                else
+                {
+                    if (!Regex.IsMatch(un, USERNAME_RULE)) throw new HttpError(400, USERNAME_RULE_MSG);
+                    if (db.Query("SELECT id FROM users WHERE username=? AND id<>?", un, id).Count > 0)
+                        throw new HttpError(409, "Tên đăng nhập \"" + un + "\" đã có tài khoản sử dụng (trùng cả tên đơn vị viết tắt, tên người dùng viết tắt và số hiệu). Vui lòng chọn tên khác.");
+                }
+            }
+
+            bool wasAdmin = (string)old["role"] == "admin" && (long)old["active"] == 1;
+            bool isAdmin = role == "admin" && active == 1;
+            if (wasAdmin && !isAdmin && Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1 AND id<>?", id)) == 0)
+                throw new HttpError(400, "Phải còn ít nhất một tài khoản quản trị đang hoạt động");
+
+            var changes = new List<string>();
+            var sets = new List<string> { "username=?", "fullname=?", "role=?", "active=?" };
+            var args = new List<object> { un, fn, role, active };
+            if (un != oldUn)
+            {
+                // văn bản và tệp đính kèm ghi người tạo/sửa theo tên đăng nhập -> chuyển sang tên mới
+                db.Exec("UPDATE docs SET taoBoi=? WHERE taoBoi=?", un, oldUn);
+                db.Exec("UPDATE docs SET capNhatBoi=? WHERE capNhatBoi=?", un, oldUn);
+                db.Exec("UPDATE files SET uploadedBy=? WHERE uploadedBy=?", un, oldUn);
+                db.Exec("UPDATE docs SET xoaBoi=? WHERE xoaBoi=?", un, oldUn);
+                db.Exec("UPDATE y_kien SET username=? WHERE username=?", un, oldUn);   // vẫn tự xóa được ý kiến của mình
+                db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=?", un, oldUn);   // vẫn tính "Đã xem"
+                changes.Add("tên đăng nhập → " + un);
+            }
+            foreach (var p in PROFILE)
+            {
+                string ov = S(old[p.Key]);
+                string nv = b.ContainsKey(p.Key) ? CleanProfile(p.Key, S(b, p.Key)) : ov;
+                sets.Add(p.Key + "=?"); args.Add(nv);
+                if (nv != ov) changes.Add(p.Value.ToLowerInvariant() + " → " + (nv.Length > 0 ? nv : "(trống)"));
+            }
+            args.Add(id);
+            db.Exec("UPDATE users SET " + string.Join(", ", sets) + " WHERE id=?", args.ToArray());
+            if (fn != (string)old["fullname"])
+            {
+                changes.Insert(0, "họ tên → " + fn);
+                int n = RenameAssignee((string)old["fullname"], fn, id, S(me["username"]));
+                if (n > 0) changes.Insert(1, "đồng bộ tên mới vào " + n + " văn bản đã giao");
+            }
+            if (role != (string)old["role"]) changes.Add("vai trò → " + role);
+            if (active != (long)old["active"]) changes.Add(active == 1 ? "mở khóa" : "khóa");
+
+            string pw = asAdmin ? S(b, "password") : "";
+            if (pw.Length > 0)
+            {
+                CheckPassword(pw);
+                string salt = NewSalt();
+                db.Exec("UPDATE users SET pwhash=?, salt=? WHERE id=?", HashPw(pw, salt), salt, id);
+                changes.Add("đặt lại mật khẩu");
+            }
+            if (active == 0 || pw.Length > 0) db.Exec("DELETE FROM sessions WHERE userId=?", id);
+            if (changes.Count > 0)
+                Log(me, asAdmin ? "Sửa tài khoản" : "Sửa thông tin cá nhân", null, old["username"] + ": " + string.Join(", ", changes));
+        }
+        return Ok();
+    }
+
+    // Xóa hẳn tài khoản. Văn bản và nhật ký vẫn giữ tên đăng nhập của người đã tạo/sửa.
+    static Resp DeleteUser(Dictionary<string, object> me, long id)
+    {
+        lock (db.Lock)
+        {
+            if (id == (long)me["id"]) throw new HttpError(400, "Không thể tự xóa tài khoản đang đăng nhập");
+            var rows = db.Query("SELECT * FROM users WHERE id=?", id);
+            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy tài khoản");
+            var u = rows[0];
+            if ((string)u["role"] == "admin" && (long)u["active"] == 1 &&
+                Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users WHERE role='admin' AND active=1 AND id<>?", id)) == 0)
+                throw new HttpError(400, "Phải còn ít nhất một tài khoản quản trị đang hoạt động");
+            db.Exec("DELETE FROM sessions WHERE userId=?", id);
+            db.Exec("DELETE FROM users WHERE id=?", id);
+            // "Đã xem" gắn theo tên đăng nhập: xóa đi để tài khoản tạo sau trùng tên đăng nhập không được tính là đã xem
+            db.Exec("DELETE FROM doc_xem WHERE username=?", u["username"]);
+            // Ý kiến của người bị xóa: ghi họ tên kèm "(đã xóa tài khoản)" thay cho tên đăng nhập -> tài khoản tạo sau trùng
+            // tên đăng nhập không hiện là người viết và không xóa được (quản trị viên vẫn xóa được)
+            db.Exec("UPDATE y_kien SET username=? WHERE username=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
+            Log(me, "Xóa tài khoản", null, u["username"] + " (" + u["fullname"] + ", " + u["role"] + ")");
+        }
+        return Ok();
+    }
+
+    static Resp ChangeOwnPassword(Req r, Dictionary<string, object> u)
+    {
+        var b = r.Json();
+        var row = db.Query("SELECT * FROM users WHERE id=?", u["id"])[0];
+        if (!VerifyPw(S(b, "old"), (string)row["salt"], (string)row["pwhash"])) throw new HttpError(400, "Mật khẩu hiện tại không đúng");
+        string pw = S(b, "new");
+        CheckPassword(pw);
+        string salt = NewSalt();
+        db.Exec("UPDATE users SET pwhash=?, salt=? WHERE id=?", HashPw(pw, salt), salt, u["id"]);
+        db.Exec("DELETE FROM sessions WHERE userId=? AND tokenHash<>?", u["id"], u["_tok"]);
+        Log(u, "Đổi mật khẩu", null, "");
+        return Ok();
+    }
+
+    // ---------- Văn bản ----------
+    // Ô "Đơn vị/người xử lý" lưu dạng "Phòng A, Nguyễn Văn An, ...": so khớp nguyên tên (không phân biệt hoa thường)
+    // Đổi họ tên tài khoản -> thay tên cũ bằng tên mới trong "Đơn vị/người xử lý" của các văn bản đã giao,
+    // để văn bản vẫn hiện trong "Việc của tôi". Bỏ qua nếu còn tài khoản khác trùng họ tên cũ
+    // (không biết văn bản giao cho người nào). Trả về số văn bản đã cập nhật. Gọi trong lock (db.Lock).
+    static int RenameAssignee(string oldName, string newName, long userId, string boi)
+    {
+        string o = (oldName ?? "").Trim().Normalize(), nw = (newName ?? "").Trim();
+        if (o.Length == 0 || nw.Length == 0) return 0;
+        bool shared = db.Query("SELECT fullname FROM users WHERE id<>?", userId)
+            .Any(x => string.Equals(S(x["fullname"]).Trim().Normalize(), o, StringComparison.OrdinalIgnoreCase));
+        if (shared) return 0;
+        int n = 0;
+        foreach (var d in db.Query("SELECT id, nguoiXL FROM docs WHERE nguoiXL IS NOT NULL AND nguoiXL<>''"))
+        {
+            string cur = S(d["nguoiXL"]);
+            if (!IsAssigned(cur, o)) continue;
+            var parts = cur.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0)
+                .Select(x => string.Equals(x.Normalize(), o, StringComparison.OrdinalIgnoreCase) ? nw : x)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            // đổi cả capNhat: ai đang mở biểu mẫu sửa văn bản này mà bấm Lưu sẽ được báo (409), không ghi tên cũ đè lên
+            db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", string.Join(", ", parts), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"), boi, d["id"]);
+            n++;
+        }
+        return n;
+    }
+
+    static bool IsAssigned(string nguoiXL, string fullname)
+    {
+        string me = (fullname ?? "").Trim().Normalize();
+        if (me.Length == 0) return false;
+        return (nguoiXL ?? "").Split(',').Any(x => string.Equals(x.Trim().Normalize(), me, StringComparison.OrdinalIgnoreCase));
+    }
+
+    static void EnsureDocAccess(Dictionary<string, object> u, long docId)
+    {
+        var d = db.Query("SELECT nguoiXL, xoaLuc FROM docs WHERE id=?", docId);
+        if (d.Count == 0) return;                           // để xử lý 404 ở bước sau
+        // Văn bản trong Thùng rác: chỉ quản trị viên thấy
+        if (d[0]["xoaLuc"] != null && (string)u["role"] != "admin") throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
+        if ((string)u["role"] != "canbo") return;          // quản trị, văn thư: xem toàn bộ sổ
+        if (!IsAssigned(S(d[0]["nguoiXL"]), (string)u["fullname"]))
+            throw new HttpError(403, "Văn bản này không được giao cho bạn");
+    }
+
+    static string FullName(string username)
+    {
+        if (string.IsNullOrEmpty(username)) return username;
+        object o = db.Scalar("SELECT fullname FROM users WHERE username=? COLLATE NOCASE", username);
+        string n = o == null || o == DBNull.Value ? "" : o.ToString().Trim();
+        return n.Length > 0 ? n : username;
+    }
+
+    static List<Dictionary<string, object>> DsYKien(long docId)
+    {
+        return db.Query("SELECT y.id, y.at, y.username, IFNULL(u.fullname, y.username) AS fullname, y.noiDung FROM y_kien y " +
+            "LEFT JOIN users u ON u.username = y.username COLLATE NOCASE WHERE y.docId=? ORDER BY y.id", docId);
+    }
+
+    // So khớp không phân biệt hoa/thường, khoảng trắng thừa
+    static string ChuanHoa(string v) { return Regex.Replace((v ?? "").Trim().Normalize(), @"\s+", " ").ToLowerInvariant(); }
+
+    static List<Dictionary<string, object>> TimTrung(Req r)
+    {
+        string skh = ChuanHoa(r.Q("soKyHieu")), cq = ChuanHoa(r.Q("coQuan")), nvb = r.Q("ngayVB").Trim();
+        long boQua = ParseId(r.Q("id"));
+        if (skh.Length == 0 || cq.Length == 0) return new List<Dictionary<string, object>>();
+        // Lọc thô theo số ký hiệu trong SQL, so khớp chuẩn hóa ở đây (SQLite lower() không hạ chữ có dấu)
+        return db.Query("SELECT id, nam, soDen, ngayDen, soKyHieu, ngayVB, coQuan, trichYeu FROM docs WHERE id<>? AND trim(soKyHieu)<>'' AND xoaLuc IS NULL", boQua)
+            .Where(d => ChuanHoa(S(d["soKyHieu"])) == skh && ChuanHoa(S(d["coQuan"])) == cq
+                && (nvb.Length == 0 || S(d["ngayVB"]).Length == 0 || S(d["ngayVB"]) == nvb))
+            .Take(5).ToList();
+    }
+
+    // Số văn bản chưa xử lý xong có hạn xử lý đã qua (quá hạn) / đúng hôm nay (đến hạn) – dùng cho thông báo ở khay hệ thống
+    public static int[] DemHan()
+    {
+        string nay = Today();
+        var rows = db.Query("SELECT hanXL FROM docs WHERE xoaLuc IS NULL AND IFNULL(hanXL,'')<>'' AND IFNULL(trangThai,'') NOT IN ('Đã xử lý','Lưu hồ sơ')");
+        int qua = rows.Count(d => string.CompareOrdinal(S(d["hanXL"]), nay) < 0), den = rows.Count(d => S(d["hanXL"]) == nay);
+        return new[] { qua, den };
+    }
+
+    static Resp GetDoc(long id)
+    {
+        var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
+        if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
+        var d = rows[0];
+        // Tên hiển thị của người vào sổ / sửa gần nhất (tài khoản đã xóa thì giữ tên đăng nhập)
+        d["taoBoiTen"] = FullName(S(d["taoBoi"]));
+        d["capNhatBoiTen"] = FullName(S(d["capNhatBoi"]));
+        d["files"] = db.Query("SELECT id,name,size,uploadedBy,uploadedAt FROM files WHERE docId=? ORDER BY id", id);
+        // Đơn vị/người xử lý (tài khoản đang hoạt động có tên trong ô người xử lý) và lúc họ mở văn bản lần đầu
+        string xl = S(d["nguoiXL"]);
+        d["xem"] = db.Query("SELECT u.fullname, x.at FROM users u LEFT JOIN doc_xem x ON x.docId=? AND x.username=u.username COLLATE NOCASE WHERE u.active=1 ORDER BY u.fullname", id)
+            .Where(x => IsAssigned(xl, S(x["fullname"]))).ToList();
+        return J(d);
+    }
+
+    // Kiểm tra & chuẩn hóa một bản ghi; trả về năm
+    static long Normalize(Dictionary<string, object> v)
+    {
+        long soDen;
+        if (!long.TryParse(S(v["soDen"]), out soDen) || soDen <= 0) throw new HttpError(400, "Số đến không hợp lệ");
+        v["soDen"] = soDen;
+        foreach (var f in DATE_FIELDS)
+        {
+            string d = S(v[f]);
+            v[f] = d;
+            if (d.Length > 0 && !IsDate(d)) throw new HttpError(400, LABEL[f] + " không hợp lệ");
+        }
+        if (S(v["ngayDen"]).Length == 0) throw new HttpError(400, "Chưa nhập ngày nhận");
+        foreach (var f in new[] { "soKyHieu", "coQuan", "trichYeu" })
+            if (S(v[f]).Length == 0) throw new HttpError(400, "Chưa nhập " + LABEL[f].ToLower());
+        // Hạn báo cáo chỉ dành cho văn bản loại "Báo cáo": đổi sang loại khác thì bỏ các hạn báo cáo
+        if (!IsBaoCao(S(v["loai"]))) foreach (var f in BAO_CAO_FIELDS) v[f] = "";
+        string tt = S(v["trangThai"]);
+        if (tt.Length == 0) tt = "Chờ xử lý";
+        if (!STATUSES.Contains(tt)) throw new HttpError(400, "Trạng thái không hợp lệ");
+        v["trangThai"] = tt;
+        // Ngày hoàn thành chỉ có khi Đã xử lý / Lưu hồ sơ: tự điền hôm nay nếu trống; trạng thái khác thì xóa
+        if (tt == "Đã xử lý" || tt == "Lưu hồ sơ") { if (S(v["ngayXong"]).Length == 0) v["ngayXong"] = Today(); }
+        else v["ngayXong"] = "";
+        return long.Parse(S(v["ngayDen"]).Substring(0, 4));
+    }
+
+    // "Báo cáo" không phân biệt hoa/thường và dấu (giống laBaoCao trong www\index.html: "bao cao" cũng tính)
+    static bool IsBaoCao(string loai)
+    {
+        return string.Compare(loai.Trim().Normalize(), "Báo cáo", CultureInfo.InvariantCulture,
+            CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) == 0;
+    }
+
+    // "Hạn xử lý" và "Ngày hoàn thành" phải cùng ngày hoặc sau "Ngày ban hành văn bản" (nếu đã nhập ngày ban hành).
+    // Khi sửa: chỉ kiểm tra ô vừa đổi (hoặc khi đổi ngày ban hành) để dữ liệu cũ không chặn việc cập nhật các mục khác.
+    static void CheckAfterNgayVB(Dictionary<string, object> v, Dictionary<string, object> old)
+    {
+        string vb = S(v["ngayVB"]);
+        if (vb.Length == 0) return;
+        bool vbDoi = old == null || S(old["ngayVB"]) != vb;
+        foreach (var f in new[] { "hanXL", "ngayXong" })
+        {
+            string d = S(v[f]);
+            if (d.Length == 0 || string.CompareOrdinal(d, vb) >= 0) continue;
+            if (!vbDoi && S(old[f]) == d) continue;
+            throw new HttpError(400, LABEL[f] + " (" + Dmy(d) + ") không được trước Ngày ban hành văn bản (" + Dmy(vb) +
+                "). Vui lòng kiểm tra lại: chọn cùng ngày hoặc sau ngày ban hành.");
+        }
+    }
+    static string Dmy(string iso) { return iso.Length == 10 ? iso.Substring(8, 2) + "/" + iso.Substring(5, 2) + "/" + iso.Substring(0, 4) : iso; }
+
+    static Resp SaveDoc(Req r, Dictionary<string, object> u, long id)
+    {
+        string role = (string)u["role"];
+        var b = r.Json();
+        lock (db.Lock)
+        {
+            Dictionary<string, object> old = null;
+            if (id > 0)
+            {
+                var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
+                if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
+                old = rows[0];
+                // Người dùng gửi kèm "capNhat" của bản đang mở: khác bản hiện tại = đã có người sửa sau khi mở -> không ghi đè
+                if (b.ContainsKey("_capNhat") && S(b["_capNhat"]) != S(old["capNhat"]))
+                {
+                    string luc = S(old["capNhat"]);
+                    throw new HttpError(409, "Văn bản này vừa được " + FullName(S(old["capNhatBoi"])) +
+                        (luc.Length >= 16 ? " sửa lúc " + luc.Substring(11, 5) + " " + Dmy(luc.Substring(0, 10)) : " sửa") +
+                        " (sau khi bạn mở). Để không ghi đè thay đổi của họ, hãy đóng biểu mẫu, mở lại văn bản rồi sửa lại.");
+                }
+            }
+            string[] allowed = role == "canbo" ? CANBO_FIELDS : FIELDS;
+            var v = new Dictionary<string, object>();
+            foreach (var f in FIELDS) v[f] = old != null ? old[f] : null;
+            foreach (var f in allowed) if (b.ContainsKey(f)) v[f] = S(b[f]).Trim();
+            long nam = Normalize(v);
+            CheckAfterNgayVB(v, old);
+
+            var dup = db.Query("SELECT soKyHieu, xoaLuc FROM docs WHERE nam=? AND soDen=? AND id<>?", nam, v["soDen"], id);
+            if (dup.Count > 0) throw new HttpError(409, "Số đến " + v["soDen"] + " năm " + nam + " đã có (văn bản " + dup[0]["soKyHieu"] + ")" +
+                (dup[0]["xoaLuc"] != null ? ". Văn bản đó đang ở Thùng rác: khôi phục, hoặc xóa vĩnh viễn để dùng lại số này." : ""));
+
+            var args = new List<object> { nam };
+            foreach (var f in FIELDS) args.Add(v[f]);
+            if (id == 0)
+            {
+                args.Add(Now()); args.Add(u["username"]);
+                db.Exec("INSERT INTO docs(nam," + string.Join(",", FIELDS) + ",taoLuc,taoBoi) VALUES(" + string.Join(",", Enumerable.Repeat("?", FIELDS.Length + 3)) + ")", args.ToArray());
+                id = db.LastId();
+                Log(u, "Vào sổ", id, "Số đến " + v["soDen"] + "/" + nam + " – " + v["soKyHieu"] + " – " + Short(S(v["trichYeu"])));
+            }
+            else
+            {
+                var changes = new List<string>();
+                foreach (var f in FIELDS)
+                    if (S(old[f]) != S(v[f])) changes.Add(LABEL[f] + ": " + Short(S(old[f])) + " → " + Short(S(v[f])));
+                if (changes.Count == 0) return GetDoc(id);
+                args.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")); args.Add(u["username"]); args.Add(id);   // có phần nghìn giây: hai lần lưu trong cùng 1 giây vẫn phân biệt được (chống ghi đè)
+                db.Exec("UPDATE docs SET nam=?," + string.Join(",", FIELDS.Select(f => f + "=?")) + ",capNhat=?,capNhatBoi=? WHERE id=?", args.ToArray());
+                Log(u, "Sửa", id, "Số đến " + v["soDen"] + "/" + nam + ": " + string.Join("; ", changes));
+            }
+        }
+        return GetDoc(id);
+    }
+
+    // Xóa văn bản. xoaTep = true: xóa cả tệp đính kèm trong data\files (và thư mục ngày nếu trống);
+    // xoaTep = false ("Chỉ xóa văn bản, giữ lại Tệp đính kèm"): tệp vẫn nằm trong data\files, đường dẫn ghi vào nhật ký.
+    const int NGAY_GIU_THUNG_RAC = 30;
+    static bool DaXoa(long id) { return db.Scalar("SELECT 1 FROM docs WHERE id=? AND xoaLuc IS NOT NULL", id) != null; }
+    static string MoTaVB(Dictionary<string, object> d) { return "Số đến " + d["soDen"] + "/" + d["nam"] + " – " + d["soKyHieu"] + " – " + Short(S(d["trichYeu"])); }
+
+    static Resp TrashDoc(Dictionary<string, object> u, long id)
+    {
+        lock (db.Lock)
+        {
+            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
+            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
+            db.Exec("UPDATE docs SET xoaLuc=?, xoaBoi=? WHERE id=?", Now(), u["username"], id);
+            Log(u, "Chuyển vào thùng rác", id, MoTaVB(rows[0]));
+        }
+        return J(new Dictionary<string, object> { { "ok", true }, { "thungRac", true }, { "ngayGiu", NGAY_GIU_THUNG_RAC } });
+    }
+
+    static Resp UntrashDoc(Dictionary<string, object> u, long id)
+    {
+        lock (db.Lock)
+        {
+            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
+            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
+            if (rows[0]["xoaLuc"] == null) throw new HttpError(400, "Văn bản này không ở Thùng rác");
+            db.Exec("UPDATE docs SET xoaLuc=NULL, xoaBoi=NULL WHERE id=?", id);
+            Log(u, "Khôi phục từ thùng rác", id, MoTaVB(rows[0]));
+        }
+        return GetDoc(id);
+    }
+
+    // Tự xóa vĩnh viễn văn bản ở Thùng rác quá 30 ngày (giữ lại tệp đính kèm trong data\files, đường dẫn ghi nhật ký)
+    static void DonThungRac()
+    {
+        string han = DateTime.Now.AddDays(-NGAY_GIU_THUNG_RAC).ToString("yyyy-MM-dd HH:mm:ss");
+        var he = new Dictionary<string, object> { { "username", "(tự động)" } };
+        foreach (var d in db.Query("SELECT id FROM docs WHERE xoaLuc IS NOT NULL AND xoaLuc<?", han))
+            DeleteDoc(he, (long)d["id"], false);
+    }
+
+    static Resp DeleteDoc(Dictionary<string, object> u, long id, bool xoaTep)
+    {
+        int daXoa = 0, loi = 0;
+        var giu = new List<string>();
+        lock (db.Lock)
+        {
+            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
+            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
+            var d = rows[0];
+            var paths = db.Query("SELECT id FROM files WHERE docId=?", id).Select(f => FilePath((long)f["id"])).Where(File.Exists).ToList();
+            // Xóa dòng CSDL trước: lỗi CSDL thì tệp đính kèm vẫn còn nguyên
+            db.Exec("DELETE FROM docs WHERE id=?", id);
+            foreach (var fp in paths)
+            {
+                if (xoaTep)
+                {
+                    try { File.Delete(fp); RemoveEmptyDirs(fp); daXoa++; } catch { loi++; }
+                }
+                else giu.Add(fp.StartsWith(filesDir, StringComparison.OrdinalIgnoreCase) ? "data\\files\\" + fp.Substring(filesDir.Length).TrimStart('\\') : fp);
+            }
+            string info = "Số đến " + d["soDen"] + "/" + d["nam"] + " – " + d["soKyHieu"] + " – " + Short(S(d["trichYeu"]));
+            if (xoaTep) info += " (xóa cả " + daXoa + " tệp đính kèm" + (loi > 0 ? ", " + loi + " tệp không xóa được" : "") + ")";
+            else info += giu.Count == 0 ? " (chỉ xóa văn bản, không có tệp đính kèm)"
+                                        : " (chỉ xóa văn bản, giữ lại " + giu.Count + " tệp đính kèm: " + string.Join("; ", giu) + ")";
+            Log(u, "Xóa vĩnh viễn", id, info);
+        }
+        return J(new Dictionary<string, object> { { "ok", true }, { "daXoaTep", daXoa }, { "loiTep", loi }, { "giuTep", giu } });
+    }
+
+    // ---------- Tệp đính kèm ----------
+    // Tệp lưu theo cấu trúc:  data\files\<yyyy>\<dd-MM-yyyy>\<STT>_<Tên_tệp_gốc>.<ext>
+    //   yyyy / dd-MM-yyyy : năm / ngày tải lên;  STT: số thứ tự tải lên trong ngày (01, 02, ...);
+    //   tên gốc: khoảng trắng đổi thành "_".  Đường dẫn tương đối lưu ở cột files.path.
+    // Bản cũ ("<số>.bin" hoặc "<số>_<tên>" ngay trong data\files) tự chuyển sang cấu trúc mới khi khởi động.
+    static string FilePath(long id)
+    {
+        try
+        {
+            var r = db.Query("SELECT path FROM files WHERE id=?", id);
+            if (r.Count > 0 && S(r[0]["path"]) != "")
+            {
+                string p = Path.Combine(filesDir, S(r[0]["path"]));
+                if (File.Exists(p)) return p;
+            }
+        }
+        catch { }
+        return OldFilePath(id);
+    }
+
+    static string OldFilePath(long id)
+    {
+        try
+        {
+            var m = Directory.GetFiles(filesDir, id + "_*", SearchOption.TopDirectoryOnly);
+            if (m.Length > 0) return m[0];
+        }
+        catch { }
+        return Path.Combine(filesDir, id + ".bin");
+    }
+
+    // Tên lưu: tên gốc (đã bỏ ký tự cấm), khoảng trắng -> "_"
+    static string StoreName(string name)
+    {
+        string n = Regex.Replace(CleanName(name), @"\s+", "_");
+        return Regex.Replace(n, "_{2,}", "_");
+    }
+
+    // Cấp đường dẫn tương đối mới cho tệp tải lên vào ngày d (gọi trong lock db.Lock)
+    static string AllocRelPath(DateTime d, string name)
+    {
+        string rel = Path.Combine(d.ToString("yyyy"), d.ToString("dd-MM-yyyy"));
+        string dir = Path.Combine(filesDir, rel);
+        Directory.CreateDirectory(dir);
+        int max = 0;
+        foreach (var f in Directory.GetFiles(dir))
+        {
+            var mm = Regex.Match(Path.GetFileName(f), @"^(\d+)_");
+            int k; if (mm.Success && int.TryParse(mm.Groups[1].Value, out k) && k > max) max = k;
+        }
+        // Lấy số lớn hơn giữa bộ đếm đã lưu và số lớn nhất còn trên đĩa, rồi tăng 1
+        string day = d.ToString("yyyy-MM-dd");
+        lock (db.Lock)
+        {
+            object o = db.Scalar("SELECT n FROM file_seq WHERE day=?", day);
+            if (o != null && o != DBNull.Value && Convert.ToInt64(o) > max) max = (int)Convert.ToInt64(o);
+            max++;
+            db.Exec("INSERT OR REPLACE INTO file_seq(day,n) VALUES(?,?)", day, (long)max);
+        }
+        return Path.Combine(rel, max.ToString("00") + "_" + StoreName(name));
+    }
+
+    // Xóa thư mục ngày / năm nếu đã trống
+    static void RemoveEmptyDirs(string file)
+    {
+        try
+        {
+            string d = Path.GetDirectoryName(file);
+            string top = filesDir.TrimEnd('\\');
+            while (d != null && d.Length > top.Length && d.StartsWith(top, StringComparison.OrdinalIgnoreCase)
+                   && Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any())
+            {
+                Directory.Delete(d);
+                d = Path.GetDirectoryName(d);
+            }
+        }
+        catch { }
+    }
+
+    // Chuyển các tệp kiểu cũ sang cấu trúc năm/ngày, đánh số theo thứ tự tải lên trong ngày.
+    static void MigrateFileLayout()
+    {
+        lock (db.Lock)
+        {
+            var rows = db.Query("SELECT id,name,uploadedAt FROM files WHERE path IS NULL OR path='' ORDER BY uploadedAt, id");
+            int moved = 0;
+            foreach (var r in rows)
+            {
+                long id = Convert.ToInt64(r["id"]);
+                string src = OldFilePath(id);
+                if (!File.Exists(src)) continue;
+                try
+                {
+                    DateTime d;
+                    if (!DateTime.TryParseExact(S(r["uploadedAt"]), "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out d)) d = File.GetLastWriteTime(src);
+                    string rel = AllocRelPath(d, S(r["name"]));
+                    File.Move(src, Path.Combine(filesDir, rel));
+                    db.Exec("UPDATE files SET path=? WHERE id=?", rel, id);
+                    moved++;
+                }
+                catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Không chuyển được tệp " + src + ": " + e.Message); }
+            }
+            if (moved > 0) Console.WriteLine(" Đã sắp xếp " + moved + " tệp đính kèm cũ vào thư mục theo năm/ngày.");
+        }
+    }
+
+    // Yêu cầu đến từ chính máy chủ (localhost hoặc địa chỉ IP của máy chủ)?
+    // Khóa chức năng với máy trạm: chỉ cho phép khi trình duyệt chạy trên chính máy chủ
+    static void RequireServerMachine(Req r)
+    {
+        if (!IsLocalRequest(r))
+            throw new HttpError(403, "Chức năng Sao lưu và Khôi phục dữ liệu chỉ thực hiện được trên chính máy chủ (đăng nhập bằng tài khoản Quản trị viên tại máy chủ).");
+    }
+
+    static bool IsLocalRequest(Req r)
+    {
+        IPAddress a;
+        if (!IPAddress.TryParse(r.Ip ?? "", out a)) return false;
+        if (IPAddress.IsLoopback(a)) return true;
+        try { return Dns.GetHostAddresses(Dns.GetHostName()).Any(x => x.Equals(a)); } catch { return false; }
+    }
+
+    // "Mở đường dẫn": trên máy chủ thì mở thư mục chứa tệp (chọn sẵn tệp); máy trạm thì trả về đường dẫn để hiển thị.
+    static Resp OpenFileFolder(Req r, long id)
+    {
+        var rows = db.Query("SELECT id FROM files WHERE id=?", id);
+        string path = FilePath(id);
+        if (rows.Count == 0 || !File.Exists(path)) throw new HttpError(404, "Không tìm thấy tệp");
+        bool opened = false;
+        if (IsLocalRequest(r))
+        {
+            try { OpenExplorerOnTop(Path.GetDirectoryName(path), path); opened = true; }
+            catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Không mở được thư mục: " + e.Message); }
+        }
+        return J(new Dictionary<string, object> { { "path", path }, { "folder", Path.GetDirectoryName(path) }, { "opened", opened } });
+    }
+
+    static string CleanName(string n)
+    {
+        n = Path.GetFileName((n ?? "").Replace('/', '\\'));
+        foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
+        n = n.Trim();
+        if (n.Length == 0) n = "tep-dinh-kem";
+        return n.Length > 150 ? n.Substring(n.Length - 150) : n;
+    }
+
+    // Tệp chạy được (mở nhầm là chạy chương trình): không nhận làm tệp đính kèm
+    static readonly string[] DUOI_CAM = { ".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".pif", ".vbs", ".vbe", ".js", ".jse",
+        ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll" };
+    static long SaveFile(Dictionary<string, object> u, long docId, string name, byte[] data)
+    {
+        if (DUOI_CAM.Contains(Path.GetExtension(name).ToLowerInvariant()))
+            throw new HttpError(400, "Không nhận tệp \"" + name + "\": tệp chương trình (" + Path.GetExtension(name).ToLowerInvariant() +
+                ") có thể chứa mã độc. Hãy đính kèm tệp văn bản (PDF, Word, Excel, ảnh) hoặc nén vào tệp .zip.");
+        if (data.Length > MAX_FILE) throw new HttpError(413, "Tệp \"" + name + "\" quá lớn (tối đa " + (MAX_FILE / 1024 / 1024) + " MB)");
+        lock (db.Lock)
+        {
+            DateTime now = DateTime.Now;
+            string rel = AllocRelPath(now, name);
+            db.Exec("INSERT INTO files(docId,name,size,uploadedBy,uploadedAt,path) VALUES(?,?,?,?,?,?)",
+                    docId, name, data.Length, u["username"], now.ToString("yyyy-MM-dd HH:mm:ss"), rel);
+            long fid = db.LastId();
+            try { File.WriteAllBytes(Path.Combine(filesDir, rel), data); }
+            catch { db.Exec("DELETE FROM files WHERE id=?", fid); throw; }
+            return fid;
+        }
+    }
+
+    static Resp Upload(Req r, Dictionary<string, object> u, long docId)
+    {
+        var d = db.Query("SELECT soDen,nam FROM docs WHERE id=?", docId);
+        if (d.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
+        if (r.Body.Length == 0) throw new HttpError(400, "Tệp rỗng");
+        string name = CleanName(r.Q("name"));
+        long fid = SaveFile(u, docId, name, r.Body);
+        Log(u, "Đính kèm", docId, "Số đến " + d[0]["soDen"] + "/" + d[0]["nam"] + ": " + name);
+        return J(new Dictionary<string, object> { { "id", fid }, { "name", name } });
+    }
+
+    static Resp Download(long id)
+    {
+        var rows = db.Query("SELECT * FROM files WHERE id=?", id);
+        if (rows.Count == 0 || !File.Exists(FilePath(id))) throw new HttpError(404, "Không tìm thấy tệp");
+        string name = (string)rows[0]["name"];
+        string type = Mime(name);
+        bool inline = type == "application/pdf" || type.StartsWith("image/") || type.StartsWith("text/plain");
+        if (type == "image/svg+xml") { type = "application/octet-stream"; inline = false; }
+        var res = new Resp { Body = File.ReadAllBytes(FilePath(id)), Type = type };
+        res.Headers.Add("Content-Disposition: " + (inline ? "inline" : "attachment") + "; filename*=UTF-8''" + Uri.EscapeDataString(name));
+        return res;
+    }
+
+    static Resp DeleteFile(Dictionary<string, object> u, long id)
+    {
+        lock (db.Lock)
+        {
+            var rows = db.Query("SELECT f.*, d.soDen, d.nam FROM files f JOIN docs d ON d.id=f.docId WHERE f.id=?", id);
+            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy tệp");
+            var f = rows[0];
+            if ((string)u["role"] == "canbo" && (string)f["uploadedBy"] != (string)u["username"])
+                throw new HttpError(403, "Bạn chỉ được xóa tệp do chính mình tải lên");
+            string path = FilePath(id);   // lấy đường dẫn trước khi xóa dòng CSDL
+            db.Exec("DELETE FROM files WHERE id=?", id);
+            try { File.Delete(path); RemoveEmptyDirs(path); } catch { }
+            Log(u, "Xóa tệp", f["docId"], "Số đến " + f["soDen"] + "/" + f["nam"] + ": " + f["name"]);
+        }
+        return Ok();
+    }
+
+    // ---------- Thông tin liên hệ (trang /lien-he/) ----------
+    // Chỉ lưu các mục được phép sửa; mục "Hỗ trợ phần mềm" cố định trong trang, không lưu ở đây.
+    static readonly Dictionary<string, string[]> CONTACT_FIELDS = new Dictionary<string, string[]> {
+        { "coQuan", new[] { "ten", "diaChi", "dienThoai", "email" } },
+        { "vanThu", new[] { "phuTrach", "dienThoai", "phong" } } };
+
+    static Resp GetContact()
+    {
+        object v = db.Scalar("SELECT value FROM settings WHERE key='contact'");
+        var res = new Resp();
+        res.Body = Encoding.UTF8.GetBytes(v == null ? "{}" : (string)v);
+        return res;
+    }
+
+    static Resp SaveContact(Req r, Dictionary<string, object> u)
+    {
+        var b = r.Json();
+        var clean = new Dictionary<string, object>();
+        foreach (var sec in CONTACT_FIELDS)
+        {
+            object o; b.TryGetValue(sec.Key, out o);
+            var src = o as Dictionary<string, object>;
+            var d = new Dictionary<string, object>();
+            foreach (var k in sec.Value)
+            {
+                string val = src != null ? S(src, k).Trim() : "";
+                d[k] = val.Length > 300 ? val.Substring(0, 300) : val;
+            }
+            clean[sec.Key] = d;
+        }
+        if (S((Dictionary<string, object>)clean["coQuan"], "ten").Length == 0) throw new HttpError(400, "Chưa nhập tên cơ quan, đơn vị");
+        db.Exec("INSERT INTO settings(key,value) VALUES('contact',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", Json.Serialize(clean));
+        Log(u, "Sửa thông tin liên hệ", null, "");
+        return J(clean);
+    }
+
+    // ---------- Giao diện mặc định (Quản trị viên đặt cho toàn bộ phần mềm) ----------
+    // Lưu {"s": {các lựa chọn}, "t": "mã lần sửa"}. Máy nào thấy "t" mới sẽ bỏ giao diện tự chỉnh và dùng mặc định mới
+    // (xem www\assets\theme.js). Giá trị hợp lệ giữ giống OPTIONS trong theme.js.
+    static readonly Dictionary<string, string[]> THEME_OPTIONS = new Dictionary<string, string[]> {
+        { "mode", new[] { "light", "dark", "auto" } }, { "fs", new[] { "13", "14", "16", "18" } },
+        { "width", new[] { "half", "none" } }, { "density", new[] { "compact", "normal", "relaxed" } },
+        { "radius", new[] { "0", "6", "14" } }, { "header", new[] { "color", "light" } },
+        { "sticky", new[] { "off", "on" } }, { "footer", new[] { "fixed", "static", "hidden" } },
+        { "style", new[] { "classic", "modern" } } };
+
+    static Resp GetTheme(Dictionary<string, object> u)
+    {
+        object v = db.Scalar("SELECT value FROM settings WHERE key='theme'");
+        // Dữ liệu lưu bị hỏng thì coi như chưa đặt (không để lỗi 500 làm hỏng việc tải giao diện)
+        Dictionary<string, object> res = null;
+        try { if (v is string) res = Json.DeserializeObject((string)v) as Dictionary<string, object>; } catch { }
+        if (res == null) res = new Dictionary<string, object>();
+        res["dn"] = u != null;
+        if (u != null)
+        {
+            res["uid"] = u["id"];
+            object me = db.Scalar("SELECT theme FROM users WHERE id=?", u["id"]);
+            try { res["me"] = me is string ? Json.DeserializeObject((string)me) : null; } catch { res["me"] = null; }
+        }
+        return J(res);
+    }
+
+    // Kiểm tra bộ giao diện gửi lên (dùng chung cho giao diện mặc định và giao diện cá nhân)
+    static Dictionary<string, object> ThemeSettings(object o)
+    {
+        var src = o as Dictionary<string, object>;
+        if (src == null) throw new HttpError(400, "Thiếu thông tin giao diện");
+        var s = new Dictionary<string, object>();
+        string pri = S(src, "pri").Trim().ToLowerInvariant();
+        if (!Regex.IsMatch(pri, "^#[0-9a-f]{6}$")) throw new HttpError(400, "Màu chủ đạo không hợp lệ");
+        s["pri"] = pri;
+        foreach (var opt in THEME_OPTIONS)
+        {
+            string val = S(src, opt.Key);
+            // Máy còn giao diện bản cũ (chưa Ctrl+F5) gửi độ rộng 1100 / 1500: quy đổi sang Hẹp / Vừa màn hình thay vì báo lỗi
+            if (opt.Key == "width") val = val == "1100" ? "half" : val == "1500" ? "none" : val;
+            if (opt.Key == "style" && val == "") continue;   // máy còn theme.js bản cũ (chưa có Kiểu giao diện): không lưu, dùng mặc định
+            if (!opt.Value.Contains(val)) throw new HttpError(400, "Lựa chọn giao diện không hợp lệ: " + opt.Key);
+            s[opt.Key] = val;
+        }
+        return s;
+    }
+
+    static Resp SaveTheme(Req r, Dictionary<string, object> u)
+    {
+        object o; r.Json().TryGetValue("s", out o);
+        var s = ThemeSettings(o);
+        var res = new Dictionary<string, object> { { "s", s },{ "t", DateTime.Now.ToString("yyyyMMddHHmmssfff") } };
+        db.Exec("INSERT INTO settings(key,value) VALUES('theme',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", Json.Serialize(res));
+        Log(u, "Sửa giao diện mặc định", null, string.Join(", ", s.Select(kv => kv.Key + "=" + kv.Value)));
+        return J(res);
+    }
+
+    // Giao diện cá nhân {s, md}: md = mã giao diện mặc định lúc lưu (quản trị viên đổi mặc định thì giao diện cá nhân cũ hết hiệu lực).
+    // s = null: bỏ giao diện cá nhân, về giao diện mặc định.
+    static Resp SaveMyTheme(Req r, Dictionary<string, object> u)
+    {
+        var body = r.Json();
+        object o; body.TryGetValue("s", out o);
+        string val = null, detail = "Về giao diện mặc định";
+        if (o != null)
+        {
+            var s = ThemeSettings(o);
+            string md = S(body, "md").Trim();
+            if (md.Length > 40) throw new HttpError(400, "Mã giao diện mặc định không hợp lệ");
+            val = Json.Serialize(new Dictionary<string, object> { { "s", s }, { "md", md } });
+            detail = string.Join(", ", s.Select(kv => kv.Key + "=" + kv.Value));
+        }
+        db.Exec("UPDATE users SET theme=? WHERE id=?", val, u["id"]);
+        Log(u, "Đổi giao diện cá nhân", null, detail);
+        return J(new Dictionary<string, object> { { "ok", true } });
+    }
+
+    // ---------- Sao lưu ----------
+    public static string WwwDir { get { return www; } }
+    public static void Log(string s) { Console.WriteLine("[" + LogNow() + "] " + s); }
+
+    // Tên tệp sao lưu: STT_Ban_sao_luu_vao_luc_HH-mm-ss_ngay_dd-MM-yyyy.db  (VD: 46_Ban_sao_luu_vao_luc_11-09-06_ngay_10-12-2026.db)
+    // Tên kiểu trước: Sao_luu_HH-mm-ss_dd-MM-yyyy_STT.db (STT ở cuối) – vẫn được nhận, đánh số tiếp và dọn bình thường.
+    // STT tăng mãi (1, 2, 3, ...): lưu ở backup\so_thu_tu.txt nên không bị đếm lại khi bản cũ bị xóa.
+    // Tệp kiểu cũ ("sao_luu_van_ban_...", "vanban_yyyyMMdd_HHmmss.db") vẫn được tính khi đánh số và khi giữ 30 bản gần nhất
+    // (tên tệp trên Windows không phân biệt hoa/thường nên mẫu "Sao_luu_*" khớp cả "sao_luu_van_ban_*").
+    const string BACKUP_PREFIX = "Sao_luu_", BACKUP_MAU = "*_Ban_sao_luu_*.db";
+    static IEnumerable<string> TepSaoLuu(string dir)
+    {
+        return Directory.GetFiles(dir, BACKUP_MAU).Concat(Directory.GetFiles(dir, BACKUP_PREFIX + "*.db"));
+    }
+    static readonly object backupLock = new object();
+
+    static string[] BackupFiles()
+    {
+        return TepSaoLuu(backupDir).Concat(Directory.GetFiles(backupDir, "vanban_*.db"))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    static long NextBackupNo()
+    {
+        long n = 0;
+        string counter = Path.Combine(backupDir, "so_thu_tu.txt");
+        try { if (File.Exists(counter)) long.TryParse(File.ReadAllText(counter).Trim(), out n); } catch { }
+        // phòng khi tệp đếm bị xóa: lấy số lớn nhất trong các tên tệp đang có
+        foreach (var f in TepSaoLuu(backupDir))
+        {
+            string s = Path.GetFileNameWithoutExtension(f);
+            int i = s.StartsWith(BACKUP_PREFIX, StringComparison.OrdinalIgnoreCase) ? s.LastIndexOf('_') + 1 : 0;   // kiểu cũ: STT ở cuối; kiểu mới: STT ở đầu
+            int j = s.IndexOf('_', i); if (j < 0) j = s.Length;
+            long k;
+            if (long.TryParse(s.Substring(i, j - i), out k) && k > n) n = k;
+        }
+        n++;
+        File.WriteAllText(counter, n.ToString());
+        return n;
+    }
+
+    // giu: tệp không được dọn khi giữ 30 bản gần nhất (bản sao lưu đang dùng để khôi phục)
+    public static string Backup(string giu = null)
+    {
+        lock (backupLock)
+        {
+            DateTime now = DateTime.Now;
+            string name = NextBackupNo() + "_Ban_sao_luu_vao_luc_" + now.ToString("HH-mm-ss") + "_ngay_" + now.ToString("dd-MM-yyyy") + ".db";
+            string moi = Path.Combine(backupDir, name);
+            db.Exec("VACUUM INTO ?", moi);
+            var kt = KiemTraBan(moi);
+            if (!(bool)kt["ok"])
+            {
+                try { File.Delete(moi); } catch { }
+                throw new Exception("Bản sao lưu vừa tạo không đạt khi kiểm tra (" + kt["loi"] + "), đã bỏ bản lỗi; các bản sao lưu cũ vẫn giữ nguyên.");
+            }
+            string giuFull = giu == null ? null : Path.GetFullPath(giu);
+            var old = BackupFiles().Where(f => giuFull == null || !string.Equals(Path.GetFullPath(f), giuFull, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(f => File.GetLastWriteTime(f)).Skip(30);
+            foreach (var f in old) try { File.Delete(f); } catch { }
+            try { DongBoTep(); } catch (Exception e) { Log("Lỗi sao lưu tệp đính kèm: " + e.Message); }
+            try { DongBoNoiThem(name); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
+            return name;
+        }
+    }
+
+    // ---------- Kiểm tra bản sao lưu ----------
+    // Mở bản sao lưu chỉ đọc, chạy PRAGMA quick_check, đếm văn bản / tài khoản / tệp đính kèm.
+    static Dictionary<string, object> KiemTraBan(string file)
+    {
+        Db b = null;
+        try
+        {
+            b = Db.OpenReadOnly(file);
+            string qc = Convert.ToString(b.Scalar("PRAGMA quick_check"));
+            if (qc != "ok") throw new Exception(qc);
+            return new Dictionary<string, object> { { "ok", true },
+                { "soVB", Convert.ToInt64(b.Scalar("SELECT count(*) FROM docs")) },
+                { "soTK", Convert.ToInt64(b.Scalar("SELECT count(*) FROM users")) },
+                { "soTep", Convert.ToInt64(b.Scalar("SELECT count(*) FROM files")) } };
+        }
+        catch (Exception e) { return new Dictionary<string, object> { { "ok", false }, { "loi", "tệp bị hỏng hoặc không đọc được (" + e.Message + ")" } }; }
+        finally { if (b != null) b.Close(); }
+    }
+
+    static readonly object ktLock = new object();
+    static long phienKhoiPhuc = DateTime.Now.Ticks;   // đổi khi khởi động / khôi phục dữ liệu (một phần của ETag /api/docs)
+    static string ktKhoa; static Dictionary<string, object> ktKetQua;   // kết quả kiểm tra bản mới nhất (theo tên + giờ ghi tệp)
+    static Dictionary<string, object> KiemTraBanMoiNhat()
+    {
+        var f = BackupFiles().Select(x => new FileInfo(x)).OrderByDescending(x => x.LastWriteTime).FirstOrDefault();
+        if (f == null) return null;
+        string khoa = f.Name + "|" + f.LastWriteTimeUtc.Ticks + "|" + f.Length;
+        Dictionary<string, object> res;
+        lock (ktLock)
+        {
+            if (khoa != ktKhoa)
+            {
+                var kq = KiemTraBan(f.FullName);
+                kq["ten"] = f.Name;
+                ktKetQua = kq; ktKhoa = khoa;
+            }
+            res = new Dictionary<string, object>(ktKetQua);
+        }
+        // So với dữ liệu hiện tại để biết đã có thay đổi sau lần sao lưu này chưa
+        try { res["hienVB"] = Convert.ToInt64(db.Scalar("SELECT count(*) FROM docs")); res["hienTep"] = Convert.ToInt64(db.Scalar("SELECT count(*) FROM files")); } catch { }
+        return res;
+    }
+
+    // ---------- Sao lưu tệp đính kèm ----------
+    // data\files được chép sang data\backup\Tep_dinh_kem (giữ nguyên cấu trúc năm\ngày). Chỉ chép tệp mới hoặc đã đổi
+    // (khác dung lượng / mới hơn), nên chạy lại nhiều lần vẫn nhanh. Tệp đã xóa trong phần mềm KHÔNG bị xóa khỏi bản sao lưu
+    // (lấy lại được nếu xóa nhầm).
+    const string TEP_BACKUP = "Tep_dinh_kem";
+    const string NOI_THEM_THU_MUC = "QLVB_Sao_luu";
+    static readonly object tepLock = new object();
+    static DateTime tepLuc = DateTime.MinValue; static int tepChep, tepLoi;
+    static DateTime themLuc = DateTime.MinValue; static string themLoi; static bool themDangChep;
+
+    // Chép các tệp mới / đã đổi từ nguon sang dich; trả về {số tệp đã chép, số tệp lỗi}
+    static int[] ChepMoi(string nguon, string dich)
+    {
+        int chep = 0, loi = 0;
+        if (!Directory.Exists(nguon)) return new[] { 0, 0 };
+        foreach (var f in Directory.GetFiles(nguon, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                string d = Path.Combine(dich, f.Substring(nguon.Length).TrimStart('\\'));
+                var fi = new FileInfo(f); var di = new FileInfo(d);
+                if (di.Exists && di.Length == fi.Length && di.LastWriteTimeUtc >= fi.LastWriteTimeUtc) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(d));
+                string tam = d + ".dang-chep";   // chép vào tệp tạm rồi đổi tên: mất điện giữa chừng không để lại tệp hỏng mang tên thật
+                File.Copy(f, tam, true);
+                File.SetLastWriteTimeUtc(tam, fi.LastWriteTimeUtc);
+                if (File.Exists(d)) File.Delete(d);
+                File.Move(tam, d);
+                chep++;
+            }
+            catch (Exception e) { loi++; Log("Không sao lưu được tệp " + f + ": " + e.Message); }
+        }
+        return new[] { chep, loi };
+    }
+
+    public static void DongBoTep()
+    {
+        lock (tepLock)
+        {
+            var k = ChepMoi(filesDir, Path.Combine(backupDir, TEP_BACKUP));
+            tepLuc = DateTime.Now; tepChep = k[0]; tepLoi = k[1];
+            if (k[0] > 0) Log("Đã sao lưu " + k[0] + " tệp đính kèm mới" + (k[1] > 0 ? " (" + k[1] + " tệp lỗi)" : ""));
+        }
+    }
+
+    static Dictionary<string, object> TinhTrangTep()
+    {
+        string d = Path.Combine(backupDir, TEP_BACKUP);
+        // Đếm theo từng tệp đang có (đã có bản sao cùng dung lượng), không so tổng số: thư mục sao lưu còn giữ cả tệp đã xóa
+        var dsGoc = Directory.Exists(filesDir) ? Directory.GetFiles(filesDir, "*", SearchOption.AllDirectories) : new string[0];
+        int goc = dsGoc.Length;
+        int soTep = dsGoc.Count(f => { var b = new FileInfo(Path.Combine(d, f.Substring(filesDir.Length).TrimStart('\\'))); return b.Exists && b.Length == new FileInfo(f).Length; });
+        return new Dictionary<string, object> { { "dir", d }, { "soTep", soTep }, { "goc", goc },
+            { "luc", tepLuc == DateTime.MinValue ? null : tepLuc.ToString("dd/MM/yyyy HH:mm:ss") }, { "chep", tepChep }, { "loi", tepLoi } };
+    }
+
+    // Sau khi khôi phục CSDL: tệp đính kèm mà bản sao lưu còn ghi nhưng đã bị xóa khỏi data\files thì lấy lại từ
+    // backup\Tep_dinh_kem (hoặc nơi sao lưu thêm). Trả về {số tệp lấy lại được, số tệp vẫn thiếu}.
+    static int[] KhoiPhucTep()
+    {
+        int lay = 0, thieu = 0;
+        string goc = Path.GetFullPath(filesDir).TrimEnd('\\') + "\\", them = NoiThem();
+        var nguon = new List<string> { Path.Combine(backupDir, TEP_BACKUP) };
+        if (them != null) nguon.Add(Path.Combine(them, NOI_THEM_THU_MUC, TEP_BACKUP));
+        foreach (var row in db.Query("SELECT path FROM files WHERE IFNULL(path,'')<>''"))
+        {
+            string rel = S(row["path"]), dich;
+            try { dich = Path.GetFullPath(Path.Combine(filesDir, rel)); } catch { continue; }
+            if (!dich.StartsWith(goc, StringComparison.OrdinalIgnoreCase) || File.Exists(dich)) continue;   // đường dẫn lạ / tệp vẫn còn
+            string tu = nguon.Select(n => Path.Combine(n, rel)).FirstOrDefault(File.Exists);
+            if (tu == null) { thieu++; continue; }
+            try { Directory.CreateDirectory(Path.GetDirectoryName(dich)); File.Copy(tu, dich); lay++; }
+            catch (Exception e) { thieu++; Log("Không lấy lại được tệp " + rel + ": " + e.Message); }
+        }
+        return new[] { lay, thieu };
+    }
+
+    // ---------- Nơi sao lưu thêm (ổ khác / USB) ----------
+    // Đường dẫn lưu ở data\sao-luu-them.txt (không lưu trong CSDL để khôi phục bản cũ không làm mất / đổi lựa chọn này).
+    // Mỗi lần sao lưu: chép bản CSDL vừa tạo (giữ 30 bản) và tệp đính kèm mới sang <thư mục chọn>\QLVB_Sao_luu.
+    static string NoiThemFile() { return Path.Combine(Path.GetDirectoryName(backupDir), "sao-luu-them.txt"); }
+    static string NoiThem()
+    {
+        try { string p = File.Exists(NoiThemFile()) ? File.ReadAllText(NoiThemFile(), Encoding.UTF8).Trim() : ""; return p.Length > 0 ? p : null; }
+        catch { return null; }
+    }
+
+    static string DatNoiThem(string p)
+    {
+        string full;
+        try { full = Path.GetFullPath(p.Trim()); } catch { throw new HttpError(400, "Đường dẫn thư mục không hợp lệ"); }
+        if (!Path.IsPathRooted(p.Trim()) || full.StartsWith("\\\\")) throw new HttpError(400, "Hãy chọn một thư mục trên ổ đĩa của máy chủ (VD: D:\\ hoặc ổ USB)");
+        if (!Directory.Exists(full)) throw new HttpError(400, "Không tìm thấy thư mục: " + full);
+        string goc = Path.GetFullPath(root).TrimEnd('\\') + "\\";
+        if ((full.TrimEnd('\\') + "\\").StartsWith(goc, StringComparison.OrdinalIgnoreCase))
+            throw new HttpError(400, "Không chọn thư mục nằm trong thư mục phần mềm. Hãy chọn ổ đĩa khác hoặc ổ USB để phòng khi hỏng ổ cứng.");
+        string dich = Path.Combine(full, NOI_THEM_THU_MUC);
+        try
+        {
+            Directory.CreateDirectory(dich);
+            string thu = Path.Combine(dich, "kiem-tra-ghi.tmp"); File.WriteAllText(thu, "ok"); File.Delete(thu);
+        }
+        catch (Exception e) { throw new HttpError(400, "Không ghi được vào thư mục " + full + ": " + e.Message); }
+        File.WriteAllText(NoiThemFile(), full, Encoding.UTF8);
+        themLoi = null; themLuc = DateTime.MinValue;
+        return dich;
+    }
+
+    // banMoi: tên bản CSDL vừa sao lưu (null = chép bản mới nhất đang có)
+    public static void DongBoNoiThem(string banMoi)
+    {
+        string p = NoiThem();
+        if (p == null) return;
+        lock (tepLock)
+        {
+            themDangChep = true;
+            try
+            {
+                if (!Directory.Exists(p)) throw new Exception("Không thấy thư mục " + p + " (ổ USB chưa cắm hoặc ổ đĩa không còn?)");
+                string dich = Path.Combine(p, NOI_THEM_THU_MUC);
+                Directory.CreateDirectory(dich);
+                if (banMoi == null) banMoi = BackupFiles().OrderByDescending(File.GetLastWriteTime).Select(Path.GetFileName).FirstOrDefault();
+                if (banMoi != null && !File.Exists(Path.Combine(dich, banMoi)))
+                {
+                    string tam = Path.Combine(dich, banMoi + ".dang-chep");
+                    File.Copy(Path.Combine(backupDir, banMoi), tam, true);
+                    if (new FileInfo(tam).Length != new FileInfo(Path.Combine(backupDir, banMoi)).Length)
+                    { File.Delete(tam); throw new Exception("Bản chép sang " + dich + " không đủ dung lượng (ổ đầy?)"); }
+                    File.Move(tam, Path.Combine(dich, banMoi));
+                }
+                foreach (var f in TepSaoLuu(dich).OrderByDescending(File.GetLastWriteTime).Skip(30))
+                    try { File.Delete(f); } catch { }
+                var k = ChepMoi(filesDir, Path.Combine(dich, TEP_BACKUP));
+                themLoi = k[1] > 0 ? k[1] + " tệp đính kèm không chép được (xem nhật ký máy chủ)" : null;
+                if (k[0] > 0) Log("Đã chép " + k[0] + " tệp đính kèm sang nơi sao lưu thêm " + dich);
+            }
+            catch (Exception e) { themLoi = e.Message; throw; }
+            finally { themLuc = DateTime.Now; themDangChep = false; }
+        }
+    }
+
+    // Cảnh báo cho quản trị viên trên trang chủ: quá 48 giờ chưa có bản sao lưu mới, sao lưu tự động lỗi, nơi sao lưu thêm lỗi
+    static string saoLuuLoi;
+    static List<string> CanhBaoSaoLuu()
+    {
+        var ds = new List<string>();
+        try
+        {
+            var moi = BackupFiles().Select(File.GetLastWriteTime).DefaultIfEmpty(DateTime.MinValue).Max();
+            if (moi == DateTime.MinValue) ds.Add("Chưa có bản sao lưu dữ liệu nào.");
+            else if ((DateTime.Now - moi).TotalHours > 48) ds.Add("Đã " + (int)(DateTime.Now - moi).TotalDays + " ngày chưa có bản sao lưu mới (bản gần nhất lúc " + moi.ToString("HH:mm dd/MM/yyyy") + ").");
+        }
+        catch (Exception e) { ds.Add("Không đọc được thư mục sao lưu: " + e.Message); }
+        if (saoLuuLoi != null) ds.Add("Sao lưu tự động bị lỗi: " + saoLuuLoi);
+        if (NoiThem() != null && themLoi != null) ds.Add("Nơi sao lưu thêm bị lỗi: " + themLoi);
+        return ds;
+    }
+
+    static Dictionary<string, object> TinhTrangNoiThem()
+    {
+        string p = NoiThem();
+        return new Dictionary<string, object> { { "path", p == null ? null : Path.Combine(p, NOI_THEM_THU_MUC) },
+            { "coSan", p != null && Directory.Exists(p) }, { "dangChep", themDangChep },
+            { "luc", themLuc == DateTime.MinValue ? null : themLuc.ToString("dd/MM/yyyy HH:mm:ss") }, { "loi", themLoi } };
+    }
+
+    // ---- Đưa cửa sổ lên trên cùng (Windows chặn tiến trình nền tự giành tiêu điểm nên phải "mượn" luồng đang có tiêu điểm) ----
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+
+    static void ForceTopMost(IntPtr h, bool focus)
+    {
+        if (h == IntPtr.Zero) return;
+        SetWindowPos(h, new IntPtr(-1) /* HWND_TOPMOST */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040 /* NOSIZE|NOMOVE|SHOWWINDOW */);
+        if (!focus || GetForegroundWindow() == h) return;
+        uint fg = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero), me = GetCurrentThreadId();
+        if (fg != me) AttachThreadInput(me, fg, true);
+        BringWindowToTop(h); SetForegroundWindow(h);
+        if (fg != me) AttachThreadInput(me, fg, false);
+    }
+
+    // ---- Mở thư mục bằng File Explorer và đưa cửa sổ đó lên TRÊN CÙNG các cửa sổ khác ----
+    // Máy chủ là tiến trình nền nên Windows mặc định để Explorer nằm sau trình duyệt: chờ cửa sổ Explorer của đúng
+    // thư mục xuất hiện (tìm qua Shell.Application) rồi đưa lên trước và giành tiêu điểm.
+    // selectFile != null: mở thư mục chứa tệp và chọn sẵn tệp đó.
+    // ---------- Xếp tệp mới nhất lên đầu (cửa sổ Explorer / hộp thoại chọn tệp) ----------
+    // Đặt ShellFolderView.SortColumns = "Ngày sửa đổi giảm dần" qua đối tượng tự động hóa của khung xem thư mục.
+    const string SAP_MOI_NHAT = "prop:-System.DateModified;";
+    static bool SapMoiNhat(object folderView)
+    {
+        if (folderView == null) return false;
+        try { folderView.GetType().InvokeMember("SortColumns", System.Reflection.BindingFlags.SetProperty, null, folderView, new object[] { SAP_MOI_NHAT }); return true; }
+        catch { return false; }
+        finally { Marshal.ReleaseComObject(folderView); }
+    }
+
+    // Cửa sổ Explorer có HWND h: lấy Document (ShellFolderView) qua Shell.Application
+    static bool SapMoiNhatExplorer(IntPtr h)
+    {
+        object shell = null;
+        try
+        {
+            Type st = Type.GetTypeFromProgID("Shell.Application");
+            shell = Activator.CreateInstance(st);
+            object wins = st.InvokeMember("Windows", System.Reflection.BindingFlags.InvokeMethod, null, shell, null);
+            foreach (object w in (System.Collections.IEnumerable)wins)
+            {
+                try
+                {
+                    Type wt = w.GetType();
+                    if (Convert.ToInt64(wt.InvokeMember("HWND", System.Reflection.BindingFlags.GetProperty, null, w, null)) != h.ToInt64()) continue;
+                    return SapMoiNhat(wt.InvokeMember("Document", System.Reflection.BindingFlags.GetProperty, null, w, null));
+                }
+                catch { }
+                finally { Marshal.ReleaseComObject(w); }
+            }
+        }
+        catch { }
+        finally { if (shell != null) Marshal.ReleaseComObject(shell); }
+        return false;
+    }
+
+    // Hộp thoại chọn tệp (cùng tiến trình): WM_GETISHELLBROWSER -> IShellBrowser -> khung xem hiện tại -> ShellFolderView
+    [ComImport, Guid("000214E2-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellBrowserVB
+    {
+        void GetWindow(); void ContextSensitiveHelp(); void InsertMenusSB(); void SetMenuSB(); void RemoveMenusSB();
+        void SetStatusTextSB(); void EnableModelessSB(); void TranslateAcceleratorSB(); void BrowseObject();
+        void GetViewStateStream(); void GetControlWindow(); void SendControlMsg();
+        [PreserveSig] int QueryActiveShellView([MarshalAs(UnmanagedType.Interface)] out IShellViewVB view);
+    }
+    [ComImport, Guid("000214E3-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellViewVB
+    {
+        void GetWindow(); void ContextSensitiveHelp(); void TranslateAccelerator(); void EnableModeless(); void UIActivate();
+        void Refresh(); void CreateViewWindow(); void DestroyViewWindow(); void GetCurrentInfo(); void AddPropertySheetPages();
+        void SaveViewState(); void SelectItem();
+        [PreserveSig] int GetItemObject(uint uItem, [In] ref Guid riid, [MarshalAs(UnmanagedType.IDispatch)] out object ppv);
+    }
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    // Trả về khóa của khung xem hiện tại (đổi khi người dùng sang thư mục khác) – null nếu chưa lấy được
+    static string SapMoiNhatHopThoai(IntPtr dlg, string daXep)
+    {
+        try
+        {
+            IntPtr pb = SendMessage(dlg, 0x0400 + 7 /* WM_GETISHELLBROWSER */, IntPtr.Zero, IntPtr.Zero);
+            if (pb == IntPtr.Zero) return daXep;
+            var sb = (IShellBrowserVB)Marshal.GetObjectForIUnknown(pb);
+            IShellViewVB v;
+            if (sb.QueryActiveShellView(out v) != 0 || v == null) return daXep;
+            IntPtr pv = Marshal.GetIUnknownForObject(v);
+            string khoa = pv.ToString(); Marshal.Release(pv);
+            if (khoa != daXep)
+            {
+                Guid iid = new Guid("00020400-0000-0000-C000-000000000046");   // IDispatch
+                object fv;
+                if (v.GetItemObject(0 /* SVGIO_BACKGROUND */, ref iid, out fv) == 0 && SapMoiNhat(fv)) daXep = khoa;
+            }
+            Marshal.ReleaseComObject(v);
+        }
+        catch { }
+        return daXep;
+    }
+
+    static void OpenExplorerOnTop(string folder, string selectFile, bool moiNhatTruoc = false)
+    {
+        var before = ExplorerWindowsOf(folder);
+        System.Diagnostics.Process.Start("explorer.exe", selectFile != null ? "/select,\"" + selectFile + "\"" : "\"" + folder + "\"");
+        var t = new Thread(() =>
+        {
+            try
+            {
+                IntPtr h = IntPtr.Zero;
+                for (int i = 0; i < 40 && h == IntPtr.Zero; i++)     // chờ tối đa ~6 giây
+                {
+                    Thread.Sleep(150);
+                    var now = ExplorerWindowsOf(folder);
+                    h = now.FirstOrDefault(x => !before.Contains(x));
+                    if (h == IntPtr.Zero && i >= 6 && now.Count > 0) h = now[0];   // Explorer dùng lại cửa sổ đã mở sẵn
+                }
+                if (h == IntPtr.Zero) return;
+                if (moiNhatTruoc) for (int i = 0; i < 10 && !SapMoiNhatExplorer(h); i++) Thread.Sleep(200);   // khung xem có thể chưa nạp xong
+                ForceTopMost(h, true);
+                Thread.Sleep(300);
+                // Bỏ trạng thái "luôn trên cùng" để người dùng vẫn chuyển qua lại cửa sổ khác bình thường
+                SetWindowPos(h, new IntPtr(-2) /* HWND_NOTOPMOST */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /* NOSIZE|NOMOVE|NOACTIVATE */);
+            }
+            catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Không đưa được cửa sổ Explorer lên trên: " + e.Message); }
+        });
+        t.IsBackground = true; t.SetApartmentState(ApartmentState.STA); t.Start();
+    }
+
+    // Các cửa sổ File Explorer đang mở đúng thư mục `folder`
+    static List<IntPtr> ExplorerWindowsOf(string folder)
+    {
+        var res = new List<IntPtr>();
+        object shell = null;
+        try
+        {
+            string want = Path.GetFullPath(folder).TrimEnd('\\');
+            Type st = Type.GetTypeFromProgID("Shell.Application");
+            shell = Activator.CreateInstance(st);
+            object wins = st.InvokeMember("Windows", System.Reflection.BindingFlags.InvokeMethod, null, shell, null);
+            foreach (object w in (System.Collections.IEnumerable)wins)
+            {
+                try
+                {
+                    Type wt = w.GetType();
+                    string url = wt.InvokeMember("LocationURL", System.Reflection.BindingFlags.GetProperty, null, w, null) as string;
+                    if (string.IsNullOrEmpty(url) || !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) continue;
+                    string p = new Uri(url).LocalPath.TrimEnd('\\');
+                    if (!string.Equals(p, want, StringComparison.OrdinalIgnoreCase)) continue;
+                    long hwnd = Convert.ToInt64(wt.InvokeMember("HWND", System.Reflection.BindingFlags.GetProperty, null, w, null));
+                    res.Add(new IntPtr(hwnd));
+                }
+                catch { }
+                finally { Marshal.ReleaseComObject(w); }
+            }
+        }
+        catch { }
+        finally { if (shell != null) Marshal.ReleaseComObject(shell); }
+        return res;
+    }
+
+    // Mở hộp thoại chọn tệp của Windows (trên màn hình máy chủ), trỏ vào data\backup, LUÔN NẰM TRÊN CÙNG các ứng dụng khác.
+    // Trả về đường dẫn hoặc null nếu bấm Hủy.
+    const string PICK_TITLE = "Chọn bản sao lưu để khôi phục – Quản lý văn bản";
+    static string PickBackupFile()
+    {
+        string result = null;
+        Exception err = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                using (var owner = new System.Windows.Forms.Form())
+                using (var dlg = new System.Windows.Forms.OpenFileDialog())
+                {
+                    owner.TopMost = true; owner.ShowInTaskbar = false;
+                    owner.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+                    owner.Size = new System.Drawing.Size(1, 1); owner.Opacity = 0;
+                    owner.Show(); ForceTopMost(owner.Handle, true);
+                    // Trong lúc hộp thoại mở: liên tục giữ nó ở trên cùng (lần đầu thì giành luôn tiêu điểm)
+                    int lan = 0;
+                    var keep = new System.Windows.Forms.Timer(); keep.Interval = 250;
+                    string daXep = null;   // xếp mới nhất lên đầu mỗi khi sang thư mục khác (người dùng tự đổi cách xếp thì giữ nguyên)
+                    keep.Tick += (s, e) => { var h = FindWindow("#32770", PICK_TITLE); if (h != IntPtr.Zero) { ForceTopMost(h, lan++ < 4); daXep = SapMoiNhatHopThoai(h, daXep); } };
+                    keep.Start();
+                    dlg.Title = PICK_TITLE;
+                    dlg.InitialDirectory = backupDir;
+                    dlg.Filter = "Bản sao lưu CSDL (*.db)|*.db|Tất cả tệp (*.*)|*.*";
+                    dlg.RestoreDirectory = true;
+                    if (dlg.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK) result = dlg.FileName;
+                    keep.Stop(); keep.Dispose();
+                }
+            }
+            catch (Exception e) { err = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start(); t.Join();
+        if (err != null) throw new HttpError(500, "Không mở được cửa sổ chọn tệp: " + err.Message);
+        return result;
+    }
+
+    static string PickFolder()
+    {
+        string result = null; Exception err = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                using (var owner = new System.Windows.Forms.Form())
+                using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
+                {
+                    owner.TopMost = true; owner.ShowInTaskbar = false;
+                    owner.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+                    owner.Size = new System.Drawing.Size(1, 1); owner.Opacity = 0;
+                    owner.Show(); ForceTopMost(owner.Handle, true);
+                    dlg.Description = "Chọn nơi sao lưu thêm (nên chọn ổ đĩa khác hoặc ổ USB). Phần mềm sẽ tạo thư mục " + NOI_THEM_THU_MUC + " trong thư mục bạn chọn.";
+                    dlg.ShowNewFolderButton = true;
+                    string cu = NoiThem(); if (cu != null && Directory.Exists(cu)) dlg.SelectedPath = cu;
+                    if (dlg.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK) result = dlg.SelectedPath;
+                }
+            }
+            catch (Exception e) { err = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start(); t.Join();
+        if (err != null) throw new HttpError(500, "Không mở được cửa sổ chọn thư mục: " + err.Message);
+        return result;
+    }
+
+    // Khôi phục: body {name} = tệp trong data\backup; hoặc {path} = tệp chọn bằng cửa sổ Windows (chỉ trên máy chủ).
+    // Trước khi ghi đè luôn tự sao lưu dữ liệu hiện tại; sau khi khôi phục mọi người phải đăng nhập lại.
+    static Resp Restore(Req r, Dictionary<string, object> u)
+    {
+        var b = r.Json();
+        string name = S(b, "name"), path = S(b, "path");
+        string file;
+        if (path.Length > 0)
+        {
+            if (!IsLocalRequest(r)) throw new HttpError(403, "Chỉ chọn tệp theo đường dẫn khi thao tác trên chính máy chủ");
+            try { file = Path.GetFullPath(path); }
+            catch { throw new HttpError(400, "Đường dẫn tệp sao lưu không hợp lệ"); }
+        }
+        else
+        {
+            if (name.Length == 0 || name != Path.GetFileName(name)) throw new HttpError(400, "Chưa chọn bản sao lưu");
+            file = Path.Combine(backupDir, name);
+        }
+        if (!File.Exists(file)) throw new HttpError(404, "Không tìm thấy tệp: " + Path.GetFileName(file));
+        string live = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(backupDir), "vanban.db"));
+        if (string.Equals(file, live, StringComparison.OrdinalIgnoreCase)) throw new HttpError(400, "Không thể khôi phục từ chính tệp dữ liệu đang dùng");
+
+        // Kiểm tra đúng là CSDL của phần mềm này
+        byte[] head = new byte[16];
+        using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) fs.Read(head, 0, 16);
+        if (Encoding.ASCII.GetString(head, 0, 15) != "SQLite format 3")
+            throw new HttpError(400, "Tệp \"" + Path.GetFileName(file) + "\" không phải bản sao lưu CSDL hợp lệ");
+        Db src = null;
+        try
+        {
+            try { src = Db.OpenReadOnly(file); } catch { throw new HttpError(400, "Không mở được tệp \"" + Path.GetFileName(file) + "\""); }
+            long n;
+            try { n = Convert.ToInt64(src.Scalar("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('users','docs','log')")); }
+            catch { throw new HttpError(400, "Tệp \"" + Path.GetFileName(file) + "\" bị hỏng hoặc không đọc được"); }
+            if (n < 3) throw new HttpError(400, "Tệp \"" + Path.GetFileName(file) + "\" không phải dữ liệu của phần mềm Quản lý văn bản");
+            string qc;
+            try { qc = Convert.ToString(src.Scalar("PRAGMA quick_check")); } catch (Exception e) { qc = e.Message; }
+            if (qc != "ok") throw new HttpError(400, "Tệp \"" + Path.GetFileName(file) + "\" bị hỏng (" + qc + "), không khôi phục từ tệp này được. Hãy chọn bản sao lưu khác.");
+            long admins = 0;
+            try { admins = Convert.ToInt64(src.Scalar("SELECT count(*) FROM users WHERE role='admin' AND active=1")); } catch { }
+            if (admins == 0) throw new HttpError(400, "Bản sao lưu không có tài khoản quản trị nào đang hoạt động – khôi phục sẽ không đăng nhập quản trị được");
+
+            string safety = Backup(file);   // giữ lại dữ liệu hiện tại trước khi ghi đè (không dọn chính tệp đang khôi phục)
+            Log(u, "Sao lưu", null, safety + " (tự động trước khi khôi phục)");
+            db.RestoreFrom(src);
+            phienKhoiPhuc = DateTime.Now.Ticks;
+            src.Close(); src = null;
+            InitSchema();                         // bản sao lưu cũ: bổ sung cột/bảng còn thiếu
+            db.Exec("DELETE FROM sessions");      // mọi người đăng nhập lại theo dữ liệu vừa khôi phục
+            int[] tep = { 0, 0 };
+            try { tep = KhoiPhucTep(); } catch (Exception e) { Log("Lỗi lấy lại tệp đính kèm sau khôi phục: " + e.Message); }
+            string tepTT = (tep[0] > 0 ? "; lấy lại " + tep[0] + " tệp đính kèm từ bản sao lưu" : "") + (tep[1] > 0 ? "; còn thiếu " + tep[1] + " tệp đính kèm" : "");
+            Log(u, "Khôi phục dữ liệu", null, "Từ " + Path.GetFileName(file) + "; dữ liệu trước đó đã lưu tại " + safety + tepTT);
+            Log("Đã khôi phục dữ liệu từ " + file + " (bản trước khi khôi phục: " + safety + ")" + tepTT);
+            return J(new Dictionary<string, object> { { "file", Path.GetFileName(file) }, { "safety", safety },
+                { "tepKhoiPhuc", tep[0] }, { "tepThieu", tep[1] } });
+        }
+        finally { if (src != null) src.Close(); }
+    }
+
+    static void BackupLoop()
+    {
+        while (true)
+        {
+            try
+            {
+                var last = BackupFiles().Select(File.GetLastWriteTime).DefaultIfEmpty(DateTime.MinValue).Max();
+                if ((DateTime.Now - last).TotalHours >= 24)
+                {
+                    string f = Backup();
+                    saoLuuLoi = null;
+                    Console.WriteLine("[" + LogNow() + "] Đã tự động sao lưu: " + f);
+                }
+                else
+                {
+                    DongBoTep();
+                    try { DongBoNoiThem(null); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
+                }
+            }
+            catch (Exception e) { saoLuuLoi = e.Message + " (lúc " + DateTime.Now.ToString("HH:mm dd/MM/yyyy") + ")"; Console.WriteLine("[" + LogNow() + "] Lỗi sao lưu tự động: " + e.Message); }
+            try { DonThungRac(); } catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Lỗi dọn thùng rác: " + e.Message); }
+            Thread.Sleep(TimeSpan.FromHours(1));
+        }
+    }
+}
+
+// ===================== Biểu tượng & chế độ máy trạm =====================
+// Mở phần mềm trong CỬA SỔ RIÊNG bằng chế độ ứng dụng của Microsoft Edge (có sẵn trong Windows 10/11),
+// không có Edge thì dùng trình duyệt mặc định (Chrome, Cốc Cốc... vẫn mở cửa sổ riêng):
+// không thanh địa chỉ, không tab, có biểu tượng riêng trên thanh tác vụ.
+static class Launcher
+{
+    internal const string AppName = "Quản lý văn bản";
+    [DllImport("shell32.dll")] static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);
+
+    static string ExePath { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
+
+    // Trình duyệt dùng để mở cửa sổ riêng (chế độ ứng dụng --app, chỉ trình duyệt nhân Chromium hỗ trợ):
+    //   1) Microsoft Edge;  2) trình duyệt mặc định nếu là Chromium (Chrome, Cốc Cốc, Brave, Vivaldi...);
+    //   3) trình duyệt Chromium khác có trên máy.  Không có: trả về null -> mở bằng trình duyệt mặc định thông thường.
+    // Biến môi trường QLVB_KHONG_EDGE=1 bỏ qua Edge (dùng để chạy thử).
+    static readonly string[] ChromiumExe = { "msedge.exe", "chrome.exe", "browser.exe", "brave.exe", "vivaldi.exe", "chromium.exe" };
+    public static string FindAppBrowser()
+    {
+        bool skipEdge = Environment.GetEnvironmentVariable("QLVB_KHONG_EDGE") == "1";
+        if (!skipEdge) { string e = FindEdge(); if (e != null) return e; }
+        string d = DefaultBrowserExe();
+        if (d != null && ChromiumExe.Contains(Path.GetFileName(d).ToLowerInvariant())
+            && !(skipEdge && Path.GetFileName(d).ToLowerInvariant() == "msedge.exe")) return d;
+        var bases = new[] {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) };
+        var rel = new[] { @"Google\Chrome\Application\chrome.exe", @"CocCoc\Browser\Application\browser.exe",
+                          @"BraveSoftware\Brave-Browser\Application\brave.exe", @"Vivaldi\Application\vivaldi.exe" };
+        foreach (var r in rel)
+            foreach (var b in bases)
+            {
+                if (string.IsNullOrEmpty(b)) continue;
+                string p = Path.Combine(b, r);
+                if (File.Exists(p)) return p;
+            }
+        return null;
+    }
+
+    // Đường dẫn exe của trình duyệt mặc định (theo liên kết http của người dùng hiện tại).
+    static string DefaultBrowserExe()
+    {
+        try
+        {
+            string progId = null;
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice"))
+                if (k != null) progId = k.GetValue("ProgId") as string;
+            if (string.IsNullOrEmpty(progId)) progId = "http";
+            string cmd;
+            using (var k = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(progId + @"\shell\open\command"))
+                cmd = k == null ? null : k.GetValue("") as string;
+            if (string.IsNullOrEmpty(cmd)) return null;
+            cmd = cmd.Trim();
+            string exe = cmd.StartsWith("\"") ? cmd.Substring(1, Math.Max(0, cmd.IndexOf('"', 1) - 1))
+                                             : Regex.Match(cmd, @"^.*?\.exe", RegexOptions.IgnoreCase).Value;
+            return File.Exists(exe) ? exe : null;
+        }
+        catch { return null; }
+    }
+
+    public static string FindEdge()
+    {
+        var bases = new[] {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) };
+        foreach (var b in bases)
+        {
+            if (string.IsNullOrEmpty(b)) continue;
+            string p = Path.Combine(b, @"Microsoft\Edge\Application\msedge.exe");
+            if (File.Exists(p)) return p;
+        }
+        try
+        {
+            using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe"))
+            {
+                string v = k == null ? null : k.GetValue("") as string;
+                if (v != null && File.Exists(v)) return v;
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    // "192.168.1.10" -> "http://192.168.1.10:8080" ; "may-chu:9000" -> "http://may-chu:9000"
+    public static string NormalizeUrl(string a)
+    {
+        a = (a ?? "").Trim().TrimEnd('/');
+        if (a == "") a = "localhost:8080";
+        if (!Regex.IsMatch(a, "^https?://", RegexOptions.IgnoreCase)) a = "http://" + a;
+        var m = Regex.Match(a, "^(https?://[^/]+)(.*)$");
+        string hp = m.Groups[1].Value;
+        if (!Regex.IsMatch(hp, @":\d+$")) a = hp + ":8080" + m.Groups[2].Value;
+        return a;
+    }
+
+    // url dạng IP -> "http://<tên máy chủ>:<cổng>" nếu gọi được bằng tên đó; không được thì null
+    static string DiaChiTheoTen(string url)
+    {
+        var m = Regex.Match(url, @"^http://(\d+\.\d+\.\d+\.\d+):(\d+)");
+        if (!m.Success) return null;
+        try
+        {
+            var rq = (HttpWebRequest)WebRequest.Create(url + "/api/me");
+            rq.Timeout = 4000; rq.Proxy = null;
+            string body;
+            using (var rs = rq.GetResponse()) using (var sr = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) body = sr.ReadToEnd();
+            var ten = Regex.Match(body, "\"mayChu\":\"([A-Za-z0-9-]+)\"");
+            if (!ten.Success) return null;
+            string u2 = "http://" + ten.Groups[1].Value + ":" + m.Groups[2].Value;
+            return TestServer(u2) ? u2 : null;
+        }
+        catch { return null; }
+    }
+
+    public static bool TestServer(string url)
+    {
+        try
+        {
+            var rq = (HttpWebRequest)WebRequest.Create(url + "/api/me");
+            rq.Timeout = 4000; rq.Proxy = null;
+            using (rq.GetResponse()) { }
+            return true;
+        }
+        catch (WebException e) { return e.Response != null; }   // có trả lời (dù báo lỗi) = máy chủ đang chạy
+        catch { return false; }
+    }
+
+    static void SetProp(object o, string name, object v)
+    {
+        o.GetType().InvokeMember(name, System.Reflection.BindingFlags.SetProperty, null, o, new[] { v });
+    }
+
+    // Tạo "Quản lý văn bản.lnk" trong thư mục dir. Trả về đường dẫn tệp đã tạo.
+    static string MakeShortcut(string dir, string url, string browser)
+    {
+        Directory.CreateDirectory(dir);
+        string lnkPath = Path.Combine(dir, AppName + ".lnk"), urlPath = Path.Combine(dir, AppName + ".url");
+        if (browser == null)
+        {   // không có trình duyệt Chromium: lối tắt Internet, mở bằng trình duyệt mặc định
+            if (File.Exists(lnkPath)) File.Delete(lnkPath);
+            File.WriteAllText(urlPath, "[InternetShortcut]\r\nURL=" + url + "\r\nIconFile=" + ExePath + "\r\nIconIndex=0\r\n");
+            return urlPath;
+        }
+        if (File.Exists(urlPath)) File.Delete(urlPath);
+        // Trỏ vào VanBanDen.exe (mo-app) thay vì thẳng trình duyệt: exe mở cửa sổ rồi giữ biểu tượng thanh tác vụ nét
+        SaveLnk(lnkPath, ExePath, "mo-app " + url, Path.GetDirectoryName(ExePath), "Quan ly van ban - mo trong cua so rieng");
+        return lnkPath;
+    }
+
+    static void SaveLnk(string dst, string target, string arguments, string workDir, string desc)
+    {
+        Type t = Type.GetTypeFromProgID("WScript.Shell");
+        object sh = Activator.CreateInstance(t);
+        // WScript.Shell không lưu được tên có dấu: lưu tên tạm không dấu rồi đổi tên.
+        string tmp = Path.Combine(Path.GetDirectoryName(dst), "quan-ly-van-ban-tmp.lnk");
+        object lnk = t.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, sh, new object[] { tmp });
+        try
+        {
+            SetProp(lnk, "TargetPath", target);
+            SetProp(lnk, "Arguments", arguments);
+            SetProp(lnk, "WorkingDirectory", workDir);
+            SetProp(lnk, "IconLocation", ExePath + ",0");
+            SetProp(lnk, "Description", desc);
+            lnk.GetType().InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, lnk, null);
+        }
+        finally { Marshal.FinalReleaseComObject(lnk); Marshal.FinalReleaseComObject(sh); }
+        if (File.Exists(dst)) File.Delete(dst);
+        File.Move(tmp, dst);
+    }
+
+    // ---------- Tự chạy máy chủ khi bật máy (shortcut trong thư mục Startup) ----------
+    static string AutoStartLnk
+    {
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Máy chủ " + AppName + ".lnk"); }
+    }
+    public static bool AutoStartEnabled() { return File.Exists(AutoStartLnk); }
+    public static void SetAutoStart(bool on, int port)
+    {
+        if (!on) { if (File.Exists(AutoStartLnk)) File.Delete(AutoStartLnk); return; }
+        // khi bật máy: chỉ chạy ngầm máy chủ, không tự mở cửa sổ phần mềm
+        SaveLnk(AutoStartLnk, ExePath, port + " --khong-mo-app", Path.GetDirectoryName(ExePath), "May chu Quan ly van ban");
+    }
+
+    static List<string> MakeShortcuts(IEnumerable<string> dirs, string url)
+    {
+        string browser = FindAppBrowser();
+        var made = new List<string>();
+        foreach (var d in dirs) made.Add(MakeShortcut(d, url, browser));
+        try { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); } catch { }   // làm mới màn hình
+        return made;
+    }
+
+    static string[] DefaultDirs()
+    {
+        return new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                       Environment.GetFolderPath(Environment.SpecialFolder.Programs) };
+    }
+
+    // Tham số mở trình duyệt Chromium ở chế độ ứng dụng: cửa sổ tự theo độ phân giải màn hình chính,
+    // bằng 5/6 mỗi chiều (1920 x 1080 → 1600 x 900; 2560 x 1440 → 2133 x 1200), nằm giữa màn hình.
+    // Màn hình nhỏ: không nhỏ hơn APP_MIN_W x APP_MIN_H (1280 x 720) và không quá vùng làm việc (trừ thanh tác vụ).
+    // Số đo theo tỷ lệ hiển thị của Windows (125%, 150%...) vì chương trình không bật DPI-aware – khớp đơn vị của trình duyệt.
+    // Dùng hồ sơ riêng (%LOCALAPPDATA%\QuanLyVanBan\Edge, ...\Chrome...) để cửa sổ luôn mở đúng kích thước
+    // và không lẫn với trình duyệt thường ngày.
+    const int APP_MIN_W = 1280, APP_MIN_H = 720;
+    public static string AppArgs(string browser, string url)
+    {
+        var scr = System.Windows.Forms.Screen.PrimaryScreen;
+        var b = scr.Bounds; var wa = scr.WorkingArea;
+        int w = Math.Max(b.Width * 5 / 6, APP_MIN_W), h = Math.Max(b.Height * 5 / 6, APP_MIN_H);
+        if (w > wa.Width) w = wa.Width;
+        if (h > wa.Height) h = wa.Height;
+        int x = wa.Left + (wa.Width - w) / 2, y = wa.Top + (wa.Height - h) / 2;
+        string name = Path.GetFileNameWithoutExtension(browser).ToLowerInvariant();
+        string sub = name == "msedge" ? "Edge" : name == "chrome" ? "Chrome" : name == "browser" ? "CocCoc" : name;
+        string prof = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"QuanLyVanBan\" + sub);
+        // --lang=vi: giao diện của trình duyệt trong cửa sổ app (hộp xác nhận, trình xem PDF, in...) bằng tiếng Việt
+        return "--user-data-dir=\"" + prof + "\" --no-first-run --lang=vi --app=" + url +
+               " --window-size=" + w + "," + h + " --window-position=" + x + "," + y;
+    }
+
+    public static void Launch(string url)
+    {
+        string browser = FindAppBrowser();
+        if (browser != null) System.Diagnostics.Process.Start(browser, AppArgs(browser, url));
+        else System.Diagnostics.Process.Start(url);   // không có trình duyệt Chromium: mở bằng trình duyệt mặc định
+    }
+
+    // Máy chủ: biểu tượng trỏ vào CHÍNH VanBanDen.exe: bấm vào thì máy chủ chưa chạy sẽ tự khởi động rồi mở
+    // cửa sổ phần mềm; máy chủ đang chạy thì chỉ mở cửa sổ. Tạo lại tự động khi thư mục chương trình đổi chỗ
+    // (chép/chuyển sang thư mục mới) hoặc đổi cổng. Dấu hiệu lưu trong data\bieu-tuong.txt.
+    public static void EnsureServerShortcut(int port, string dataDir, string dirOverride)
+    {
+        string flag = Path.Combine(dataDir, "bieu-tuong.txt");
+        string sig = "may-chu|" + ExePath + "|" + port;
+        try
+        {
+            var dirs = dirOverride != null ? new[] { dirOverride } : DefaultDirs();
+            // Bỏ qua chỉ khi dấu hiệu khớp VÀ biểu tượng còn đủ ở mọi nơi (bị xóa thì tạo lại)
+            bool ok = File.Exists(flag) && File.ReadAllLines(flag).FirstOrDefault() == sig
+                      && dirs.All(d => File.Exists(Path.Combine(d, AppName + ".lnk")));
+            if (!ok) foreach (var d in dirs)
+            {
+                Directory.CreateDirectory(d);
+                string urlPath = Path.Combine(d, AppName + ".url");
+                if (File.Exists(urlPath)) File.Delete(urlPath);
+                SaveLnk(Path.Combine(d, AppName + ".lnk"), ExePath, port == 8080 ? "" : port.ToString(),
+                        Path.GetDirectoryName(ExePath), "Quan ly van ban - may chu");
+            }
+            if (!ok)
+            {
+                try { SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); } catch { }
+                File.WriteAllText(flag, sig + "\r\n# Dau hieu bieu tuong \"Quan ly van ban\" (tu tao lai neu bi xoa hoac doi thu muc).\r\n");
+                Console.WriteLine(" Đã tạo biểu tượng \"" + AppName + "\" ngoài màn hình và trong menu Start.");
+            }
+        }
+        catch (Exception e) { Console.WriteLine(" Không tạo được biểu tượng: " + e.Message); }
+        // Tự chạy khi bật máy: nếu đang bật thì cập nhật lại đường dẫn tới exe hiện tại
+        try { if (dirOverride == null && AutoStartEnabled()) SetAutoStart(true, port); } catch { }
+    }
+
+    // Máy trạm: VanBanDen.exe [may-tram] [địa-chỉ] [--thu-muc=thư mục đặt biểu tượng] [--khong-mo]
+    public static void Setup(string[] args)
+    {
+        string addr = null, dirOverride = null; bool noLaunch = false;
+        foreach (var a in args)
+        {
+            if (a == "may-tram") continue;
+            if (a.StartsWith("--thu-muc=")) dirOverride = a.Substring(10);
+            else if (a == "--khong-mo") noLaunch = true;
+            else if (addr == null) addr = a;
+        }
+        string cfg = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dia-chi-may-chu.txt");
+        string saved = null;
+        try { if (File.Exists(cfg)) saved = File.ReadAllLines(cfg).Select(x => x.Trim()).FirstOrDefault(x => x.Length > 0); } catch { }
+
+        Console.WriteLine();
+        Console.WriteLine("  CÀI ĐẶT \"" + AppName.ToUpper() + "\" TRÊN MÁY TRẠM (mở trong cửa sổ riêng)");
+        Console.WriteLine("  ------------------------------------------------------------");
+        if (addr == null)
+        {
+            Console.WriteLine("  Nhập địa chỉ máy chủ, đúng như dòng \"Máy khác trong mạng\" ở máy chủ");
+            Console.WriteLine("  (trên máy chủ: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký).");
+            Console.WriteLine("  Ví dụ: 192.168.1.10:8080");
+            string def = saved ?? "localhost:8080";
+            Console.Write("  Địa chỉ máy chủ [Enter = " + def + "]: ");
+            string s = Console.ReadLine();
+            addr = string.IsNullOrWhiteSpace(s) ? def : s;
+        }
+        string url = NormalizeUrl(addr);
+        try { File.WriteAllText(cfg, url + "\r\n"); } catch { }
+        Console.WriteLine("  Địa chỉ: " + url);
+
+        if (TestServer(url))
+        {
+            Console.WriteLine("  Đã kết nối được tới máy chủ.");
+            // Nhập bằng IP: nếu gọi được máy chủ bằng TÊN MÁY thì dùng tên (máy chủ đổi IP vẫn vào được)
+            string theoTen = DiaChiTheoTen(url);
+            if (theoTen != null)
+            {
+                url = theoTen;
+                try { File.WriteAllText(cfg, url + "\r\n"); } catch { }
+                Console.WriteLine("  Dùng địa chỉ theo tên máy chủ: " + url + " (máy chủ đổi IP vẫn vào được).");
+            }
+        }
+        else
+        {
+            Console.WriteLine("  CẢNH BÁO: chưa kết nối được tới máy chủ (máy chủ chưa bật, sai địa chỉ hoặc bị tường lửa chặn).");
+            Console.WriteLine("  Biểu tượng vẫn được tạo; khi máy chủ bật là dùng được. Sai địa chỉ thì chạy lại VanBanDen.exe để sửa.");
+        }
+
+        foreach (var f in MakeShortcuts(dirOverride != null ? new[] { dirOverride } : DefaultDirs(), url))
+            Console.WriteLine("  Đã tạo biểu tượng: " + f);
+        string br = FindAppBrowser();
+        if (br == null)
+            Console.WriteLine("  Máy này không có Edge/Chrome/Cốc Cốc...: biểu tượng mở bằng trình duyệt mặc định (có thanh địa chỉ).");
+        else if (Path.GetFileName(br).ToLowerInvariant() != "msedge.exe")
+            Console.WriteLine("  Không có Microsoft Edge, dùng trình duyệt: " + br);
+
+        Console.WriteLine();
+        Console.WriteLine("  Xong. Từ nay bấm đúp biểu tượng \"" + AppName + "\" ngoài màn hình để mở phần mềm.");
+        Console.WriteLine("  Ghim lên thanh tác vụ: mở phần mềm, chuột phải biểu tượng dưới thanh tác vụ > \"Ghim vào thanh tác vụ\".");
+        Console.WriteLine("  Đổi địa chỉ máy chủ: chạy lại VanBanDen.exe trên máy này.");
+        if (!noLaunch && dirOverride == null) Launch(url);
+    }
+}
+
+// ===================== Nhật ký máy chủ (thay cho cửa sổ đen) =====================
+// Đồng thời ghi ra data\nhat-ky-may-chu.txt (giữ lại sau khi tắt máy chủ); quá 5 MB thì đổi thành nhat-ky-may-chu.cu.txt.
+class LogWriter : TextWriter
+{
+    readonly StringBuilder sb = new StringBuilder(), cho = new StringBuilder();
+    public int Version;
+    public static string FilePath;   // đặt khi đã biết thư mục data
+    public override Encoding Encoding { get { return Encoding.UTF8; } }
+    public override void Write(char c) { lock (sb) { sb.Append(c); cho.Append(c); Trim(); Version++; if (c == '\n') GhiTep(); } }
+    public override void Write(string s) { if (s == null) return; lock (sb) { sb.Append(s); cho.Append(s); Trim(); Version++; if (s.IndexOf('\n') >= 0) GhiTep(); } }
+    void GhiTep()
+    {
+        if (FilePath == null) return;
+        string t = cho.ToString();
+        int i = t.LastIndexOf('\n');
+        if (i < 0) return;
+        cho.Remove(0, i + 1);
+        try
+        {
+            var fi = new FileInfo(FilePath);
+            if (fi.Exists && fi.Length > 5L * 1024 * 1024)
+            {
+                string cu = Path.Combine(fi.DirectoryName, Path.GetFileNameWithoutExtension(FilePath) + ".cu.txt");
+                File.Copy(FilePath, cu, true); File.Delete(FilePath);
+            }
+            File.AppendAllText(FilePath, t.Substring(0, i + 1), Encoding.UTF8);
+        }
+        catch { }   // không ghi được tệp nhật ký (ổ đầy, quyền...) thì vẫn chạy bình thường
+    }
+    void Trim() { if (sb.Length > 300000) sb.Remove(0, sb.Length - 200000); }
+    public string Text { get { lock (sb) return sb.ToString(); } }
+}
+
+// ===================== Biểu tượng cửa sổ phần mềm trên thanh tác vụ =====================
+// Cửa sổ app (Edge/Chrome/Cốc Cốc --app) lấy favicon 16px của trang phóng to làm biểu tượng thanh tác vụ -> nhòe.
+// Gán lại cho cửa sổ biểu tượng đúng cỡ thanh tác vụ (24px × tỷ lệ màn hình, lớn; 16px × tỷ lệ, nhỏ) lấy từ app.ico.
+// Trình duyệt đặt lại favicon mỗi lần chuyển trang nên kiểm tra định kỳ và tự gán lại khi bị đổi.
+// Nhận cửa sổ phần mềm: tiêu đề có "Quản lý văn bản" và mã AppUserModelID kiểu cửa sổ --app ("<trình duyệt>.<máy>_<đường dẫn>/.<hồ sơ>"),
+// để không đụng tới cửa sổ trình duyệt thường đang mở trang phần mềm trong một tab.
+static class AppWindowIcon
+{
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int flags, int ms, out IntPtr res);
+    [DllImport("shell32.dll")] static extern int SHGetPropertyStoreForWindow(IntPtr h, ref Guid iid, out IPropStore ps);
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IPropStore { int GetCount(out uint c); int GetAt(uint i, out PropKey k); int GetValue(ref PropKey k, out PropVar v); }
+    [StructLayout(LayoutKind.Sequential, Pack = 4)] struct PropKey { public Guid f; public uint p; }
+    [StructLayout(LayoutKind.Explicit)] struct PropVar { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(8)] public long pad1; [FieldOffset(16)] public long pad2; }
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVar v);
+
+    const int WM_GETICON = 0x7F, WM_SETICON = 0x80, SMTO_ABORTIFHUNG = 2;
+    static System.Drawing.Icon big, small;   // giữ suốt đời tiến trình: cửa sổ trình duyệt dùng chung HICON này
+
+    // Máy chủ: chạy nền suốt thời gian máy chủ bật
+    public static void Start()
+    {
+        new Thread(() => { while (true) { try { FixAll(); } catch { } Thread.Sleep(700); } }) { IsBackground = true, Name = "AppWindowIcon" }.Start();
+    }
+
+    // Máy trạm (VanBanDen.exe mo-app): chờ cửa sổ phần mềm hiện ra (tối đa 60 giây), giữ biểu tượng nét tới khi
+    // cửa sổ đóng hết (không thấy cửa sổ nào liền 5 giây) rồi thoát.
+    public static void RunUntilClosed()
+    {
+        var t0 = DateTime.Now; DateTime? lastSeen = null;
+        while (true)
+        {
+            int n = 0; try { n = FixAll(); } catch { }
+            if (n > 0) lastSeen = DateTime.Now;
+            if (lastSeen == null ? (DateTime.Now - t0).TotalSeconds > 60 : (DateTime.Now - lastSeen.Value).TotalSeconds > 5) return;
+            Thread.Sleep(700);
+        }
+    }
+
+    // Gán biểu tượng cho mọi cửa sổ phần mềm đang mở; trả về số cửa sổ phần mềm tìm thấy
+    public static int FixAll()
+    {
+        if (big == null)
+        {
+            int dpi = SystemDpi();
+            big = Tray.AppIcon(24 * dpi / 96); small = Tray.AppIcon(16 * dpi / 96);
+        }
+        int n = 0;
+        EnumWindows((h, l) =>
+        {
+            if (!IsWindowVisible(h)) return true;
+            var sb = new StringBuilder(512);
+            GetClassName(h, sb, sb.Capacity);
+            if (sb.ToString() != "Chrome_WidgetWin_1") return true;
+            sb.Clear(); GetWindowText(h, sb, sb.Capacity);
+            if (sb.ToString().IndexOf(Launcher.AppName, StringComparison.OrdinalIgnoreCase) < 0 || !IsAppWindow(h)) return true;
+            n++;
+            IntPtr cur;
+            SendMessageTimeout(h, WM_GETICON, (IntPtr)1, IntPtr.Zero, SMTO_ABORTIFHUNG, 300, out cur);
+            if (cur != big.Handle)
+            {
+                IntPtr r;
+                SendMessageTimeout(h, WM_SETICON, (IntPtr)1, big.Handle, SMTO_ABORTIFHUNG, 300, out r);
+                SendMessageTimeout(h, WM_SETICON, (IntPtr)0, small.Handle, SMTO_ABORTIFHUNG, 300, out r);
+            }
+            return true;
+        }, IntPtr.Zero);
+        return n;
+    }
+
+    // Cửa sổ --app có AppUserModelID dạng "MSEdge.localhost_/.Edge.Default" (phần giữa là địa chỉ trang, luôn có "/");
+    // cửa sổ trình duyệt thường chỉ có tên hồ sơ (tên thư mục, không thể chứa "/")
+    static bool IsAppWindow(IntPtr h)
+    {
+        IPropStore ps = null;
+        try
+        {
+            Guid iid = typeof(IPropStore).GUID;
+            if (SHGetPropertyStoreForWindow(h, ref iid, out ps) != 0 || ps == null) return false;
+            var k = new PropKey { f = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), p = 5 };   // PKEY_AppUserModel_ID
+            PropVar v;
+            if (ps.GetValue(ref k, out v) != 0) return false;
+            string id = v.vt == 31 /* VT_LPWSTR */ ? Marshal.PtrToStringUni(v.p) : null;
+            PropVariantClear(ref v);
+            return id != null && id.Contains("/");
+        }
+        catch { return false; }
+        finally { if (ps != null) Marshal.ReleaseComObject(ps); }
+    }
+
+    // Tỷ lệ hiển thị của Windows (chương trình không bật DPI-aware nên đọc từ cài đặt, không đo được qua GDI)
+    static int SystemDpi()
+    {
+        try
+        {
+            object v = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Desktop\WindowMetrics", "AppliedDPI", null);
+            if (v is int && (int)v >= 96) return (int)v;
+        }
+        catch { }
+        return 96;
+    }
+}
+
+// ===================== Dọn biểu tượng "ma" trong khay hệ thống =====================
+// Máy chủ bị ngắt đột ngột (tắt bằng Task Manager, mất điện, lỗi nặng...) thì Windows vẫn để lại biểu tượng cũ trong khay
+// cho tới khi rê chuột qua. Khi máy chủ khởi động, gỡ các biểu tượng đó bằng Shell_NotifyIcon(NIM_DELETE) – API chính thức,
+// dùng được trên mọi bản Windows. Tự chọn theo kiểu khay của máy:
+//   1) Mọi bản Windows (10, 11...): máy chủ ghi nhớ mã biểu tượng của mình (cửa sổ + uID) vào data\khay-he-thong.txt;
+//      lần khởi động sau, cửa sổ đó đã mất thì gỡ đúng biểu tượng ấy.
+//   2) Khay kiểu Windows 10 (Explorer vẽ khay bằng ToolbarWindow32): đọc thêm toàn bộ danh sách biểu tượng (đang hiện + ẩn sau
+//      mũi tên ^), gỡ mọi biểu tượng có cửa sổ chủ đã mất (cả biểu tượng sót của bản cũ chưa ghi nhớ, của chương trình khác).
+//      Windows 11 vẽ khay bằng XAML, không còn danh sách này -> chỉ dùng cách 1.
+// Biểu tượng của chương trình đang chạy không bị đụng tới.
+static class TrayCleaner
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct NOTIFYICONDATA { public int cbSize; public IntPtr hWnd; public uint uID; public uint uFlags; public uint uCallbackMessage; public IntPtr hIcon; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string szTip; }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool Shell_NotifyIcon(uint msg, ref NOTIFYICONDATA d);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int flags, int ms, out IntPtr res);
+    // Gửi tin nhắn tới Explorer có giới hạn 500 ms (Explorer đang treo thì bỏ qua, không làm treo máy chủ lúc khởi động)
+    static IntPtr Send(IntPtr h, int m, IntPtr w, IntPtr l) { IntPtr r; return SendMessageTimeout(h, m, w, l, 2 /* SMTO_ABORTIFHUNG */, 500, out r) == IntPtr.Zero ? IntPtr.Zero : r; }
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] static extern IntPtr VirtualAllocEx(IntPtr p, IntPtr addr, IntPtr size, uint type, uint protect);
+    [DllImport("kernel32.dll")] static extern bool VirtualFreeEx(IntPtr p, IntPtr addr, IntPtr size, uint type);
+    [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr p, IntPtr addr, byte[] buf, IntPtr size, out IntPtr read);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+
+    // Gọi trước khi hiện biểu tượng của máy chủ. Trả về số biểu tượng "ma" đã gỡ.
+    public static int Purge(string dataDir)
+    {
+        int removed = 0;
+        try { removed += PurgeRemembered(StateFile(dataDir)); }
+        catch (Exception e) { App.Log("Không gỡ được biểu tượng đã ghi nhớ trong khay: " + e.Message); }
+        string kieu = "Windows 11 (khay XAML)";
+        try
+        {
+            IntPtr[] tbs = Toolbars();
+            // Thử nghiệm: QLVB_KHAY_W11=1 -> coi như khay Windows 11 (chỉ dùng cách ghi nhớ)
+            bool w10 = Environment.GetEnvironmentVariable("QLVB_KHAY_W11") != "1" && tbs.Any(t => t != IntPtr.Zero)
+                       && !(Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess);   // đọc bộ nhớ Explorer cần cùng cỡ con trỏ
+            if (w10) { kieu = "Windows 10 (ToolbarWindow32)"; foreach (var tb in tbs) if (tb != IntPtr.Zero) removed += PurgeToolbar(tb); }
+        }
+        catch (Exception e) { App.Log("Không đọc được danh sách biểu tượng trong khay: " + e.Message); }
+        App.Log("Khay hệ thống kiểu " + kieu + (removed > 0 ? ": đã gỡ " + removed + " biểu tượng cũ còn sót (chương trình đã tắt đột ngột)." : ": không có biểu tượng cũ còn sót."));
+        return removed;
+    }
+
+    // Gọi sau khi biểu tượng của máy chủ đã hiện: ghi nhớ mã biểu tượng để lần sau (nếu bị ngắt đột ngột) gỡ được
+    public static void Remember(string dataDir, System.Windows.Forms.NotifyIcon ni)
+    {
+        try
+        {
+            var fl = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var win = typeof(System.Windows.Forms.NotifyIcon).GetField("window", fl).GetValue(ni) as System.Windows.Forms.NativeWindow;
+            int id = (int)typeof(System.Windows.Forms.NotifyIcon).GetField("id", fl).GetValue(ni);
+            if (win == null || win.Handle == IntPtr.Zero) return;
+            File.WriteAllText(StateFile(dataDir), win.Handle.ToInt64() + " " + id + " " + System.Diagnostics.Process.GetCurrentProcess().Id + "\r\n" +
+                "# Ma bieu tuong khay he thong cua may chu (cua so, uID, tien trinh) - de go bieu tuong sot neu may chu bi ngat dot ngot.\r\n");
+        }
+        catch (Exception e) { App.Log("Không ghi nhớ được biểu tượng khay hệ thống: " + e.Message); }
+    }
+
+    static string StateFile(string dataDir) { return Path.Combine(dataDir, "khay-he-thong.txt"); }
+
+    static int PurgeRemembered(string file)
+    {
+        if (!File.Exists(file)) return 0;
+        int removed = 0, me = System.Diagnostics.Process.GetCurrentProcess().Id;
+        foreach (var line in File.ReadAllLines(file))
+        {
+            var p = line.Split(' ');
+            long h; uint uid; int pid;
+            if (p.Length < 3 || !long.TryParse(p[0], out h) || !uint.TryParse(p[1], out uid) || !int.TryParse(p[2], out pid) || pid == me) continue;
+            var hw = new IntPtr(h);
+            if (IsWindow(hw)) continue;   // cửa sổ còn (máy chủ cũ còn chạy, hoặc số cửa sổ đã được chương trình khác dùng lại): không gỡ
+            var nid = new NOTIFYICONDATA { cbSize = Marshal.SizeOf(typeof(NOTIFYICONDATA)), hWnd = hw, uID = uid };
+            if (Shell_NotifyIcon(2 /* NIM_DELETE */, ref nid)) removed++;
+        }
+        return removed;
+    }
+
+    static IntPtr[] Toolbars()
+    {
+        IntPtr tray = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null);
+        IntPtr notify = FindWindowEx(tray, IntPtr.Zero, "TrayNotifyWnd", null);
+        IntPtr pager = FindWindowEx(notify, IntPtr.Zero, "SysPager", null);
+        IntPtr over = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "NotifyIconOverflowWindow", null);
+        return new[] { FindWindowEx(pager, IntPtr.Zero, "ToolbarWindow32", null),     // khay đang hiện
+                       FindWindowEx(over, IntPtr.Zero, "ToolbarWindow32", null) };    // biểu tượng ẩn (^)
+    }
+
+    static int PurgeToolbar(IntPtr tb)
+    {
+        uint pid; GetWindowThreadProcessId(tb, out pid);
+        IntPtr hp = OpenProcess(0x0008 | 0x0010 | 0x0020 | 0x0400 /* VM_OPERATION|VM_READ|VM_WRITE|QUERY_INFORMATION */, false, pid);
+        if (hp == IntPtr.Zero) return 0;
+        int ps = IntPtr.Size, tbSize = ps == 8 ? 32 : 20, dataOff = ps == 8 ? 16 : 12;   // TBBUTTON: dwData sau iBitmap, idCommand, fsState, fsStyle, bReserved
+        IntPtr buf = VirtualAllocEx(hp, IntPtr.Zero, (IntPtr)64, 0x1000 /* MEM_COMMIT */, 0x04 /* PAGE_READWRITE */);
+        var dead = new List<KeyValuePair<IntPtr, uint>>();
+        try
+        {
+            if (buf == IntPtr.Zero) return 0;
+            int n = (int)Send(tb, 0x0418 /* TB_BUTTONCOUNT */, IntPtr.Zero, IntPtr.Zero);
+            for (int i = 0; i < n; i++)
+            {
+                if (Send(tb, 0x0417 /* TB_GETBUTTON */, (IntPtr)i, buf) == IntPtr.Zero) continue;
+                byte[] b = new byte[tbSize]; IntPtr rd;
+                if (!ReadProcessMemory(hp, buf, b, (IntPtr)tbSize, out rd)) continue;
+                IntPtr data = ps == 8 ? (IntPtr)BitConverter.ToInt64(b, dataOff) : (IntPtr)BitConverter.ToInt32(b, dataOff);
+                byte[] td = new byte[ps + 4];   // TRAYDATA: HWND hWnd; UINT uID; ...
+                if (data == IntPtr.Zero || !ReadProcessMemory(hp, data, td, (IntPtr)td.Length, out rd)) continue;
+                IntPtr hw = ps == 8 ? (IntPtr)BitConverter.ToInt64(td, 0) : (IntPtr)BitConverter.ToInt32(td, 0);
+                if (hw != IntPtr.Zero && !IsWindow(hw)) dead.Add(new KeyValuePair<IntPtr, uint>(hw, BitConverter.ToUInt32(td, ps)));
+            }
+        }
+        finally { if (buf != IntPtr.Zero) VirtualFreeEx(hp, buf, IntPtr.Zero, 0x8000 /* MEM_RELEASE */); CloseHandle(hp); }
+        int removed = 0;
+        foreach (var d in dead)   // gỡ sau khi đọc xong (gỡ trong lúc duyệt làm lệch thứ tự nút)
+        {
+            var nid = new NOTIFYICONDATA { cbSize = Marshal.SizeOf(typeof(NOTIFYICONDATA)), hWnd = d.Key, uID = d.Value };
+            if (Shell_NotifyIcon(2 /* NIM_DELETE */, ref nid)) removed++;
+        }
+        return removed;
+    }
+}
+
+// ===================== Biểu tượng ở khay hệ thống =====================
+static class Tray
+{
+    static System.Windows.Forms.Form logForm;
+    static volatile bool exiting;
+
+    // Tắt máy chủ: hiện bảng "đang tự động sao lưu", sao lưu CSDL xong mới tắt.
+    // Thêm quy tắc tường lửa Windows cho phép máy trạm vào cổng của máy chủ (mạng Riêng tư / Miền).
+    // Cần quyền quản trị: Windows hỏi xác nhận (UAC). Quy tắc cũ cùng tên được thay, không tạo trùng.
+    static void MoCongTuongLua(int port)
+    {
+        string ten = "Quan ly van ban - cong " + port;
+        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
+            "/c netsh advfirewall firewall delete rule name=\"" + ten + "\" >nul & netsh advfirewall firewall add rule name=\"" + ten +
+            "\" dir=in action=allow protocol=TCP localport=" + port + " profile=private,domain");
+        psi.Verb = "runas"; psi.UseShellExecute = true; psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
+        string msg; var icon = System.Windows.Forms.MessageBoxIcon.Information;
+        try
+        {
+            using (var p = System.Diagnostics.Process.Start(psi))
+            {
+                p.WaitForExit(15000);
+                bool ok = p.HasExited && p.ExitCode == 0;
+                msg = ok ? "Đã mở cổng " + port + " trên tường lửa Windows cho mạng Riêng tư và mạng Miền.\n\n" +
+                           "Nếu máy trạm vẫn không vào được: mạng của máy chủ có thể đang đặt là \"Công cộng\" (Public). " +
+                           "Hãy đổi sang \"Riêng tư\" (Private) trong Cài đặt > Mạng và Internet > thuộc tính mạng đang dùng."
+                         : "Không mở được cổng (mã lỗi " + (p.HasExited ? p.ExitCode.ToString() : "quá thời gian") + "). Hãy nhờ người quản trị máy tính mở cổng TCP " + port + ".";
+                if (!ok) icon = System.Windows.Forms.MessageBoxIcon.Warning;
+                App.Log(ok ? "Đã mở cổng " + port + " trên tường lửa" : "Mở cổng tường lửa không thành công");
+            }
+        }
+        catch (System.ComponentModel.Win32Exception) { msg = "Chưa mở cổng: bạn đã bấm Không ở hộp xác nhận quyền quản trị của Windows."; icon = System.Windows.Forms.MessageBoxIcon.Warning; }
+        System.Windows.Forms.MessageBox.Show(msg, "Quản lý văn bản – tường lửa", System.Windows.Forms.MessageBoxButtons.OK, icon);
+    }
+
+    static void BackupThenExit(System.Windows.Forms.NotifyIcon ni)
+    {
+        if (exiting) return;
+        exiting = true;
+        var f = new System.Windows.Forms.Form();
+        f.Text = "Quản lý văn bản – tắt máy chủ";
+        f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+        f.ControlBox = false; f.ShowInTaskbar = true; f.TopMost = true;
+        f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+        f.Font = new System.Drawing.Font("Segoe UI", 10.5f);
+        f.BackColor = System.Drawing.Color.White;
+        f.Icon = AppIcon(0);
+
+        // Độ rộng bảng = dòng chữ dài nhất có thể hiện (kể cả tên tệp sao lưu dài nhất) -> chữ không phải xuống dòng
+        var bold = new System.Drawing.Font(f.Font, System.Drawing.FontStyle.Bold);
+        string t1 = "Đang tự động sao lưu dữ liệu trước khi tắt máy chủ...";
+        string s1 = "Vui lòng chờ, không tắt máy tính. Máy chủ sẽ tự tắt khi sao lưu xong.";
+        string sMau = "Bản sao lưu: data\\backup\\" + new string('0', 8) + "_Ban_sao_luu_vao_luc_00-00-00_ngay_00-00-0000.db";
+        int w = Math.Max(TextW(t1, bold), Math.Max(TextW(s1, f.Font), TextW(sMau, f.Font)));
+        w = Math.Max(520, w + 12);
+        // Icon trạng thái bên trái (sao lưu -> xong / lỗi); chữ dời sang phải 46px
+        var pic = IcoBox(f, "database-backup", 20, 22, 32);
+        int x0 = pic != null ? 66 : 20;
+        f.ClientSize = new System.Drawing.Size(x0 + w + 20, 136);
+
+        var title = new System.Windows.Forms.Label();
+        title.Text = t1;
+        title.Font = bold;
+        title.ForeColor = System.Drawing.Color.FromArgb(29, 78, 216);
+        title.SetBounds(x0, 18, w, 24);
+        var sub = new System.Windows.Forms.Label();
+        sub.Text = s1;
+        sub.ForeColor = System.Drawing.Color.FromArgb(75, 85, 99);
+        sub.SetBounds(x0, 48, w, 24);
+        var bar = new System.Windows.Forms.ProgressBar();
+        bar.Style = System.Windows.Forms.ProgressBarStyle.Marquee; bar.MarqueeAnimationSpeed = 30;
+        bar.SetBounds(x0, 90, w, 20);
+        Action<string> setPic = n => { if (pic == null) return; var im = TrayIco(n, 32); if (im != null) pic.Image = im; };
+        f.Controls.Add(title); f.Controls.Add(sub); f.Controls.Add(bar);
+
+        f.Shown += (s, e) =>
+        {
+            var th = new Thread(() =>
+            {
+                var t0 = DateTime.Now;
+                string file = null; string err = null;
+                try { file = App.Backup(); App.Log("Đã tự động sao lưu trước khi tắt máy chủ: " + file); }
+                catch (Exception ex) { err = ex.Message; App.Log("Lỗi sao lưu trước khi tắt: " + err); }
+                var wait = TimeSpan.FromSeconds(1.5) - (DateTime.Now - t0);   // để người dùng kịp thấy bảng
+                if (wait > TimeSpan.Zero) Thread.Sleep(wait);
+                f.BeginInvoke((Action)(() =>
+                {
+                    if (err == null)
+                    {
+                        bar.Style = System.Windows.Forms.ProgressBarStyle.Continuous; bar.Value = 100;
+                        title.Text = "Đã sao lưu xong. Đang tắt máy chủ...";
+                        title.ForeColor = System.Drawing.Color.FromArgb(22, 163, 74);
+                        setPic("check-circle");
+                        sub.Text = "Bản sao lưu: data\\backup\\" + file;
+                        var tm = new System.Windows.Forms.Timer(); tm.Interval = 1500;
+                        tm.Tick += (s2, e2) => { tm.Stop(); ni.Visible = false; f.Close(); System.Windows.Forms.Application.Exit(); };
+                        tm.Start();
+                    }
+                    else
+                    {
+                        bar.Style = System.Windows.Forms.ProgressBarStyle.Continuous; bar.Value = 0;
+                        setPic("alert-triangle");
+                        var ans = System.Windows.Forms.MessageBox.Show(f, "Sao lưu không thành công:\n" + err + "\n\nVẫn tắt máy chủ?",
+                            "Quản lý văn bản", System.Windows.Forms.MessageBoxButtons.YesNo, System.Windows.Forms.MessageBoxIcon.Error);
+                        if (ans == System.Windows.Forms.DialogResult.Yes) { ni.Visible = false; f.Close(); System.Windows.Forms.Application.Exit(); }
+                        else { exiting = false; f.Close(); }
+                    }
+                }));
+            });
+            th.IsBackground = true; th.Start();
+        };
+        f.Show();
+    }
+
+    // Biểu tượng phần mềm, lấy từ tệp app.ico nạp sẵn trong VanBanDen.exe (build.bat: /resource:src\app.ico,AppIcon.ico)
+    // -> không phụ thuộc tệp bên ngoài. size > 0: lấy đúng khung cỡ đó (nét nhất); 0: đủ mọi cỡ (cửa sổ tự chọn).
+    internal static System.Drawing.Icon AppIcon(int size)
+    {
+        try
+        {
+            using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("AppIcon.ico"))
+                if (s != null) return size > 0 ? new System.Drawing.Icon(s, size, size) : new System.Drawing.Icon(s);
+        }
+        catch (Exception e) { App.Log("Không đọc được biểu tượng nạp sẵn: " + e.Message); }
+        try { return System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location); }
+        catch { return System.Drawing.SystemIcons.Application; }
+    }
+
+    // Kích thước theo DPI màn hình (px ở 100%)
+    static int Dpi(int px)
+    {
+        try { using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) return (int)Math.Round(px * g.DpiX / 96f); }
+        catch { return px; }
+    }
+
+    // Icon Material Symbols (PNG 64px trong www\assets\icons\tray), thu nhỏ mịn về size px; thiếu tệp -> null
+    static System.Drawing.Image TrayIco(string name, int size)
+    {
+        try
+        {
+            // App.WwwDir còn rỗng khi bảng "thiếu thành phần" hiện (trước lúc máy chủ khởi động) -> lấy www cạnh exe
+            string f = Path.Combine(Path.Combine(Path.Combine(App.WwwDir ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "www"), "assets"), "icons"), Path.Combine("tray", name + ".png"));
+            if (!File.Exists(f)) return null;
+            using (var src = new System.Drawing.Bitmap(f))
+            {
+                var bmp = new System.Drawing.Bitmap(size, size);
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                    g.DrawImage(src, 0, 0, size, size);
+                }
+                return bmp;
+            }
+        }
+        catch { return null; }
+    }
+
+    // Ô hình icon đặt sẵn vị trí (không có tệp icon thì không thêm gì)
+    static System.Windows.Forms.PictureBox IcoBox(System.Windows.Forms.Control parent, string name, int x, int y, int size)
+    {
+        var img = TrayIco(name, size);
+        if (img == null) return null;
+        var p = new System.Windows.Forms.PictureBox();
+        p.Image = img; p.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Normal; p.BackColor = System.Drawing.Color.Transparent;
+        p.SetBounds(x, y, size, size); parent.Controls.Add(p);
+        return p;
+    }
+
+    // Icon trước chữ trên nút (cách 1 dấu cách): Có = tích xanh, Không = ✕ đỏ, Đóng = ✕ xanh
+    internal static void BtnIco(System.Windows.Forms.Button b, string name)
+    {
+        var img = TrayIco(name, 20);
+        if (img == null) return;
+        b.Image = img; b.ImageAlign = System.Drawing.ContentAlignment.MiddleCenter;
+        b.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+        b.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+        b.Text = " " + b.Text.Trim();
+    }
+
+    static int TextW(string s, System.Drawing.Font f)
+    {
+        return System.Windows.Forms.TextRenderer.MeasureText(s, f, new System.Drawing.Size(int.MaxValue, int.MaxValue),
+            System.Windows.Forms.TextFormatFlags.SingleLine | System.Windows.Forms.TextFormatFlags.NoPadding).Width;
+    }
+
+    static System.Windows.Forms.Form NewDialog(string text)
+    {
+        var f = new System.Windows.Forms.Form();
+        f.Text = text;
+        f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+        f.MaximizeBox = false; f.MinimizeBox = false; f.ShowInTaskbar = true; f.TopMost = true;
+        f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+        f.Font = new System.Drawing.Font("Segoe UI", 10.5f);
+        f.BackColor = System.Drawing.Color.White;
+        f.Icon = AppIcon(0);
+        return f;
+    }
+
+    // Hộp hỏi Có/Không, tự giãn rộng theo dòng chữ dài nhất (không xuống dòng)
+    static bool AskYesNo(string caption, string heading, string[] lines, string yes, string no, string icon = "alert-triangle")
+    {
+        using (var f = NewDialog(caption))
+        {
+            var bold = new System.Drawing.Font(f.Font, System.Drawing.FontStyle.Bold);
+            if (IcoBox(f, icon, 20, 20, 32) == null)   // thiếu tệp icon -> dùng icon cảnh báo của Windows
+            {
+                var ico = new System.Windows.Forms.PictureBox();
+                ico.Image = System.Drawing.SystemIcons.Warning.ToBitmap(); ico.SetBounds(20, 20, 32, 32);
+                f.Controls.Add(ico);
+            }
+            int x = 66, y = 20, w = TextW(heading, bold);
+            foreach (var l in lines) w = Math.Max(w, TextW(l, f.Font));
+            w += 12;
+            var h = new System.Windows.Forms.Label(); h.Text = heading; h.Font = bold; h.SetBounds(x, y + 4, w, 24); f.Controls.Add(h);
+            y += 40;
+            foreach (var l in lines)
+            {
+                var lb = new System.Windows.Forms.Label(); lb.Text = l; lb.ForeColor = System.Drawing.Color.FromArgb(55, 65, 81);
+                lb.SetBounds(x, y, w, 24); f.Controls.Add(lb); y += 26;
+            }
+            int cw = Math.Max(x + w + 20, 380);
+            var bYes = new System.Windows.Forms.Button(); bYes.Text = yes; bYes.DialogResult = System.Windows.Forms.DialogResult.Yes;
+            var bNo = new System.Windows.Forms.Button(); bNo.Text = no; bNo.DialogResult = System.Windows.Forms.DialogResult.No;
+            bNo.SetBounds(cw - 20 - 96, y + 14, 96, 32); bYes.SetBounds(cw - 20 - 96 - 10 - 96, y + 14, 96, 32);
+            BtnIco(bYes, "check-circle"); BtnIco(bNo, "x-circle");
+            f.Controls.Add(bYes); f.Controls.Add(bNo);
+            f.AcceptButton = bYes; f.CancelButton = bNo;
+            f.ClientSize = new System.Drawing.Size(cw, y + 14 + 32 + 18);
+            f.Shown += (s, e) => bNo.Focus();   // mặc định chọn "Không" cho an toàn
+            return f.ShowDialog() == System.Windows.Forms.DialogResult.Yes;
+        }
+    }
+
+    // Đọc mục "Hỗ trợ phần mềm" trong www\lien-he\index.html (đọc lại mỗi lần mở -> sửa trang Liên hệ là bảng này đổi theo)
+    static List<string[]> ReadSupportInfo(out string heading)
+    {
+        heading = "Hỗ trợ phần mềm";
+        var rows = new List<string[]>();
+        string html = File.ReadAllText(Path.Combine(App.WwwDir, "lien-he", "index.html"), Encoding.UTF8);
+        var m = Regex.Match(html, "<h3[^>]*>\\s*(Hỗ trợ phần mềm[^<]*)</h3>.*?<dl[^>]*>(.*?)</dl>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        if (!m.Success) return rows;
+        heading = WebUtility.HtmlDecode(m.Groups[1].Value).Trim();
+        foreach (Match p in Regex.Matches(m.Groups[2].Value, "<dt[^>]*>(.*?)</dt>\\s*<dd[^>]*>(.*?)</dd>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
+        {
+            Func<string, string> plain = s => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(s, "<[^>]+>", "")), "\\s+", " ").Trim();
+            var href = Regex.Match(p.Groups[2].Value, "href\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+            rows.Add(new[] { plain(p.Groups[1].Value), plain(p.Groups[2].Value), href.Success ? WebUtility.HtmlDecode(href.Groups[1].Value) : null });
+        }
+        return rows;
+    }
+
+    static System.Windows.Forms.Form supportForm;
+    static void ShowSupport()
+    {
+        if (supportForm != null && !supportForm.IsDisposed) supportForm.Close();
+        string heading; List<string[]> rows;
+        try { rows = ReadSupportInfo(out heading); }
+        catch (Exception ex) { System.Windows.Forms.MessageBox.Show("Không đọc được thông tin hỗ trợ: " + ex.Message, "Quản lý văn bản"); return; }
+        if (rows.Count == 0)
+        {
+            System.Windows.Forms.MessageBox.Show("Không tìm thấy mục \"Hỗ trợ phần mềm\" trong trang Liên hệ (www\\lien-he\\index.html).", "Quản lý văn bản");
+            return;
+        }
+        var f = NewDialog("Liên hệ hỗ trợ");
+        var bold = new System.Drawing.Font(f.Font, System.Drawing.FontStyle.Bold);
+        var big = new System.Drawing.Font("Segoe UI", 12f, System.Drawing.FontStyle.Bold);
+        var xanh = System.Drawing.Color.FromArgb(21, 128, 61);   // xanh lá – màu chủ đạo mặc định của giao diện (#15803d)
+        var h = new System.Windows.Forms.Label(); h.Text = heading; h.Font = big; h.ForeColor = xanh;
+        // Icon: tiêu đề = tai nghe; từng dòng = người / điện thoại / thư (theo loại liên kết)
+        int hx = IcoBox(f, "headset", 20, 16, 28) != null ? 56 : 20;
+        int kx = 20 + 20 + 8;   // cột icon dòng (20px) + khoảng cách
+        int lw = rows.Max(r => TextW(r[0] + ":", f.Font)) + 16;
+        int vw = Math.Max(TextW(h.Text, big) + hx - kx - lw, rows.Max(r => TextW(r[1], bold))) + 16;
+        h.SetBounds(hx, 18, kx + lw + vw - hx, 28); f.Controls.Add(h);
+        int y = 58;
+        foreach (var r in rows)
+        {
+            string rowIco = r[2] == null ? "user" : r[2].StartsWith("tel:") ? "phone" : r[2].StartsWith("mailto:") ? "mail" : "app-window";
+            IcoBox(f, rowIco, 20, y + 1, 20);
+            var k = new System.Windows.Forms.Label(); k.Text = r[0] + ":"; k.ForeColor = System.Drawing.Color.FromArgb(107, 114, 128);
+            k.SetBounds(kx, y, lw, 24); f.Controls.Add(k);
+            System.Windows.Forms.Label v;
+            if (r[2] != null && (r[2].StartsWith("mailto:") || r[2].StartsWith("tel:") || r[2].StartsWith("http")))
+            {
+                var ll = new System.Windows.Forms.LinkLabel(); ll.LinkColor = xanh; ll.ActiveLinkColor = xanh;
+                ll.LinkBehavior = System.Windows.Forms.LinkBehavior.HoverUnderline;
+                string target = r[2];
+                ll.LinkClicked += (s, e) => { try { System.Diagnostics.Process.Start(target); } catch { System.Windows.Forms.Clipboard.SetText(target.Substring(target.IndexOf(':') + 1)); System.Windows.Forms.MessageBox.Show(f, "Đã sao chép: " + target.Substring(target.IndexOf(':') + 1), "Liên hệ hỗ trợ"); } };
+                v = ll;
+            }
+            else v = new System.Windows.Forms.Label();
+            v.Text = r[1]; v.Font = bold; v.SetBounds(kx + lw, y, vw, 24); f.Controls.Add(v);
+            y += 30;
+        }
+        var note = new System.Windows.Forms.Label();
+        note.Text = "Thông tin lấy từ mục \"" + heading + "\" trong trang Liên hệ.";
+        note.Font = new System.Drawing.Font("Segoe UI", 9f); note.ForeColor = System.Drawing.Color.FromArgb(107, 114, 128);
+        int cw = Math.Max(kx + lw + vw + 20, TextW(note.Text, note.Font) + 52);
+        cw = Math.Max(cw, 360);
+        note.SetBounds(20, y + 6, cw - 40, 20); f.Controls.Add(note);
+        var ok = new System.Windows.Forms.Button(); ok.Text = "Đóng"; ok.DialogResult = System.Windows.Forms.DialogResult.OK;
+        ok.SetBounds(cw - 20 - 96, y + 36, 96, 32); BtnIco(ok, "close"); f.Controls.Add(ok);
+        f.AcceptButton = ok; f.CancelButton = ok;
+        f.ClientSize = new System.Drawing.Size(cw, y + 36 + 32 + 16);
+        ok.Click += (s, e) => f.Close();
+        f.FormClosed += (s, e) => { supportForm = null; };
+        supportForm = f;
+        f.Show(); f.Activate();
+    }
+
+    public static void Run(int port, string dataDir, LogWriter log, bool openApp)
+    {
+        System.Windows.Forms.Application.EnableVisualStyles();
+        string url = "http://localhost:" + port;
+        var ips = Dns.GetHostAddresses(Dns.GetHostName()).Where(x => x.AddressFamily == AddressFamily.InterNetwork)
+                     .Select(x => "http://" + x + ":" + port).ToList();
+
+        var ni = new System.Windows.Forms.NotifyIcon();
+        ni.Icon = AppIcon(System.Windows.Forms.SystemInformation.SmallIconSize.Width);   // đúng cỡ khay -> không bị nhòe
+        AppWindowIcon.Start();   // biểu tượng nét cho cửa sổ phần mềm trên thanh tác vụ
+        ni.Text = "Máy chủ Quản lý văn bản – cổng " + port;
+
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        // Icon menu (Material Symbols, PNG 64px trong www\assets\icons\tray), thu nhỏ theo DPI màn hình
+        int icoSz = Dpi(16);
+        menu.ImageScalingSize = new System.Drawing.Size(icoSz, icoSz);
+        menu.ShowItemToolTips = true;
+        Func<string, System.Drawing.Image> ico = name => TrayIco(name, icoSz);
+        var open = new System.Windows.Forms.ToolStripMenuItem("Mở phần mềm", ico("app-window"));
+        open.Font = new System.Drawing.Font(open.Font, System.Drawing.FontStyle.Bold);
+        open.Click += (s, e) => Launcher.Launch(url);
+        menu.Items.Add(open);
+        menu.Items.Add("Thông tin máy chủ và nhật ký", ico("server"), (s, e) => ShowLog(log));
+        menu.Items.Add("Mở thư mục dữ liệu", ico("folder-open"), (s, e) => System.Diagnostics.Process.Start("explorer.exe", "\"" + dataDir + "\""));
+        // Có icon thì Windows không vẽ dấu tích, nên icon thể hiện trạng thái: tích xanh = đang bật, ✕ đỏ = đang tắt
+        var icoOn = ico("check-circle"); var icoOff = ico("x-circle");
+        var auto = new System.Windows.Forms.ToolStripMenuItem("Tự chạy máy chủ khi bật máy");
+        Action autoShow = () =>
+        {
+            bool on = Launcher.AutoStartEnabled();
+            auto.Checked = on && icoOn == null;   // chỉ dùng dấu tích mặc định khi thiếu tệp icon
+            auto.Image = on ? icoOn : icoOff;
+            auto.ToolTipText = on ? "Đang bật – bấm để tắt" : "Đang tắt – bấm để bật";
+        };
+        autoShow();
+        auto.Click += (s, e) =>
+        {
+            try { Launcher.SetAutoStart(!Launcher.AutoStartEnabled(), port); autoShow(); }
+            catch (Exception ex) { System.Windows.Forms.MessageBox.Show("Không đổi được: " + ex.Message, "Quản lý văn bản"); }
+        };
+        menu.Items.Add(auto);
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Mở cổng " + port + " trên tường lửa", ico("server"), (s, e) => MoCongTuongLua(port));
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Liên hệ hỗ trợ", ico("headset"), (s, e) => ShowSupport());
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Tắt máy chủ", ico("power"), (s, e) =>
+        {
+            if (AskYesNo("Quản lý văn bản – tắt máy chủ", "Tắt máy chủ Quản lý văn bản?", new[] {
+                    "Các máy trạm sẽ không dùng được phần mềm cho tới khi bật lại.",
+                    "Dữ liệu sẽ được tự động sao lưu trước khi tắt." }, "Có", "Không", "power"))
+                BackupThenExit(ni);
+        });
+        // Windows tắt máy / khởi động lại / đăng xuất khi máy chủ đang chạy: sao lưu nhanh trước (không hiện bảng)
+        Microsoft.Win32.SystemEvents.SessionEnding += (s, e) =>
+        {
+            if (exiting) return;
+            exiting = true;
+            try { App.Log("Windows đang tắt: đã tự động sao lưu " + App.Backup()); } catch { }
+        };
+        ni.ContextMenuStrip = menu;
+        ni.MouseDoubleClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Launcher.Launch(url); };
+        TrayCleaner.Purge(dataDir);   // xóa biểu tượng "ma" của lần máy chủ bị ngắt đột ngột trước đó (Windows 10 và 11)
+        // Lỗi nặng làm máy chủ dừng ngang / tiến trình kết thúc: gỡ biểu tượng khỏi khay trước (tránh để lại biểu tượng "ma")
+        AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { ni.Visible = false; } catch { } };
+        AppDomain.CurrentDomain.ProcessExit += (s, e) => { try { ni.Visible = false; } catch { } };
+        ni.Visible = true;
+        TrayCleaner.Remember(dataDir, ni);
+        ni.ShowBalloonTip(6000, "Máy chủ Quản lý văn bản đang chạy",
+            (ips.Count > 0 ? "Máy trạm vào: " + string.Join(" , ", ips) + "\n" : "") + "Chuột phải biểu tượng này để xem thông tin hoặc tắt máy chủ.",
+            System.Windows.Forms.ToolTipIcon.Info);
+
+        string ngayBaoHan = "";
+        Action baoHan = () =>
+        {
+            if (DateTime.Now.Hour < 7 || ngayBaoHan == DateTime.Now.ToString("yyyy-MM-dd")) return;
+            ngayBaoHan = DateTime.Now.ToString("yyyy-MM-dd");
+            int[] k; try { k = App.DemHan(); } catch { return; }
+            if (k[0] + k[1] == 0) return;
+            ni.ShowBalloonTip(15000, "Văn bản cần xử lý gấp",
+                (k[0] > 0 ? k[0] + " văn bản đã QUÁ HẠN xử lý" : "") + (k[0] > 0 && k[1] > 0 ? "\n" : "") + (k[1] > 0 ? k[1] + " văn bản đến hạn xử lý hôm nay" : "") +
+                "\nBấm vào đây để mở phần mềm.", System.Windows.Forms.ToolTipIcon.Warning);
+        };
+        ni.BalloonTipClicked += (s, e) => { if (ni.BalloonTipTitle == "Văn bản cần xử lý gấp") Launcher.Launch(url); };
+        var hen = new System.Windows.Forms.Timer(); hen.Interval = 60 * 1000;   // lần đầu sau 1 phút (sau thông báo "đang chạy"), rồi 30 phút / lần
+        hen.Tick += (s, e) => { hen.Interval = 30 * 60 * 1000; baoHan(); };
+        hen.Start();
+
+        // Chạy thử: QLVB_THU_TAT=số giây -> tự "Tắt máy chủ" (bỏ qua hộp xác nhận) sau số giây đó
+        int thuTat;
+        if (int.TryParse(Environment.GetEnvironmentVariable("QLVB_THU_TAT"), out thuTat) && thuTat > 0)
+        {
+            var tt = new System.Windows.Forms.Timer(); tt.Interval = thuTat * 1000;
+            tt.Tick += (s, e) => { tt.Stop(); BackupThenExit(ni); };
+            tt.Start();
+        }
+        if (openApp) { try { Launcher.Launch(url); } catch (Exception ex) { Console.WriteLine("Không mở được cửa sổ phần mềm: " + ex.Message); } }
+        System.Windows.Forms.Application.Run();
+        ni.Visible = false;
+        ni.Dispose();
+    }
+
+    static void ShowLog(LogWriter log)
+    {
+        if (logForm != null && !logForm.IsDisposed) { logForm.WindowState = System.Windows.Forms.FormWindowState.Normal; logForm.Activate(); return; }
+        var f = new System.Windows.Forms.Form();
+        f.Text = "Máy chủ Quản lý văn bản – thông tin và nhật ký";
+        f.Width = 820; f.Height = 480; f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+        f.Icon = AppIcon(0);
+        var tb = new System.Windows.Forms.TextBox();
+        tb.Multiline = true; tb.ReadOnly = true; tb.WordWrap = false;
+        tb.ScrollBars = System.Windows.Forms.ScrollBars.Both; tb.Dock = System.Windows.Forms.DockStyle.Fill;
+        tb.Font = new System.Drawing.Font("Consolas", 10f); tb.BackColor = System.Drawing.Color.White;
+        f.Controls.Add(tb);
+        int seen = -1;
+        Action refresh = () =>
+        {
+            if (seen == log.Version) return;
+            seen = log.Version;
+            tb.Text = log.Text.Replace("\r\n", "\n").Replace("\n", "\r\n");
+            tb.SelectionStart = tb.TextLength; tb.ScrollToCaret();
+        };
+        var timer = new System.Windows.Forms.Timer(); timer.Interval = 1000; timer.Tick += (s, e) => refresh();
+        f.Shown += (s, e) => { refresh(); timer.Start(); };
+        f.FormClosed += (s, e) => { timer.Stop(); timer.Dispose(); logForm = null; };
+        logForm = f;
+        f.Show();
+    }
+}

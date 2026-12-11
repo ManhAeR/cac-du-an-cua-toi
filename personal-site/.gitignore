@@ -1,0 +1,7 @@
+# Tệp rác do hệ điều hành và trình soạn thảo tự tạo
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+*.tmp
+*.log

@@ -1,0 +1,18 @@
+# Dữ liệu thật của người dùng (CSDL, tệp đính kèm, sao lưu, nhật ký) – KHÔNG BAO GIỜ đẩy lên
+data/
+
+# Tệp chương trình: tạo lại bằng src\build.bat
+*.exe
+
+# Bản sao lưu tự tạo khi chạy cong-cu\vi-du\ap_dung.js
+cong-cu/vi-du/sao-luu/
+
+# Kết quả của công cụ graphify
+graphify-out/
+.graphifyignore
+
+# Tệp rác của Windows / Office
+Thumbs.db
+desktop.ini
+~$*
+*.tmp

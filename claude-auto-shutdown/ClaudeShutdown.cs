@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -303,8 +304,114 @@ static class Claude
 }
 
 // ---------------- Giao diện ----------------
+// TabControl ẩn dải tab gốc (TCM_ADJUSTRECT); chuyển tab bằng thanh NavButton ở đầu cửa sổ.
+class FlatTabs : TabControl
+{
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x1328 && !DesignMode) { m.Result = (IntPtr)1; return; }
+        base.WndProc(ref m);
+    }
+}
+
+// Khung bo góc có viền; các control con nằm trên nền BackColor của khung.
+class Card : FlowLayoutPanel
+{
+    public Color Edge = MainForm.Line;
+    public Card()
+    {
+        FlowDirection = FlowDirection.TopDown;
+        WrapContents = false;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(16, 12, 16, 12);
+        Margin = new Padding(0, 0, 0, 12);
+        BackColor = Color.White;
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(Parent != null ? Parent.BackColor : SystemColors.Control);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var p = MainForm.Round(new Rectangle(0, 0, Width - 1, Height - 1), (int)(8 * g.DpiX / 96)))
+        using (var b = new SolidBrush(BackColor))
+        using (var pen = new Pen(Edge))
+        {
+            g.FillPath(b, p);
+            g.DrawPath(pen, p);
+        }
+    }
+}
+
+// Một ô của thanh chuyển tab: ô đang chọn nền trắng, chữ đậm.
+class NavButton : Control
+{
+    public bool Selected;
+    bool hover;
+    readonly Image img;
+
+    public NavButton(string text, Image img)
+    {
+        Text = text;
+        this.img = img;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        Cursor = Cursors.Hand;
+        Margin = Padding.Empty;
+        AccessibleRole = AccessibleRole.PageTab;
+        AccessibleName = text;
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        float s = g.DpiX / 96;
+        g.Clear(Parent.BackColor);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        if (Selected || hover)
+            using (var p = MainForm.Round(new Rectangle(0, 0, Width - 1, Height - 1), (int)(6 * s)))
+            using (var b = new SolidBrush(Selected ? Color.White : Color.FromArgb(226, 229, 234)))
+            {
+                g.FillPath(b, p);
+                if (Selected) using (var pen = new Pen(MainForm.Line)) g.DrawPath(pen, p);
+            }
+        using (var f = new Font(Selected ? "Segoe UI Semibold" : "Segoe UI", Font.Size))
+        {
+            var flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+            var ts = TextRenderer.MeasureText(g, Text, f, Size.Empty, flags);
+            int gap = (int)(8 * s), iw = img != null ? img.Width : 0;
+            int x = (Width - iw - gap - ts.Width) / 2;
+            if (img != null) g.DrawImage(img, x, (Height - img.Height) / 2, img.Width, img.Height);
+            TextRenderer.DrawText(g, Text, f, new Point(x + iw + gap, (Height - ts.Height) / 2), Selected ? MainForm.Ink : MainForm.Muted, flags);
+        }
+    }
+}
+
 class MainForm : Form
 {
+    public static readonly Color Bg = Color.FromArgb(243, 244, 246), Line = Color.FromArgb(222, 226, 231),
+        Ink = Color.FromArgb(17, 24, 39), Muted = Color.FromArgb(100, 108, 120),
+        Accent = Color.FromArgb(37, 99, 235), AccentHover = Color.FromArgb(29, 78, 216),
+        AccentSoft = Color.FromArgb(239, 246, 255), AccentEdge = Color.FromArgb(191, 219, 254), AccentInk = Color.FromArgb(30, 64, 175);
+    const int ContentW = 548; // chiều rộng thẻ ở 96 DPI (ClientSize 580 trừ lề 16 hai bên)
+
+    public static GraphicsPath Round(Rectangle r, int rad)
+    {
+        int d = Math.Max(2, rad * 2);
+        var p = new GraphicsPath();
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
     readonly Timer tick = new Timer { Interval = 1000 };
     int tickCount;
 
@@ -334,17 +441,39 @@ class MainForm : Form
         Text = "Hẹn giờ tắt máy";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); // icon nhúng sẵn trong exe (app.ico, bộ Tabler Icons)
         Font = new Font("Segoe UI", 9.75f);
+        ForeColor = Ink;
+        BackColor = Bg;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(560, 470);
+        ClientSize = new Size(580, 610);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 6), ImageList = TabIcons() };
+        var tabs = new FlatTabs { Dock = DockStyle.Fill, ImageList = TabIcons() };
         tabs.TabPages.Add(BuildNormalTab());
         tabs.TabPages.Add(BuildClaudeTab());
         tabs.TabPages[0].ImageIndex = 0;
         tabs.TabPages[1].ImageIndex = 1;
+
+        // Thanh chuyển tab dạng segmented ở đầu cửa sổ.
+        var header = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
+        header.Paint += (s, e) => { using (var pen = new Pen(Line)) e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1); };
+        var seg = new Card { AutoSize = false, Location = new Point(16, 12), Size = new Size(ContentW, 40), Padding = new Padding(4), Margin = Padding.Empty,
+            FlowDirection = FlowDirection.LeftToRight, BackColor = Color.FromArgb(238, 240, 243), Edge = Color.FromArgb(238, 240, 243) };
+        var navs = new List<NavButton>();
+        var navText = new[] { "Hẹn giờ thông thường", "Dành cho Claude Code" }; // tên tab đầy đủ quá dài khi in đậm
+        for (int i = 0; i < tabs.TabPages.Count; i++)
+        {
+            int idx = i;
+            var nb = new NavButton(navText[i], tabs.ImageList.Images[i]) { Size = new Size((ContentW - 8) / 2, 32), Selected = i == 0, AccessibleDescription = tabs.TabPages[i].Text };
+            nb.Click += (s, e) => tabs.SelectedIndex = idx;
+            navs.Add(nb);
+            seg.Controls.Add(nb);
+        }
+        tabs.SelectedIndexChanged += (s, e) => { for (int i = 0; i < navs.Count; i++) { navs[i].Selected = i == tabs.SelectedIndex; navs[i].Invalidate(); } };
+        header.Controls.Add(seg);
+
         Controls.Add(tabs);
+        Controls.Add(header); // thêm sau cùng để được dock trước, tabs lấp phần còn lại
         ResumeLayout(false);
 
         tick.Tick += (s, e) => OnTick();
@@ -371,9 +500,21 @@ class MainForm : Form
         return MessageBox.Show(msg, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
     }
 
-    static FlowLayoutPanel Column()
+    static TabPage Page(string title, out FlowLayoutPanel col)
     {
-        return new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(14), AutoScroll = true };
+        var page = new TabPage(title) { BackColor = Bg, UseVisualStyleBackColor = false };
+        col = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(16), AutoScroll = true, BackColor = Bg };
+        page.Controls.Add(col);
+        return page;
+    }
+
+    // Thẻ rộng hết cột; title = null thì không có tiêu đề.
+    static Card CardOf(string title, params Control[] cs)
+    {
+        var c = new Card { MinimumSize = new Size(ContentW, 0), MaximumSize = new Size(ContentW, 0) };
+        if (title != null) c.Controls.Add(Title(title));
+        c.Controls.AddRange(cs);
+        return c;
     }
 
     static FlowLayoutPanel Row(params Control[] cs)
@@ -383,21 +524,59 @@ class MainForm : Form
         return r;
     }
 
-    static Label Text_(string t, bool bold = false)
+    static Label Text_(string t)
     {
-        var l = new Label { Text = t, AutoSize = true, Margin = new Padding(3, 7, 3, 3), MaximumSize = new Size(500, 0) };
-        if (bold) l.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+        return new Label { Text = t, AutoSize = true, Margin = new Padding(3, 7, 3, 3), MaximumSize = new Size(ContentW - 32, 0) };
+    }
+
+    static Label Hint(string t)
+    {
+        var l = Text_(t);
+        l.ForeColor = Muted;
+        return l;
+    }
+
+    static Label Title(string t)
+    {
+        var l = Text_(t);
+        l.Font = new Font("Segoe UI Semibold", 10.5f);
+        l.Margin = new Padding(3, 0, 3, 4);
+        return l;
+    }
+
+    // Nhãn trạng thái chữ lớn, nằm trong thẻ nền xanh nhạt.
+    static Label Status(string t, out Card card)
+    {
+        var l = Text_(t);
+        l.Font = new Font("Segoe UI Semibold", 12f);
+        l.ForeColor = AccentInk;
+        l.Margin = new Padding(3);
+        card = CardOf(null, l);
+        card.BackColor = AccentSoft;
+        card.Edge = AccentEdge;
         return l;
     }
 
     static NumericUpDown Num(int min, int max, int value)
     {
-        return new NumericUpDown { Minimum = min, Maximum = max, Value = value, Width = 64 };
+        return new NumericUpDown { Minimum = min, Maximum = max, Value = value, Width = 64, Margin = new Padding(3, 4, 3, 3) };
     }
 
-    static Button Btn(string t, EventHandler click)
+    static Button Btn(string t, EventHandler click, bool primary = false)
     {
-        var b = new Button { Text = t, AutoSize = true, Padding = new Padding(8, 2, 8, 2) };
+        var b = new Button { Text = t, AutoSize = true, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+            Padding = new Padding(12, 3, 12, 3), MinimumSize = new Size(0, 34), Margin = new Padding(0, 4, 8, 4) };
+        b.FlatAppearance.MouseOverBackColor = primary ? AccentHover : Bg;
+        b.FlatAppearance.MouseDownBackColor = primary ? AccentInk : Line;
+        if (primary) b.Font = new Font("Segoe UI Semibold", 9.75f);
+        EventHandler paint = (s, e) =>
+        {
+            b.BackColor = !primary ? Color.White : b.Enabled ? Accent : Color.FromArgb(191, 207, 240);
+            b.ForeColor = primary ? Color.White : Ink;
+            b.FlatAppearance.BorderColor = primary ? b.BackColor : Line;
+        };
+        paint(null, null);
+        b.EnabledChanged += paint;
         b.Click += click;
         return b;
     }
@@ -411,8 +590,8 @@ class MainForm : Form
     // ---------- Tab 1 ----------
     TabPage BuildNormalTab()
     {
-        var page = new TabPage("Hẹn giờ tắt máy thông thường");
-        var col = Column();
+        FlowLayoutPanel col;
+        var page = Page("Hẹn giờ tắt máy thông thường", out col);
         rbAfter = new RadioButton { Text = "Tắt máy sau", AutoSize = true, Checked = true, Margin = new Padding(3, 6, 3, 3) };
         rbAt = new RadioButton { Text = "Tắt máy vào lúc", AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
         nHours = Num(0, 999, 1);
@@ -424,15 +603,15 @@ class MainForm : Form
         // 2 nút nằm ở 2 hàng (2 container khác nhau) nên WinForms không tự gom nhóm: tự bỏ chọn nút kia.
         rbAfter.CheckedChanged += (s, e) => { if (rbAfter.Checked) rbAt.Checked = false; };
         rbAt.CheckedChanged += (s, e) => { if (rbAt.Checked) rbAfter.Checked = false; };
-        lblNormal = Text_("Chưa hẹn giờ.", true);
+        Card status;
+        lblNormal = Status("Chưa hẹn giờ.", out status);
 
-        col.Controls.Add(Text_("Chọn thời điểm tắt máy:"));
-        col.Controls.Add(Row(rbAfter, nHours, Text_("giờ"), nMinutes, Text_("phút")));
-        col.Controls.Add(Row(rbAt, dtAt, Text_("(nếu giờ này đã qua thì là ngày mai)")));
-        col.Controls.Add(Row(Btn("Bắt đầu hẹn giờ", StartNormal), Btn("Hủy hẹn giờ", (s, e) => CancelNormal())));
-        col.Controls.Add(lblNormal);
-        col.Controls.Add(Text_("Lịch tắt máy do Windows giữ, vẫn chạy kể cả khi bạn đóng app. Mở lại app và bấm \"Hủy hẹn giờ\" để hủy."));
-        page.Controls.Add(col);
+        col.Controls.Add(CardOf("Chọn thời điểm tắt máy",
+            Row(rbAfter, nHours, Text_("giờ"), nMinutes, Text_("phút")),
+            Row(rbAt, dtAt, Hint("(nếu giờ này đã qua thì là ngày mai)"))));
+        col.Controls.Add(Row(Btn("Bắt đầu hẹn giờ", StartNormal, true), Btn("Hủy hẹn giờ", (s, e) => CancelNormal())));
+        col.Controls.Add(status);
+        col.Controls.Add(Hint("Lịch tắt máy do Windows giữ, vẫn chạy kể cả khi bạn đóng app. Mở lại app và bấm \"Hủy hẹn giờ\" để hủy."));
         return page;
     }
 
@@ -468,21 +647,22 @@ class MainForm : Form
     // ---------- Tab 2 ----------
     TabPage BuildClaudeTab()
     {
-        var page = new TabPage("Hẹn giờ tắt máy dành cho Claude Code");
-        var col = Column();
-        page.Controls.Add(col);
+        FlowLayoutPanel col;
+        var page = Page("Hẹn giờ tắt máy dành cho Claude Code", out col);
         if (!Claude.IsInstalled())
         {
-            col.Controls.Add(Text_("Không tìm thấy Claude trên máy này.", true));
-            col.Controls.Add(Text_("Tính năng này chỉ dùng được khi máy đã cài Claude Code hoặc ứng dụng Claude. Bạn vẫn dùng được tab \"Hẹn giờ tắt máy thông thường\"."));
+            col.Controls.Add(CardOf("Không tìm thấy Claude trên máy này.",
+                Hint("Tính năng này chỉ dùng được khi máy đã cài Claude Code hoặc ứng dụng Claude. Bạn vẫn dùng được tab \"Hẹn giờ tắt máy thông thường\".")));
             return page;
         }
 
         lblHook = Text_("");
+        lblHook.Padding = new Padding(8, 3, 8, 3);
+        lblHook.Margin = new Padding(3, 8, 10, 3);
         nIdle = Num(1, 600, 2);
         cbWait = new CheckBox { Text = "Vẫn tắt khi Claude chờ bạn duyệt quyền quá", AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
         nWait = Num(1, 600, 15);
-        btnStart = Btn("Bắt đầu theo dõi", (s, e) => StartMonitor());
+        btnStart = Btn("Bắt đầu theo dõi", (s, e) => StartMonitor(), true);
         btnStop = Btn("Dừng theo dõi / Hủy tắt máy", (s, e) =>
         {
             bool pending = claudeShutdownAt != null;
@@ -490,19 +670,22 @@ class MainForm : Form
             StopMonitor(pending ? "Đã hủy tắt máy." : "Đã dừng theo dõi.");
         });
         btnStop.Enabled = false;
-        lblClaude = Text_("Chưa theo dõi.", true);
-        lvSessions = new ListView { View = View.Details, FullRowSelect = true, Size = new Size(510, 130), HeaderStyle = ColumnHeaderStyle.Nonclickable };
+        Card status;
+        lblClaude = Status("Chưa theo dõi.", out status);
+        lvSessions = new ListView { View = View.Details, FullRowSelect = true, Size = new Size(ContentW - 32, 112), HeaderStyle = ColumnHeaderStyle.Nonclickable,
+            BorderStyle = BorderStyle.None, Margin = new Padding(3, 2, 3, 0) };
         lvSessions.Columns.Add("Phiên", 140);
-        lvSessions.Columns.Add("Trạng thái", 200);
+        lvSessions.Columns.Add("Trạng thái", 220);
         lvSessions.Columns.Add("Cập nhật", 140);
 
-        col.Controls.Add(Text_("Tự tắt máy khi mọi phiên Claude Code đã xong việc."));
-        col.Controls.Add(Row(lblHook, Btn("Cài / cập nhật hook", (s, e) => SetHooks(true)), Btn("Gỡ hook", (s, e) => SetHooks(false))));
-        col.Controls.Add(Row(Text_("Tắt máy sau khi Claude xong việc"), nIdle, Text_("phút")));
-        col.Controls.Add(Row(cbWait, nWait, Text_("phút")));
+        col.Controls.Add(Hint("Tự tắt máy khi mọi phiên Claude Code đã xong việc."));
+        col.Controls.Add(CardOf("Cài đặt",
+            Row(lblHook, Btn("Cài / cập nhật hook", (s, e) => SetHooks(true)), Btn("Gỡ hook", (s, e) => SetHooks(false))),
+            Row(Text_("Tắt máy sau khi Claude xong việc"), nIdle, Text_("phút")),
+            Row(cbWait, nWait, Text_("phút"))));
         col.Controls.Add(Row(btnStart, btnStop));
-        col.Controls.Add(lblClaude);
-        col.Controls.Add(lvSessions);
+        col.Controls.Add(status);
+        col.Controls.Add(CardOf("Phiên Claude Code", lvSessions));
         RefreshHookLabel();
         return page;
     }
@@ -511,7 +694,8 @@ class MainForm : Form
     {
         int st = Claude.HookStatus();
         lblHook.Text = st == 2 ? "Hook: đã cài ✔" : st == 1 ? "Hook: bản cũ / vị trí cũ, cần cập nhật" : "Hook: chưa cài";
-        lblHook.ForeColor = st == 2 ? Color.DarkGreen : Color.DarkRed;
+        lblHook.ForeColor = st == 2 ? Color.FromArgb(22, 101, 52) : Color.FromArgb(153, 27, 27);
+        lblHook.BackColor = st == 2 ? Color.FromArgb(220, 252, 231) : Color.FromArgb(254, 226, 226);
     }
 
     void SetHooks(bool install)

@@ -1,3 +1,4 @@
 # Sản phẩm biên dịch: tạo lại bằng build.bat, phát hành qua GitHub Releases
 *.exe
 *.pdb
+graphify-out/

@@ -4059,7 +4059,13 @@ static class PdfText
     const long MAX_GIAI_NEN = 96L * 1024 * 1024;
     const int MAX_GIAY = 15, MAX_MA = 200000;
     [ThreadStatic] static long daGiaiNen, daDung;
-    [ThreadStatic] static Dictionary<int, Font> phongDaDoc;   // phông theo số đối tượng: đọc một lần cho cả tệp
+    [ThreadStatic] static Dictionary<int, Font> phongDaDoc, bangMaDaDoc;   // phông / bảng ToUnicode theo số đối tượng: đọc một lần cho cả tệp
+    [ThreadStatic] static int tongMa;   // tổng số mã đã ghi của mọi bảng ToUnicode trong tệp
+    const int MAX_TONG_MA = 1000000;
+    // Regex có hạn giờ: dữ liệu độc làm một lần so khớp chạy lâu thì dừng (bị bắt ở DocChuTep, ghi nhật ký)
+    static readonly TimeSpan HAN_REGEX = TimeSpan.FromSeconds(2);
+    static readonly Regex RE_BFCHAR = new Regex(@"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", RegexOptions.None, HAN_REGEX);
+    static readonly Regex RE_BFRANGE = new Regex(@"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]{0,4096}\])", RegexOptions.None, HAN_REGEX);
     const long MAX_DUNG = 64L * 1024 * 1024;   // tổng số ký tự dựng ra từ dữ liệu stream (nội dung trang, object stream)
     const int MAX_CMAP = 4 * 1024 * 1024;
     static void Tieu(long n)
@@ -4076,7 +4082,13 @@ static class PdfText
 
     public static string Extract(byte[] pdf)
     {
-        daGiaiNen = 0; daDung = 0; phongDaDoc = new Dictionary<int, Font>(); hetGio = DateTime.UtcNow.AddSeconds(MAX_GIAY);
+        daGiaiNen = 0; daDung = 0; tongMa = 0; hetGio = DateTime.UtcNow.AddSeconds(MAX_GIAY);
+        phongDaDoc = new Dictionary<int, Font>(); bangMaDaDoc = new Dictionary<int, Font>();
+        try { return DocTep(pdf); }
+        finally { phongDaDoc = bangMaDaDoc = null; }   // luồng nền dùng lại: không giữ bảng mã của tệp trước
+    }
+    static string DocTep(byte[] pdf)
+    {
         string s = L1.GetString(pdf);
         if (!s.StartsWith("%PDF") || Regex.IsMatch(s, @"/Encrypt\s")) return "";
         var objs = DocDoiTuong(s, pdf);
@@ -4243,7 +4255,9 @@ static class PdfText
         var f = new Font();
         Obj tu;
         int n = Ref(GiaTri(fd, "ToUnicode"));
-        if (n >= 0 && objs.TryGetValue(n, out tu) && tu.Data != null) DocCMap(L1.GetString(tu.Data), f);
+        Font daCo;
+        if (n >= 0 && bangMaDaDoc.TryGetValue(n, out daCo)) return daCo;   // nhiều phông dùng chung một bảng: dùng chung, không đọc lại
+        if (n >= 0 && objs.TryGetValue(n, out tu) && tu.Data != null) { DocCMap(L1.GetString(tu.Data), f); bangMaDaDoc[n] = f; }
         else if (Regex.IsMatch(fd ?? "", @"/Subtype\s*/Type0")) f.BoQua = true;   // phông CID không có bảng chữ: không đọc được
         return f;
     }
@@ -4256,23 +4270,24 @@ static class PdfText
         if (cs.Success) f.N = Math.Max(1, cs.Groups[1].Value.Length / 2);
         if (t.Length > MAX_CMAP) t = t.Substring(0, MAX_CMAP);   // bảng ToUnicode thật chỉ vài trăm KB
         foreach (string blk in Khoi(t, "beginbfchar", "endbfchar"))
-            foreach (Match m in Regex.Matches(blk, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>"))
-            { if (++ghi > MAX_MA) return; f.Map[Hex(m.Groups[1].Value)] = U16(m.Groups[2].Value); }
+            foreach (Match m in RE_BFCHAR.Matches(blk))
+            { if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return; f.Map[Hex(m.Groups[1].Value)] = U16(m.Groups[2].Value); }
         foreach (string blk in Khoi(t, "beginbfrange", "endbfrange"))
-            foreach (Match m in Regex.Matches(blk, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]*\])"))
+            foreach (Match m in RE_BFRANGE.Matches(blk))
             {
                 int lo = Hex(m.Groups[1].Value), hi = Math.Min(Hex(m.Groups[2].Value), lo + 65535);
                 string d = m.Groups[3].Value;
                 if (d[0] == '[')
                 {
                     var ds = Regex.Matches(d, @"<([0-9A-Fa-f]*)>");
-                    for (int c = lo; c <= hi && c - lo < ds.Count && ++ghi <= MAX_MA; c++) f.Map[c] = U16(ds[c - lo].Groups[1].Value);
+                    for (int c = lo; c <= hi && c - lo < ds.Count; c++) { if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return; f.Map[c] = U16(ds[c - lo].Groups[1].Value); }
+                    KiemGio();
                 }
                 else
                 {
                     string b = U16(d.Trim('<', '>'));
                     if (b.Length == 0) continue;
-                    for (int c = lo; c <= hi; c++) { if (++ghi > MAX_MA) return; f.Map[c] = b.Substring(0, b.Length - 1) + (char)(b[b.Length - 1] + (c - lo)); }
+                    for (int c = lo; c <= hi; c++) { if (++ghi > MAX_MA || ++tongMa > MAX_TONG_MA) return; f.Map[c] = b.Substring(0, b.Length - 1) + (char)(b[b.Length - 1] + (c - lo)); }
                     KiemGio();
                 }
             }

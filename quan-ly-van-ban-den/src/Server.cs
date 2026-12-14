@@ -4058,7 +4058,16 @@ static class PdfText
     // Giới hạn cho mỗi tệp (chống PDF độc làm treo / tràn bộ nhớ máy chủ): tổng dữ liệu giải nén, thời gian đọc, số mã trong bảng ToUnicode
     const long MAX_GIAI_NEN = 96L * 1024 * 1024;
     const int MAX_GIAY = 15, MAX_MA = 200000;
-    [ThreadStatic] static long daGiaiNen;
+    [ThreadStatic] static long daGiaiNen, daDung;
+    [ThreadStatic] static Dictionary<int, Font> phongDaDoc;   // phông theo số đối tượng: đọc một lần cho cả tệp
+    const long MAX_DUNG = 64L * 1024 * 1024;   // tổng số ký tự dựng ra từ dữ liệu stream (nội dung trang, object stream)
+    const int MAX_CMAP = 4 * 1024 * 1024;
+    static void Tieu(long n)
+    {
+        daDung += n;
+        if (daDung > MAX_DUNG) throw new InvalidDataException("dữ liệu trong tệp quá lớn, bỏ qua tệp");
+        KiemGio();
+    }
     [ThreadStatic] static DateTime hetGio;
     static void KiemGio() { if (DateTime.UtcNow > hetGio) throw new TimeoutException("đọc quá " + MAX_GIAY + " giây, bỏ qua tệp"); }
 
@@ -4067,7 +4076,7 @@ static class PdfText
 
     public static string Extract(byte[] pdf)
     {
-        daGiaiNen = 0; hetGio = DateTime.UtcNow.AddSeconds(MAX_GIAY);
+        daGiaiNen = 0; daDung = 0; phongDaDoc = new Dictionary<int, Font>(); hetGio = DateTime.UtcNow.AddSeconds(MAX_GIAY);
         string s = L1.GetString(pdf);
         if (!s.StartsWith("%PDF") || Regex.IsMatch(s, @"/Encrypt\s")) return "";
         var objs = DocDoiTuong(s, pdf);
@@ -4125,13 +4134,17 @@ static class PdfText
         foreach (var o in objs.Values.Where(x => x.Data != null && Regex.IsMatch(x.Dict, @"/Type\s*/ObjStm")).ToList())
         {
             int first = So(o.Dict, "First");
+            Tieu(o.Data.Length);
             string t = L1.GetString(o.Data);
             if (first <= 0 || first > t.Length) continue;
             var h = t.Substring(0, first).Split(new[] { ' ', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries).Select(x => { int v; int.TryParse(x, out v); return v; }).ToArray();
-            for (int i = 0; i + 1 < h.Length; i += 2)
+            for (int i = 0, truoc = -1; i + 1 < h.Length; i += 2)
             {
+                if (h[i + 1] <= truoc) break;   // vị trí phải tăng dần: không cho các đối tượng chồng lên nhau (nhân bộ nhớ)
+                truoc = h[i + 1];
                 int a = first + h[i + 1], b = i + 3 < h.Length ? first + h[i + 3] : t.Length;
-                if (a < t.Length && b > a && !objs.ContainsKey(h[i])) objs[h[i]] = new Obj { Dict = t.Substring(a, Math.Min(b, t.Length) - a) };
+                if (a < t.Length && b > a && !objs.ContainsKey(h[i]))
+                { int dai = Math.Min(b, t.Length) - a; Tieu(dai); objs[h[i]] = new Obj { Dict = t.Substring(a, dai) }; }
             }
         }
         return objs;
@@ -4208,15 +4221,19 @@ static class PdfText
             foreach (Match m in Regex.Matches(fd, @"/([^\s/\[\]<>()]+)\s+(\d+)\s+\d+\s+R"))
             {
                 Obj fo;
-                if (objs.TryGetValue(int.Parse(m.Groups[2].Value), out fo)) fonts[m.Groups[1].Value] = DocPhong(fo.Dict, objs);
+                int so = int.Parse(m.Groups[2].Value);
+                Font f;
+                if (!phongDaDoc.TryGetValue(so, out f) && objs.TryGetValue(so, out fo)) phongDaDoc[so] = f = DocPhong(fo.Dict, objs);
+                if (f != null) fonts[m.Groups[1].Value] = f;
             }
         string cv = GiaTri(page, "Contents");
         if (cv == null) return;
         var nd = new StringBuilder();
+        var daLay = new HashSet<int>();   // một stream được nhắc nhiều lần trong Contents: chỉ lấy một lần
         foreach (Match m in Regex.Matches(cv, @"(\d+)\s+\d+\s+R"))
         {
-            Obj o;
-            if (objs.TryGetValue(int.Parse(m.Groups[1].Value), out o) && o.Data != null) nd.Append(L1.GetString(o.Data)).Append('\n');
+            Obj o; int so = int.Parse(m.Groups[1].Value);
+            if (daLay.Add(so) && objs.TryGetValue(so, out o) && o.Data != null) { Tieu(o.Data.Length); nd.Append(L1.GetString(o.Data)).Append('\n'); }
         }
         DocNoiDung(nd.ToString(), fonts, sb);
     }
@@ -4237,11 +4254,12 @@ static class PdfText
         int ghi = 0;   // tổng số lần ghi mã (các khoảng trùng nhau không được vượt giới hạn)
         var cs = Regex.Match(t, @"begincodespacerange\s*<([0-9A-Fa-f]+)>");
         if (cs.Success) f.N = Math.Max(1, cs.Groups[1].Value.Length / 2);
-        foreach (Match blk in Regex.Matches(t, @"beginbfchar(.*?)endbfchar", RegexOptions.Singleline))
-            foreach (Match m in Regex.Matches(blk.Groups[1].Value, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>"))
+        if (t.Length > MAX_CMAP) t = t.Substring(0, MAX_CMAP);   // bảng ToUnicode thật chỉ vài trăm KB
+        foreach (string blk in Khoi(t, "beginbfchar", "endbfchar"))
+            foreach (Match m in Regex.Matches(blk, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>"))
             { if (++ghi > MAX_MA) return; f.Map[Hex(m.Groups[1].Value)] = U16(m.Groups[2].Value); }
-        foreach (Match blk in Regex.Matches(t, @"beginbfrange(.*?)endbfrange", RegexOptions.Singleline))
-            foreach (Match m in Regex.Matches(blk.Groups[1].Value, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]*\])"))
+        foreach (string blk in Khoi(t, "beginbfrange", "endbfrange"))
+            foreach (Match m in Regex.Matches(blk, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]*\])"))
             {
                 int lo = Hex(m.Groups[1].Value), hi = Math.Min(Hex(m.Groups[2].Value), lo + 65535);
                 string d = m.Groups[3].Value;
@@ -4258,6 +4276,20 @@ static class PdfText
                     KiemGio();
                 }
             }
+    }
+    // Các đoạn nằm giữa "đầu" … "cuối" (tìm tuần tự, không quay lui: tránh regex lười chạy bậc hai khi thiếu dấu kết thúc)
+    static IEnumerable<string> Khoi(string t, string dau, string cuoi)
+    {
+        int i = 0;
+        while (true)
+        {
+            int a = t.IndexOf(dau, i, StringComparison.Ordinal); if (a < 0) yield break;
+            a += dau.Length;
+            int b = t.IndexOf(cuoi, a, StringComparison.Ordinal); if (b < 0) yield break;
+            KiemGio();
+            yield return t.Substring(a, b - a);
+            i = b + cuoi.Length;
+        }
     }
     static string U16(string hex)
     {

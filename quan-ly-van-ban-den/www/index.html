@@ -1432,7 +1432,11 @@ $('#frmFileList').addEventListener('click', async e => {
   if (t.dataset.rmnew != null) { newFiles.splice(+t.dataset.rmnew, 1); renderFileList(); }
   if (t.dataset.rmold != null) {
     if (!await hoiXacNhan('Xóa tệp đính kèm này khỏi máy chủ?')) return;
-    try { await api('DELETE', '/api/files/' + t.dataset.rmold); editing.files = editing.files.filter(f => f.id != t.dataset.rmold); renderFileList(); reload(); }
+    try {
+      const r = await api('DELETE', '/api/files/' + t.dataset.rmold);
+      editing.files = editing.files.filter(f => f.id != t.dataset.rmold); renderFileList(); reload();
+      if (r && r.canhBao) thongBao('Đã gỡ tệp khỏi văn bản.\n' + r.canhBao, 'loi', 'Chưa xóa được tệp trên máy chủ');
+    }
     catch(err) { toast(err.message, true); }
   }
 });

@@ -241,7 +241,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                     ghi vào Nhật ký thao tác.
    Người nghỉ việc / chuyển công tác: Quản lý tài khoản → "Xem chi tiết" → tích "Khóa tài
    khoản" → "Lưu thông tin", hoặc bấm "Xóa tài khoản" để xóa hẳn. Văn bản và nhật ký do tài
-   khoản đó tạo vẫn được giữ nguyên.
+   khoản đó tạo vẫn được giữ nguyên. Khi xóa hẳn, ô "Đơn vị/người xử lý" của các văn bản đã giao
+   cho người đó ghi thành "<Họ tên> (đã xóa tài khoản)": tài khoản tạo sau dù trùng họ tên cũng
+   không tự thấy các văn bản này; muốn giao cho người mới thì sửa văn bản và chọn lại người xử lý.
    Đăng nhập sai 5 lần liên tiếp thì tài khoản bị tạm khóa 5 phút trên máy đó (máy khác vẫn
    đăng nhập tài khoản này bình thường – người khác cố ý nhập sai không khóa được bạn).
    Mỗi lần nhập sai, thông báo cho biết đã sai mấy lần và còn mấy lần thử, VD:

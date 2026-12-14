@@ -73,6 +73,16 @@ try {
   $vt = Phien; Check ((Api $vt POST '/api/login' @{ username = 'tst_vanthu_1'; password = $pw }).code -eq 200) 'văn thư đăng nhập'
   $cb = Phien; Check ((Api $cb POST '/api/login' @{ username = 'tst_canbo_1'; password = $pw }).code -eq 200) 'cán bộ đăng nhập'
   Check ((Api $cb GET '/api/users').code -eq 403) 'cán bộ xem danh sách tài khoản -> 403'
+  $r = Api $cb GET '/api/names'
+  $nm = @($r.json)
+  Check ($r.code -eq 200 -and ($nm | Where-Object { $_.fullname -eq 'Cán Bộ Thử' -and $_.role -eq 'canbo' }) -and $nm[0].role -eq 'canbo') 'GET /api/names: danh sách cán bộ đang hoạt động, cán bộ xếp trước'
+  Check (-not ($nm[0].PSObject.Properties.Name | Where-Object { $_ -in 'pwhash', 'salt', 'soDienThoai', 'email' })) 'GET /api/names không kèm mật khẩu / thông tin cá nhân'
+  Check ((Api $an GET '/api/names').code -eq 401) 'GET /api/names khi chưa đăng nhập -> 401'
+  $cbId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_canbo_1' }).id
+  Check ((Api $ad PUT "/api/users/$cbId" @{ active = 'abc' }).code -eq 400) 'trạng thái hoạt động không hợp lệ -> 400'
+  Check ((Api $ad GET "/api/users/$cbId").json.active -eq 1) 'tài khoản không bị khóa nhầm'
+  Check ((Api $vt POST '/api/backup/pick').code -eq 403) 'văn thư mở cửa sổ chọn bản sao lưu -> 403'
+  Check ((Api $vt POST '/api/backup/thu-muc').code -eq 403) 'văn thư mở thư mục sao lưu -> 403'
 
   Nhom 'Văn bản đến'
   $nam = (Get-Date).Year; $nay = (Get-Date).ToString('yyyy-MM-dd')
@@ -121,7 +131,9 @@ try {
   Check ((Api $cb DELETE "/api/y-kien/$ykCb").code -eq 200) 'cán bộ xóa ý kiến của mình'
   Check ((Api $ad DELETE "/api/y-kien/$ykVt").code -eq 200) 'quản trị viên xóa ý kiến bất kỳ'
   Check ((Api $ad POST "/api/docs/999999/y-kien" @{ noiDung = 'x' }).code -eq 404) 'văn bản không có -> 404'
-  [void](Api $vt POST "/api/docs/$id2/y-kien" @{ noiDung = 'sẽ bị xóa cùng văn bản' })
+  $r = Api $cb POST "/api/docs/$id1/y-kien" @{ khac = 'x' }
+  Check ($r.code -eq 400) "gửi ý kiến thiếu trường noiDung -> 400 (được $($r.code))"
+  $ykRac = @((Api $vt POST "/api/docs/$id2/y-kien" @{ noiDung = 'sẽ bị xóa cùng văn bản' }).json)[-1].id
   Nhom 'Thùng rác'
   $r = Api $ad DELETE "/api/docs/$id2"
   Check ($r.code -eq 200 -and $r.json.thungRac -eq $true) 'xóa lần 1: chuyển vào Thùng rác'
@@ -132,6 +144,7 @@ try {
   Check ((Api $vt GET "/api/docs/$id2").code -eq 404) 'văn thư mở văn bản trong Thùng rác -> 404'
   Check ((Api $ad GET "/api/docs/$id2").code -eq 200) 'quản trị viên vẫn xem được'
   Check ((Api $ad PUT "/api/docs/$id2" @{ ghiChu = 'x' }).code -eq 400) 'sửa văn bản trong Thùng rác -> 400'
+  Check ((Api $ad DELETE "/api/y-kien/$ykRac").code -eq 400) 'xóa ý kiến của văn bản trong Thùng rác -> 400'
   $r = Api $vt POST '/api/docs' @{ soDen = 2; ngayDen = $nay; soKyHieu = 'k'; coQuan = 'k'; trichYeu = 'k' }
   Check ($r.code -eq 409 -and $r.json.error -like '*Thùng rác*') 'số đến của văn bản trong Thùng rác vẫn giữ -> 409, có hướng dẫn'
   Check ((Api $vt POST "/api/docs/$id2/khoi-phuc").code -eq 404) 'văn thư khôi phục (không thấy văn bản trong Thùng rác) -> 404'
@@ -170,7 +183,20 @@ try {
   $r = Api $vt GET "/api/files/$fid"
   Check ($r.code -eq 200 -and $r.headers['Content-Disposition'] -like 'inline*') 'tải về PDF: mở xem trực tiếp'
   Check ((Api $cb DELETE "/api/files/$fid").code -eq 403) 'cán bộ xóa tệp người khác tải lên -> 403'
-  Check ((Api $vt DELETE "/api/files/$fid").code -eq 200) 'văn thư xóa tệp'
+  $r = Api $vt DELETE "/api/files/$fid"
+  Check ($r.code -eq 200 -and $null -eq $r.json.canhBao) 'văn thư xóa tệp (xóa được cả tệp trên đĩa, không cảnh báo)'
+  Check (@(Get-ChildItem (Join-Path $tmp 'data\files') -Recurse -File -Filter '*cong_van.pdf').Count -eq 0) 'tệp đã xóa không còn trong data\files'
+  $r = Tai $vt 'bao "cao" <A|B>.pdf'
+  Check ($r.code -eq 200 -and $r.json.name -eq 'bao _cao_ _A_B_.pdf') "tên tệp có ký tự cấm của Windows -> 200, đổi thành '_' (được $($r.code) $($r.json.name))"
+  [void](Api $vt DELETE "/api/files/$($r.json.id)")
+  Check ((Api $ad POST '/api/files/999999/thu-muc').code -eq 404) 'mở thư mục của tệp không có -> 404'
+  Check ((Api $an POST '/api/files/1/thu-muc').code -eq 401) 'mở thư mục tệp khi chưa đăng nhập -> 401'
+  $r = Api $vt POST '/api/docs' @{ soDen = 7; ngayDen = $nay; soKyHieu = '7/TM'; coQuan = 'Sở Thử'; trichYeu = 'Tệp không giao' }
+  $id7 = $r.json.id
+  $r = Invoke-WebRequest "$B/api/docs/$id7/files?name=rieng.pdf" -Method POST -WebSession $vt -Headers @{ 'X-VBD' = '1' } -Body ([Text.Encoding]::UTF8.GetBytes('x')) -ContentType 'application/octet-stream' -UseBasicParsing
+  $f7 = ($r.Content | ConvertFrom-Json).id
+  Check ((Api $cb POST "/api/files/$f7/thu-muc").code -eq 403) 'cán bộ mở thư mục tệp của văn bản không giao -> 403'
+  [void](Api $ad DELETE "/api/docs/$id7"); [void](Api $ad DELETE "/api/docs/$($id7)?tep=xoa")
 
   Nhom 'Đã xem'
   [void](Api $cb GET "/api/docs/$id1")
@@ -195,7 +221,12 @@ try {
   $ykXoa = @((Api $xs POST "/api/docs/$id1/y-kien" @{ noiDung = 'ý kiến của người sẽ bị xóa tài khoản' }).json)[-1].id
   $xid = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_xemthu_1' }).id
   [void](Api $ad DELETE "/api/users/$xid")
+  Check ((Api $ad GET "/api/docs/$id1").json.nguoiXL -like '*Người Xem Thử (đã xóa tài khoản)*') 'xóa tài khoản: văn bản đã giao ghi "(đã xóa tài khoản)" sau họ tên'
   [void](Api $ad POST '/api/users' @{ username = 'tst_xemthu_1'; fullname = 'Người Xem Thử'; password = $pw; role = 'canbo' })
+  $xs3 = Phien; [void](Api $xs3 POST '/api/login' @{ username = 'tst_xemthu_1'; password = $pw })
+  Check ((Api $xs3 GET "/api/docs/$id1").code -eq 403) 'tài khoản mới trùng họ tên người đã xóa KHÔNG tự thấy văn bản đã giao cho người cũ'
+  Check (@((Api $xs3 GET '/api/docs').json).Count -eq 0) 'danh sách văn bản của tài khoản mới đó rỗng'
+  [void](Api $ad PUT "/api/docs/$id1" @{ nguoiXL = "$xlCu, Người Xem Thử" })   # giao lại cho tài khoản mới
   $nx = @((Api $ad GET "/api/docs/$id1").json.xem) | Where-Object { $_.fullname -eq 'Người Xem Thử' }
   Check ($nx -and -not $nx.at) 'xóa tài khoản rồi tạo lại cùng tên đăng nhập: tài khoản mới chưa xem'
   $yk = @((Api $ad GET "/api/docs/$id1/y-kien").json) | Where-Object { $_.id -eq $ykXoa }

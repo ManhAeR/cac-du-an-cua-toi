@@ -875,7 +875,7 @@ static class App
                 if (m == "GET") return J(DsYKien(id));
                 if (m == "POST")
                 {
-                    string nd = S(r.Json()["noiDung"]).Trim();
+                    string nd = S(r.Json(), "noiDung").Trim();
                     if (nd.Length == 0) throw new HttpError(400, "Chưa nhập nội dung ý kiến");
                     if (nd.Length > 2000) throw new HttpError(400, "Ý kiến dài quá 2000 ký tự");
                     db.Exec("INSERT INTO y_kien(docId, at, username, noiDung) VALUES(?,?,?,?)", id, Now(), u["username"], nd);
@@ -914,6 +914,7 @@ static class App
             if (yk.Count == 0) throw new HttpError(404, "Không tìm thấy ý kiến (có thể đã bị xóa)");
             long docId = Convert.ToInt64(yk[0]["docId"]);
             EnsureDocAccess(u, docId);
+            if (DaXoa(docId)) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
             if ((string)u["role"] != "admin" && !string.Equals(S(yk[0]["username"]), S(u["username"]), StringComparison.OrdinalIgnoreCase))
                 throw new HttpError(403, "Chỉ người viết ý kiến hoặc quản trị viên được xóa ý kiến này");
             db.Exec("DELETE FROM y_kien WHERE id=?", id);
@@ -1246,7 +1247,14 @@ static class App
             var old = rows[0];
             string fn = b.ContainsKey("fullname") ? S(b, "fullname").Trim() : (string)old["fullname"];
             string role = asAdmin && b.ContainsKey("role") ? S(b, "role") : (string)old["role"];
-            long active = asAdmin && b.ContainsKey("active") ? (Convert.ToBoolean(b["active"]) ? 1 : 0) : (long)old["active"];
+            long active = (long)old["active"];
+            if (asAdmin && b.ContainsKey("active"))
+            {
+                object av = b["active"];
+                if (av is bool) active = (bool)av ? 1 : 0;
+                else if (av is int || av is long) active = Convert.ToInt64(av) != 0 ? 1 : 0;
+                else throw new HttpError(400, "Trạng thái hoạt động của tài khoản không hợp lệ");
+            }
             if (fn.Length == 0) throw new HttpError(400, "Chưa nhập họ tên");
             if (fn.Length > 100) throw new HttpError(400, "Họ tên quá dài (tối đa 100 ký tự)");
             if (!ROLES.Contains(role)) throw new HttpError(400, "Vai trò không hợp lệ");
@@ -1342,7 +1350,11 @@ static class App
             // Ý kiến của người bị xóa: ghi họ tên kèm "(đã xóa tài khoản)" thay cho tên đăng nhập -> tài khoản tạo sau trùng
             // tên đăng nhập không hiện là người viết và không xóa được (quản trị viên vẫn xóa được)
             db.Exec("UPDATE y_kien SET username=? WHERE username=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
-            Log(me, "Xóa tài khoản", null, u["username"] + " (" + u["fullname"] + ", " + u["role"] + ")");
+            // Quyền xem văn bản tính theo họ tên trong "Đơn vị/người xử lý": đổi họ tên của người bị xóa thành
+            // "<họ tên> (đã xóa tài khoản)" -> tài khoản tạo sau trùng họ tên không tự thấy văn bản đã giao cho người cũ
+            int n = RenameAssignee(S(u["fullname"]), S(u["fullname"]).Trim() + " (đã xóa tài khoản)", id, S(me["username"]));
+            Log(me, "Xóa tài khoản", null, u["username"] + " (" + u["fullname"] + ", " + u["role"] + ")" +
+                (n > 0 ? "; ghi \"(đã xóa tài khoản)\" vào " + n + " văn bản đã giao" : ""));
         }
         return Ok();
     }
@@ -1623,7 +1635,8 @@ static class App
             {
                 if (xoaTep)
                 {
-                    try { File.Delete(fp); RemoveEmptyDirs(fp); daXoa++; } catch { loi++; }
+                    try { File.Delete(fp); RemoveEmptyDirs(fp); daXoa++; }
+                    catch (Exception e) { loi++; Log("Không xóa được tệp đính kèm " + fp + ": " + e.Message); }
                 }
                 else giu.Add(fp.StartsWith(filesDir, StringComparison.OrdinalIgnoreCase) ? "data\\files\\" + fp.Substring(filesDir.Length).TrimStart('\\') : fp);
             }
@@ -1776,7 +1789,9 @@ static class App
 
     static string CleanName(string n)
     {
-        n = Path.GetFileName((n ?? "").Replace('/', '\\'));
+        // Không dùng Path.GetFileName: trên .NET Framework nó báo lỗi khi tên có " < > | (tệp từ máy không phải Windows)
+        n = (n ?? "").Replace('/', '\\');
+        n = n.Substring(n.LastIndexOf('\\') + 1);
         foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
         n = n.Trim();
         if (n.Length == 0) n = "tep-dinh-kem";
@@ -1792,16 +1807,30 @@ static class App
             throw new HttpError(400, "Không nhận tệp \"" + name + "\": tệp chương trình (" + Path.GetExtension(name).ToLowerInvariant() +
                 ") có thể chứa mã độc. Hãy đính kèm tệp văn bản (PDF, Word, Excel, ảnh) hoặc nén vào tệp .zip.");
         if (data.Length > MAX_FILE) throw new HttpError(413, "Tệp \"" + name + "\" quá lớn (tối đa " + (MAX_FILE / 1024 / 1024) + " MB)");
-        lock (db.Lock)
+        // Chỉ giữ khóa CSDL lúc cấp số thứ tự và lúc ghi dòng CSDL; ghi tệp (tới 100 MB) ra đĩa ngoài khóa
+        // để các yêu cầu khác không phải chờ. Số thứ tự cấp xong là của riêng tệp này (bộ đếm file_seq chỉ tăng).
+        DateTime now = DateTime.Now;
+        string rel;
+        lock (db.Lock) rel = AllocRelPath(now, name);
+        string full = Path.Combine(filesDir, rel);
+        try
         {
-            DateTime now = DateTime.Now;
-            string rel = AllocRelPath(now, name);
-            db.Exec("INSERT INTO files(docId,name,size,uploadedBy,uploadedAt,path) VALUES(?,?,?,?,?,?)",
-                    docId, name, data.Length, u["username"], now.ToString("yyyy-MM-dd HH:mm:ss"), rel);
-            long fid = db.LastId();
-            try { File.WriteAllBytes(Path.Combine(filesDir, rel), data); }
-            catch { db.Exec("DELETE FROM files WHERE id=?", fid); throw; }
-            return fid;
+            Directory.CreateDirectory(Path.GetDirectoryName(full));   // thư mục ngày có thể vừa bị dọn (xóa tệp cuối cùng trong ngày)
+            File.WriteAllBytes(full, data);
+            lock (db.Lock)
+            {
+                if (db.Scalar("SELECT 1 FROM docs WHERE id=? AND xoaLuc IS NULL", docId) == null)
+                    throw new HttpError(404, "Không tìm thấy văn bản (có thể vừa bị xóa)");
+                db.Exec("INSERT INTO files(docId,name,size,uploadedBy,uploadedAt,path) VALUES(?,?,?,?,?,?)",
+                        docId, name, data.Length, u["username"], now.ToString("yyyy-MM-dd HH:mm:ss"), rel);
+                return db.LastId();
+            }
+        }
+        catch
+        {
+            try { File.Delete(full); RemoveEmptyDirs(full); }
+            catch (Exception e) { Log("Không xóa được tệp tải lên dở " + full + ": " + e.Message); }
+            throw;
         }
     }
 
@@ -1840,10 +1869,17 @@ static class App
                 throw new HttpError(403, "Bạn chỉ được xóa tệp do chính mình tải lên");
             string path = FilePath(id);   // lấy đường dẫn trước khi xóa dòng CSDL
             db.Exec("DELETE FROM files WHERE id=?", id);
-            try { File.Delete(path); RemoveEmptyDirs(path); } catch { }
-            Log(u, "Xóa tệp", f["docId"], "Số đến " + f["soDen"] + "/" + f["nam"] + ": " + f["name"]);
+            string loi = null;
+            try { if (File.Exists(path)) File.Delete(path); RemoveEmptyDirs(path); }
+            catch (Exception e)
+            {
+                // Tệp đang mở ở chương trình khác / không có quyền: tệp còn lại trên đĩa -> ghi rõ để quản trị viên xử lý
+                loi = "Tệp vẫn còn trên máy chủ (" + path + ") vì không xóa được: " + e.Message;
+                Log("Không xóa được tệp đính kèm " + path + ": " + e.Message);
+            }
+            Log(u, "Xóa tệp", f["docId"], "Số đến " + f["soDen"] + "/" + f["nam"] + ": " + f["name"] + (loi != null ? " – " + loi : ""));
+            return J(new Dictionary<string, object> { { "ok", true }, { "canhBao", loi } });
         }
-        return Ok();
     }
 
     // ---------- Thông tin liên hệ (trang /lien-he/) ----------
@@ -2020,6 +2056,7 @@ static class App
             var old = BackupFiles().Where(f => giuFull == null || !string.Equals(Path.GetFullPath(f), giuFull, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(f => File.GetLastWriteTime(f)).Skip(30);
             foreach (var f in old) try { File.Delete(f); } catch { }
+            saoLuuLoi = null;   // vừa có bản sao lưu đạt (tự động hoặc bấm tay): bỏ cảnh báo lỗi sao lưu tự động cũ
             try { DongBoTep(); } catch (Exception e) { Log("Lỗi sao lưu tệp đính kèm: " + e.Message); }
             try { DongBoNoiThem(name); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
             return name;
@@ -2482,7 +2519,8 @@ static class App
         }
         else
         {
-            if (name.Length == 0 || name != Path.GetFileName(name)) throw new HttpError(400, "Chưa chọn bản sao lưu");
+            if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name == "." || name == "..")
+                throw new HttpError(400, "Chưa chọn bản sao lưu");
             file = Path.Combine(backupDir, name);
         }
         if (!File.Exists(file)) throw new HttpError(404, "Không tìm thấy tệp: " + Path.GetFileName(file));

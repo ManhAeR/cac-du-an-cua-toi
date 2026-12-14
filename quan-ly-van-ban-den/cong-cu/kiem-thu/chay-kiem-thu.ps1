@@ -71,8 +71,24 @@ try {
   Check ((Api $ad POST '/api/users' @{ username = 'tst_canbo_1'; fullname = 'Cán Bộ Thử'; password = $pw; role = 'canbo' }).code -eq 200) 'tạo tài khoản cán bộ'
   Check ((Api $ad POST '/api/users' @{ username = 'SaiCauTruc'; fullname = 'Y'; password = $pw; role = 'canbo' }).code -eq 400) 'tên đăng nhập sai cấu trúc -> 400'
   # Nhập danh sách tài khoản từ Excel: giao diện gọi POST /api/users từng dòng với mật khẩu mặc định 123456
-  Check ((Api $ad POST '/api/users' @{ username = 'tst_nhapds_1'; fullname = 'Người Nhập Danh Sách'; password = '123456'; role = 'vanthu'; toCongTac = 'Tổ Thử' }).code -eq 200) 'nhập danh sách: tạo tài khoản với mật khẩu mặc định 123456'
-  $nd = Phien; Check ((Api $nd POST '/api/login' @{ username = 'tst_nhapds_1'; password = '123456' }).code -eq 200) 'tài khoản nhập theo danh sách đăng nhập bằng 123456'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_nhapds_1'; fullname = 'Người Nhập Danh Sách'; password = '123456'; role = 'vanthu'; toCongTac = 'Tổ Thử'; phaiDoiMatKhau = $true }).code -eq 200) 'nhập danh sách: tạo tài khoản với mật khẩu mặc định 123456, phải đổi mật khẩu'
+  $nd = Phien; $r = Api $nd POST '/api/login' @{ username = 'tst_nhapds_1'; password = '123456' }
+  Check ($r.code -eq 200 -and $r.json.user.doiMk -eq $true) 'tài khoản nhập theo danh sách đăng nhập bằng 123456, được báo phải đổi mật khẩu'
+  Check ((Api $nd GET '/api/me').json.user.doiMk -eq $true) '/api/me báo phải đổi mật khẩu'
+  Check ((Api $nd GET '/api/docs').code -eq 403) 'chưa đổi mật khẩu mặc định: xem danh sách văn bản -> 403'
+  Check ((Api $nd GET '/api/names').code -eq 403) 'chưa đổi mật khẩu mặc định: các API khác -> 403'
+  Check ((Api $nd GET '/api/theme').code -eq 200) 'chưa đổi mật khẩu mặc định: vẫn đọc được giao diện'
+  Check ((Api $nd PUT '/api/theme' @{ s = @{} }).code -eq 403) 'chưa đổi mật khẩu mặc định: không sửa được giao diện mặc định'
+  # Lần đăng nhập đầu: tự cập nhật thông tin cá nhân được (trước khi đổi mật khẩu), nhưng không sửa tài khoản khác
+  $r = Api $nd PUT '/api/profile' @{ fullname = 'Người Nhập Danh Sách'; chucDanh = 'Chuyên viên'; soDienThoai = '0912345678' }
+  Check ($r.code -eq 200 -and (Api $nd GET '/api/profile').json.chucDanh -eq 'Chuyên viên') 'chưa đổi mật khẩu mặc định: tự cập nhật thông tin cá nhân được'
+  Check ((Api $nd PUT '/api/users/1' @{ fullname = 'X' }).code -eq 403) 'chưa đổi mật khẩu mặc định: không sửa được tài khoản khác'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_nhapqt_1'; fullname = 'Quản Trị Nhập'; password = '123456'; role = 'admin'; phaiDoiMatKhau = $true }).code -eq 400) 'không tạo Quản trị viên bằng mật khẩu mặc định -> 400'
+  Check ((Api $nd POST '/api/password' @{ old = '123456'; new = '123456' }).code -eq 400) 'mật khẩu mới trùng mật khẩu mặc định -> 400'
+  Check ((Api $nd POST '/api/password' @{ old = '123456'; new = $pw }).code -eq 200) 'đổi mật khẩu mặc định'
+  Check ((Api $nd GET '/api/me').json.user.doiMk -eq $false -and (Api $nd GET '/api/docs').code -eq 200) 'đổi xong: dùng phần mềm bình thường'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_taotay_1'; fullname = 'Tạo Tay Thử'; password = $pw; role = 'canbo' })
+  $tt = Phien; Check ((Api $tt POST '/api/login' @{ username = 'tst_taotay_1'; password = $pw }).json.user.doiMk -eq $false) 'tài khoản tạo từng người: không bắt đổi mật khẩu'
   Check ((Api $ad POST '/api/users' @{ username = 'tst_nhapds_2'; fullname = 'người nhập  danh sách'; password = '123456'; role = 'canbo' }).code -eq 409) 'nhập danh sách: họ tên trùng (khác hoa/thường, khoảng trắng) -> 409'
   Check ((Api $nd POST '/api/users' @{ username = 'tst_nhapds_3'; fullname = 'Z'; password = '123456'; role = 'canbo' }).code -eq 403) 'văn thư tạo tài khoản -> 403'
   $vt = Phien; Check ((Api $vt POST '/api/login' @{ username = 'tst_vanthu_1'; password = $pw }).code -eq 200) 'văn thư đăng nhập'
@@ -298,6 +314,8 @@ try {
   Check ((Api $cb PUT '/api/theme/me' @{ s = $th }).code -eq 200 -and $null -eq (Api $cb GET '/api/theme').json.me.s.style) 'giao diện cá nhân không có "Kiểu giao diện" (máy bản cũ) -> 200, không tự ghi Kiểu'
   $th.style = 'modern'
   Check ((Api $cb PUT '/api/theme/me' @{ s = $th }).code -eq 200 -and (Api $cb GET '/api/theme').json.me.s.style -eq 'modern') 'lưu Kiểu giao diện "Hiện đại"'
+  $th.style = 'bento'
+  Check ((Api $cb PUT '/api/theme/me' @{ s = $th }).code -eq 200 -and (Api $cb GET '/api/theme').json.me.s.style -eq 'bento') 'lưu Kiểu giao diện "Bento kính"'
   $th.style = 'la'
   Check ((Api $cb PUT '/api/theme/me' @{ s = $th }).code -eq 400) 'Kiểu giao diện không hợp lệ -> 400'
   Check ((Api $cb PUT '/api/theme/me' @{}).code -eq 200) 'về giao diện mặc định (cá nhân)'

@@ -125,7 +125,7 @@ tbody tr:hover{background:var(--thead)}
 dialog{border:none;border-radius:var(--radius-lg);padding:0;width:clamp(769px,96vw,1230px);max-width:none;box-shadow:0 20px 50px rgba(0,0,0,.3);background:var(--card);color:var(--text)}
 dialog.small{width:min(420px,96vw);max-width:calc(100% - 6px - 2em)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
-.notice-dlg .dlg-b{display:flex;align-items:center;gap:14px;font-size:15px}
+.notice-dlg .dlg-b{display:flex;align-items:center;gap:14px;font-size:calc(var(--fs,15px)*1.071)}
 .notice-dlg .nt-ico{flex:0 0 40px;height:40px;display:flex;align-items:center;justify-content:center}
 .notice-dlg .nt-ico img{width:40px;height:40px}
 .notice-dlg.is-ok .dlg-h{color:#16a34a}.notice-dlg.is-err .dlg-h{color:var(--bad)}
@@ -151,8 +151,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .footer-inner{max-width:var(--maxw);margin:0 auto;padding:8px 20px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 16px;font-size:.95em}
 .footer-copy{justify-self:start}
 .footer-clock{text-align:center;line-height:1.35}
-.clock-now{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.clock-note{font-size:13px;font-style:italic;opacity:.85}
+.clock-now{font-size:calc(var(--fs,15px)*1.071);font-weight:700;font-variant-numeric:tabular-nums}
+.clock-note{font-size:calc(var(--fs,15px)*0.929);font-style:italic;opacity:.85}
 .footer-links{display:flex;gap:20px;flex-wrap:wrap;justify-self:end}
 @media(max-width:1000px){.footer-inner{grid-template-columns:1fr;justify-items:center;text-align:center}.footer-copy,.footer-links{justify-self:center}.footer-clock{order:-1}}
 .footer-links a,.footer-links button{color:#fde7b0;text-decoration:none;background:none;border:none;padding:0;font:inherit;cursor:pointer}
@@ -327,6 +327,8 @@ input,select,textarea,.isel-btn,.flt-chk{transition:border-color var(--ease),box
 :root .stat{transition:box-shadow var(--ease),transform var(--ease)}   /* vạch màu trên mỗi ô giữ nguyên (đặt trong JS) */
 :root .stat:hover{box-shadow:var(--sh-2);transform:translateY(-1px)}
 :root .stat b{font-weight:700;letter-spacing:-.5px}
+/* Nhãn ô thống kê và tiêu đề cột bảng: chữ khít hơn chút cho đỡ bị rút gọn "…" */
+:root :is(.stat span,.tablewrap th){letter-spacing:-.03em}
 :root .note{border-left:3px solid var(--pri);border-radius:var(--radius)}
 /* Ô thông tin trong Chi tiết văn bản: nền xám rất nhạt để tách với nền hộp thoại */
 :root .detail .vf{background:var(--thead)}
@@ -363,7 +365,7 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 /* Màu chủ đạo đang dùng: vòng viền đậm + dấu ✓ ở giữa */
 .swatch{position:relative}
 .swatch.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text);transform:scale(1.08)}
-.swatch.on::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.swatch.on::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:calc(var(--fs,15px)*1.143);text-shadow:0 1px 2px rgba(0,0,0,.45)}
 
 /* Thanh cuộn mảnh, bo tròn */
 *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}
@@ -481,3 +483,114 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 :root[data-hieu-ung=tat] dialog::backdrop{backdrop-filter:none}
 :root[data-hieu-ung=tat] :is(.site-header,.site-footer){backdrop-filter:none!important}
 :root[data-hieu-ung=tat][data-style=modern][data-header=light] :is(.site-header,.site-footer){--glass:#fff}
+
+/* =====================================================================
+   KIỂU "BENTO KÍNH" (Kiểu giao diện → Bento kính; theme.js đặt data-bento, dùng chung luật của kiểu Hiện đại)
+   Lưới ô bo tròn lớn bằng kính mờ, viền 1px, quầng sáng chạy theo con trỏ (--mx/--my do theme.js đặt);
+   nền tối sâu có lưới kỹ thuật và các dải sáng xanh dương / chàm / ngọc lục bảo; chế độ Sáng là nền trắng ngà.
+   Chữ: Plus Jakarta Sans cho nội dung, JetBrains Mono cho nhãn (đi kèm phần mềm: assets/fonts/PlusJakartaSans,
+   assets/fonts/JetBrainsMono – bản biến thiên độ đậm của Google Fonts, đủ dấu tiếng Việt, giấy phép SIL OFL – xem OFL.txt
+   trong từng thư mục). Không lấy từ Internet.
+   ===================================================================== */
+@font-face{font-family:"Plus Jakarta Sans";src:url("/assets/fonts/PlusJakartaSans/PlusJakartaSans.ttf") format("truetype");font-weight:200 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Plus Jakarta Sans";src:url("/assets/fonts/PlusJakartaSans/PlusJakartaSans-Italic.ttf") format("truetype");font-weight:200 800;font-style:italic;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url("/assets/fonts/JetBrainsMono/JetBrainsMono.ttf") format("truetype");font-weight:100 800;font-style:normal;font-display:swap}
+:root[data-bento] body{font-family:"Plus Jakarta Sans","Be Vietnam Pro",Roboto,"Segoe UI",Arial,sans-serif}
+:root[data-bento]{
+  --bg:#f8fafc; --card:#fff; --input:#fff; --text:#0f172a; --muted:#64748b;
+  --line:rgba(15,23,42,.09); --thead:rgba(15,23,42,.03); --hover:rgba(56,189,248,.09); --chip:#eef2f7;
+  --grad:linear-gradient(120deg,#0ea5e9,#6366f1);
+  --glass:rgba(255,255,255,.7); --o-kinh:rgba(255,255,255,.62);
+  --spot:rgba(56,189,248,.14); --luoi:rgba(15,23,42,.045);
+  --sh-card:0 1px 2px rgba(15,23,42,.04),0 18px 40px -24px rgba(15,23,42,.25);
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace;
+  --aurora-1:rgba(56,189,248,.18); --aurora-2:rgba(129,140,248,.16); --aurora-3:rgba(52,211,153,.12);
+}
+:root[data-bento][data-mode=dark]{
+  --bg:#07090f; --card:#0d1119; --input:#0b0f17; --text:#e6edf7; --muted:#8c98ad;
+  --line:rgba(255,255,255,.08); --thead:rgba(255,255,255,.03); --hover:rgba(56,189,248,.08); --chip:rgba(255,255,255,.06);
+  --glass:rgba(10,13,20,.62); --o-kinh:rgba(255,255,255,.035);
+  --spot:rgba(56,189,248,.11); --luoi:rgba(255,255,255,.035);
+  --sh-card:0 1px 0 rgba(255,255,255,.04) inset,0 20px 44px -26px rgba(0,0,0,.9);
+  --aurora-1:rgba(56,189,248,.16); --aurora-2:rgba(129,140,248,.15); --aurora-3:rgba(52,211,153,.10);
+}
+/* Nền: dải sáng loang (aurora) + lưới kỹ thuật mờ */
+:root[data-bento] body::before{
+  background:radial-gradient(44vmax 32vmax at 10% -4%,var(--aurora-1),transparent 62%),
+    radial-gradient(38vmax 30vmax at 92% 8%,var(--aurora-2),transparent 62%),
+    radial-gradient(46vmax 34vmax at 55% 108%,var(--aurora-3),transparent 62%),
+    linear-gradient(var(--luoi) 1px,transparent 1px) 0 0/44px 44px,
+    linear-gradient(90deg,var(--luoi) 1px,transparent 1px) 0 0/44px 44px,var(--bg)}
+
+/* Ô bento: kính mờ, viền mảnh, bo tròn lớn, quầng sáng theo con trỏ */
+:root[data-bento] :is(.card,.tablewrap,.stat,.filters,.tk-card,.yk-box,.ls-box,.ubox,.auth form,details.faq,.steps li,.detail .vf){
+  border:1px solid var(--line);border-radius:calc(var(--radius) + 18px);
+  background:radial-gradient(420px circle at var(--mx,-999px) var(--my,-999px),var(--spot),transparent 62%),var(--o-kinh);
+  backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:var(--sh-card)}
+/* Ô có danh sách bật lên (ô chọn isel, chọn ngày, ô chọn nhiều, menu): KHÔNG làm mờ phía sau. backdrop-filter biến ô thành
+   khung chứa của phần tử position:fixed bên trong và tạo lớp xếp chồng riêng -> danh sách bị lệch chỗ và bị bảng phía sau che */
+:root[data-bento] :is(.card,.tablewrap,.filters,.tk-card,.yk-box,.ls-box,.ubox,.auth form,details.faq,.steps li,.detail .vf):has(.isel-list,.isel,.dp-pop,.picker-box,.menu-list,input[type=date]){
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+:root[data-bento] .stat{border-top-width:1px;transition:transform .18s ease-out,border-color var(--ease);will-change:transform}
+:root[data-bento] .stat:hover{border-color:color-mix(in srgb,#38bdf8 45%,var(--line))}
+:root[data-bento] .stat b{font-weight:800;letter-spacing:-.03em}
+/* Nhãn kiểu kỹ thuật: phông đơn cách, chữ hoa giãn cách */
+:root[data-bento] .stat span,:root[data-bento] th{--th-letter:-.04em;font-family:var(--mono);text-transform:uppercase;letter-spacing:-.04em;font-size:.76em;font-weight:500}
+:root[data-bento] :is(code,kbd){font-family:var(--mono)}
+/* Tên cột bảng văn bản ở trang chủ: 14px ở cỡ chữ "Vừa" (15px), to/nhỏ theo lựa chọn Cỡ chữ */
+:root[data-bento] #docTable th{font-size:calc(var(--fs) * 14 / 15)}
+:root[data-bento] .tablewrap thead th{background:var(--thead)}
+:root[data-bento] .tablewrap tbody tr:hover > td{background:var(--hover)}
+
+/* Thanh tiêu đề: viên kính nổi; chân trang kính */
+:root[data-bento] .site-header{border-radius:999px;margin:12px 16px 0;padding-left:18px;padding-right:10px}
+:root[data-bento][data-header=light] :is(.site-header,.site-footer){backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+:root[data-bento][data-mode=dark] :is(.site-header,.site-footer){
+  --card:#0d1119;--line:rgba(255,255,255,.08);--text:#e6edf7;--muted:#8c98ad;--input:rgba(255,255,255,.04);--hover:rgba(255,255,255,.07);
+  --pri-soft:rgba(56,189,248,.12);--pri-ink:#7dd3fc;--glass:rgba(10,13,20,.62);--chip:rgba(255,255,255,.05)}
+:root[data-bento] .site-header h1{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* Nút chính, hộp thoại, ô nhập */
+:root[data-bento] :is(button.pri,.btn.pri){background:var(--grad);box-shadow:0 10px 24px -10px rgba(14,165,233,.7)}
+:root[data-bento] :is(button.pri,.btn.pri):hover:not(:disabled){background:var(--grad);box-shadow:0 16px 30px -12px rgba(99,102,241,.75)}
+:root[data-bento] :is(input,select,textarea,.isel-btn,.picker-box):focus{border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.22);outline:0}
+:root[data-bento] dialog{border-radius:calc(var(--radius) + 20px);background:color-mix(in srgb,var(--card) 92%,transparent);
+  backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3)}
+:root[data-bento] dialog::backdrop{background:rgba(3,6,12,.55)}
+
+/* Phần đầu trang Giới thiệu / Liên hệ (.hero): ô kính lớn có dải sáng aurora và lưới mờ, tiêu đề chữ chuyển màu */
+:root[data-bento] .hero{position:relative;overflow:hidden;isolation:isolate;color:var(--text);
+  border:1px solid var(--line);border-radius:calc(var(--radius) + 18px);box-shadow:var(--sh-card);
+  background:radial-gradient(420px circle at var(--mx,-999px) var(--my,-999px),var(--spot),transparent 62%),
+    radial-gradient(55% 140% at 0% 0%,rgba(56,189,248,.30),transparent 65%),
+    radial-gradient(50% 140% at 100% 0%,rgba(129,140,248,.28),transparent 65%),
+    radial-gradient(60% 120% at 65% 140%,rgba(52,211,153,.20),transparent 65%),var(--o-kinh);
+  backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3)}
+:root[data-bento] .hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(var(--luoi) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--luoi) 1px,transparent 1px) 0 0/32px 32px;
+  -webkit-mask:linear-gradient(100deg,#000,transparent 75%);mask:linear-gradient(100deg,#000,transparent 75%)}
+:root[data-bento] .hero::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399)}
+:root[data-bento] .hero h2{text-transform:none;letter-spacing:-.02em;font-weight:800;color:transparent;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text}
+:root[data-bento] .hero-ico{background:var(--grad)}
+:root[data-bento] .hero p{color:var(--muted);opacity:1}
+:root[data-bento] .hero .btn{background:var(--grad);color:#fff;border-color:transparent}
+:root[data-bento] .hero .btn:hover{background:var(--grad);filter:brightness(1.08)}
+
+/* Tiêu đề mục (Giới thiệu / Liên hệ): bỏ gạch xanh đặc, thay bằng đường mảnh mờ dần + vạch sáng chuyển màu */
+:root[data-bento] .section-title{color:var(--text);text-transform:none;font-size:1.3em;font-weight:800;letter-spacing:-.015em;
+  border-bottom:0;background:linear-gradient(90deg,var(--line),transparent 85%) left bottom/100% 1px no-repeat}
+:root[data-bento] .section-title::after{bottom:0;width:72px;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399);box-shadow:0 0 12px rgba(56,189,248,.55)}
+
+/* Thanh tiến trình cuộn trang siêu mảnh ở mép trên */
+.bento-cuon{display:none}
+:root[data-bento] .bento-cuon{display:block;position:fixed;left:0;right:0;top:0;height:2px;z-index:200;pointer-events:none;
+  background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399);transform-origin:0 50%;transform:scaleX(0)}
+@media print{.bento-cuon{display:none!important}}
+@media (prefers-reduced-motion:reduce){:root[data-bento] .stat{transition:none}}
+/* Máy yếu (thuHieuUng): bỏ làm mờ phía sau các ô, dùng nền đặc */
+:root[data-hieu-ung=tat][data-bento] :is(.hero,.card,.tablewrap,.stat,.filters,.tk-card,.yk-box,.ls-box,.ubox,.auth form,details.faq,.steps li,.detail .vf,dialog){
+  backdrop-filter:none;-webkit-backdrop-filter:none;--o-kinh:var(--card)}
+:root[data-hieu-ung=tat][data-bento] :is(.site-header,.site-footer){--glass:var(--card)}

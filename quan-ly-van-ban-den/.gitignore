@@ -8,9 +8,6 @@ data/
 che-do.txt
 dia-chi-may-chu.txt
 
-# Bản sao lưu tự tạo khi chạy cong-cu\vi-du\ap_dung.js
-cong-cu/vi-du/sao-luu/
-
 # Kết quả của công cụ graphify
 graphify-out/
 .graphifyignore

@@ -69,6 +69,7 @@ else if (!location.pathname.startsWith('/khung/')) {
         <a href="/gioi-thieu/"><img class="ico" src="/assets/icons/info-circle.svg" alt="">Giới thiệu</a>
         <a href="/lien-he/"><img class="ico" src="/assets/icons/phone-call.svg" alt="">Liên hệ</a>
         <button type="button" data-theme-open><img class="ico" src="/assets/icons/palette.svg" alt="">Giao diện</button>
+        <a href="/moi-ca-phe/"><img class="ico" src="/assets/icons/coffee.svg" alt="">Mời cà phê</a>
       </div>
     </div>`;
 
@@ -108,7 +109,11 @@ else if (!location.pathname.startsWith('/khung/')) {
   window.iconHtml = (n, c) => c ? `<span class="ico" style="--i:url(/assets/icons/${n}.svg);--c:${c}" aria-hidden="true"></span>` : `<img class="ico" src="/assets/icons/${n}.svg" alt="">`;
   window.iconHoa = s => String(s ?? '')
     .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-    .replace(ICON_RE, (m, e) => iconHtml(ICON_EMOJI[e]));
+    .replace(ICON_RE, (m, e) => iconHtml(ICON_EMOJI[e]))
+    .replace(/\u0002(.*?)\u0003/g, '<b>$1</b>');   // chữ đã đánh dấu bằng dam() -> in đậm (đã thoát HTML ở trên nên an toàn)
+  // dam('Có **3** văn bản'): **chữ** -> in đậm trong hoiXacNhan / thongBao / toast. Chỉ bọc chuỗi do phần mềm viết,
+  // để dữ liệu người dùng có "**" vẫn hiện nguyên văn
+  window.dam = s => String(s ?? '').replace(/\*\*(.+?)\*\*/g, '\u0002$1\u0003');
 
   // ---- Icon cho các nút chỉ có chữ: tự gắn theo đúng chữ trên nút, kể cả nút tạo sau / đổi chữ sau ----
   // Có / Đồng ý (tích xanh), Không / Hủy (✕ đỏ), Đóng (✕ xanh)… Nút riêng có thể ghi data-ico="tên icon".
@@ -228,15 +233,17 @@ else if (!location.pathname.startsWith('/khung/')) {
   setInterval(() => { if (!document.hidden) window.capNhatTieuDe(); }, 60000);
 
   // ---- Các lựa chọn cài đặt ----
-  // Phiên bản bảng màu: tăng số này khi đổi màu mặc định để mọi máy chuyển sang màu mới
-  const PALETTE_VERSION = 3;
-  const DEFAULTS = { pri: '#15803d', style: 'modern', mode: 'auto', fs: '14', width: 'none', density: 'normal',
+  // Phiên bản giao diện gốc: tăng số này khi đổi màu / kiểu mặc định để mọi máy chuyển sang mặc định mới
+  // (4: kiểu mặc định đổi từ Hiện đại sang Bento kính)
+  const PALETTE_VERSION = 4;
+  const DEFAULTS = { pri: '#15803d', style: 'bento', mode: 'auto', fs: '14', width: 'none', density: 'normal',
                      radius: '6', header: 'light', sticky: 'off', footer: 'fixed' };
   const PRESETS = [['Xanh lá (mặc định)', '#15803d'], ['Đỏ Công an', '#ba0c2f'], ['Đỏ thẫm', '#8b0a1f'], ['Xanh dương', '#1d4ed8'],
                    ['Xanh ngọc', '#0f766e'], ['Cam', '#c2410c'], ['Tím', '#6d28d9'], ['Xám than', '#374151']];
   const OPTIONS = {
     // Kiểu Hiện đại: thanh tiêu đề dạng viên nổi chuyển màu, khung bo tròn có bóng, nền có vầng màu (theme.css cuối tệp)
-    style:   ['Kiểu giao diện',    [['classic', 'Cổ điển'], ['modern', 'Hiện đại']]],
+    // Kiểu Bento kính: dựa trên Hiện đại + lưới ô kính mờ, nền tối sâu có lưới kỹ thuật và dải sáng (theme.css, phần "Bento kính")
+    style:   ['Kiểu giao diện',    [['classic', 'Cổ điển'], ['modern', 'Hiện đại'], ['bento', 'Bento kính']]],
     mode:    ['Chế độ màu',        [['light', '<img class="ico" src="/assets/icons/sun.svg" alt="">Sáng'], ['dark', '<img class="ico" src="/assets/icons/moon.svg" alt="">Tối'], ['auto', 'Theo máy tính']]],
     fs:      ['Cỡ chữ',            [['13', 'Nhỏ'], ['14', 'Vừa'], ['16', 'Lớn'], ['18', 'Rất lớn']]],
     // Độ rộng cửa sổ: Vừa màn hình (mặc định) / Hẹp = cửa sổ app thu còn 50%; nội dung luôn giãn theo cửa sổ
@@ -263,7 +270,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     try {
       const saved = docTam();
       if ((saved.md || '') !== md.t) return macDinh();     // quản trị viên đã đổi giao diện mặc định
-      if (saved.v !== PALETTE_VERSION) delete saved.pri;   // bảng màu mặc định đã đổi -> dùng màu mới
+      if (saved.v !== PALETTE_VERSION) { delete saved.pri; delete saved.style; }   // giao diện gốc đã đổi -> dùng màu, kiểu mới
       delete saved.v; delete saved.md; delete saved.u;
       return chuan(Object.assign(macDinh(), saved));
     }
@@ -286,8 +293,10 @@ else if (!location.pathname.startsWith('/khung/')) {
   function apply(s) {
     const root = document.documentElement, st = root.style, dark = isDark(s);
     root.dataset.mode = dark ? 'dark' : 'light';
-    root.dataset.header = s.header;
-    root.dataset.style = s.style === 'modern' ? 'modern' : 'classic';
+    const bento = s.style === 'bento';
+    root.dataset.header = bento ? 'light' : s.header;   // Bento: thanh tiêu đề / chân trang luôn là kính (không theo lựa chọn Nền)
+    root.dataset.style = s.style === 'modern' || bento ? 'modern' : 'classic';
+    root.toggleAttribute('data-bento', bento);
     root.dataset.footer = 'fixed';   // chân trang luôn ở dưới cùng (bỏ lựa chọn Chân trang; giá trị đã lưu của bản cũ bỏ qua)
     root.dataset.width = s.width;
     st.setProperty('--pri', s.pri);
@@ -298,7 +307,9 @@ else if (!location.pathname.startsWith('/khung/')) {
     // bản sáng của 2 màu trên: thanh tiêu đề / chân trang "Nền sáng" vẫn nền trắng khi bật chế độ tối
     st.setProperty('--pri-soft-l', mix(s.pri, '#ffffff', 0.9));
     st.setProperty('--pri-ink-l',  mix(s.pri, '#000000', 0.3));
-    st.setProperty('--fs', s.fs + 'px');
+    // Cỡ chữ thực tế lớn hơn giá trị lưu 1px (Nhỏ 14, Vừa 15, Lớn 17, Rất lớn 19): tăng cỡ chữ toàn phần mềm mà không đổi
+    // giá trị đã lưu của từng máy / tài khoản và giá trị máy chủ kiểm tra (13/14/16/18)
+    st.setProperty('--fs', (+s.fs + 1) + 'px');
     st.setProperty('--maxw', 'none');   // nội dung luôn giãn theo bề ngang cửa sổ; "Hẹp" là thu hẹp chính cửa sổ (doiCuaSo)
     st.setProperty('--pad', { compact: '4px', normal: '8px', relaxed: '12px' }[s.density] || '8px');
     st.setProperty('--radius', s.radius + 'px');
@@ -699,6 +710,34 @@ else if (!location.pathname.startsWith('/khung/')) {
     const batDau = () => setTimeout(chayThuHieuUng, 800);   // chờ trang tải xong cho đỡ nặng, kết quả đo chính xác hơn
     if (document.readyState === 'complete') batDau(); else window.addEventListener('load', batDau, { once: true });
   }
+
+  // ---- Kiểu Bento kính: quầng sáng theo con trỏ trên các ô, ô thống kê nghiêng nhẹ 3D, thanh tiến trình cuộn ở mép trên ----
+  const O_BENTO = '.hero,.card,.tablewrap,.stat,.filters,.tk-card,.yk-box,.ls-box,.ubox,.auth form,details.faq,.steps li,.detail .vf';
+  const benTo = () => document.documentElement.hasAttribute('data-bento');
+  const itChuyenDong = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let oSang = null;
+  document.addEventListener('pointermove', e => {
+    if (!benTo() || e.pointerType === 'touch') return;
+    const o = e.target.closest && e.target.closest(O_BENTO);
+    if (oSang && oSang !== o) { oSang.style.removeProperty('--mx'); oSang.style.removeProperty('--my'); oSang.style.removeProperty('transform'); }
+    oSang = o;
+    if (!o) return;
+    const r = o.getBoundingClientRect();
+    o.style.setProperty('--mx', (e.clientX - r.left) + 'px'); o.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    if (o.classList.contains('stat') && !itChuyenDong.matches)
+      o.style.transform = `perspective(700px) rotateX(${((r.height / 2 - (e.clientY - r.top)) / r.height * 8).toFixed(2)}deg) rotateY(${(((e.clientX - r.left) - r.width / 2) / r.width * 8).toFixed(2)}deg) translateY(-2px)`;
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { if (oSang) { oSang.style.removeProperty('--mx'); oSang.style.removeProperty('--my'); oSang.style.removeProperty('transform'); oSang = null; } });
+  const thanhCuon = document.createElement('div');
+  thanhCuon.className = 'bento-cuon'; thanhCuon.setAttribute('aria-hidden', 'true');
+  const veCuon = () => {
+    const d = document.documentElement, max = d.scrollHeight - d.clientHeight;
+    thanhCuon.style.transform = `scaleX(${max > 0 ? Math.min(1, d.scrollTop / max) : 0})`;
+  };
+  const ganCuon = () => { document.body.append(thanhCuon); veCuon(); };
+  if (document.body) ganCuon(); else document.addEventListener('DOMContentLoaded', ganCuon, { once: true });
+  window.addEventListener('scroll', veCuon, { passive: true });
+  window.addEventListener('resize', veCuon, { passive: true });
 
   window.VbdTheme = { menuKhac: MENU_KHAC, get: () => Object.assign({}, cur), set, apply: () => apply(cur), suaMacDinh: moSuaMacDinh,
     taiLai: kiemTraMacDinh, luuNgay: guiNgay };

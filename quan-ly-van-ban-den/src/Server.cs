@@ -505,11 +505,11 @@ static class App
     static readonly string[] DATE_FIELDS = { "ngayDen", "ngayVB", "hanXL", "ngayXong" };
     static readonly string[] STATUSES = { "Chờ xử lý", "Đang xử lý", "Đã xử lý", "Lưu hồ sơ" };
     static readonly string[] ROLES = { "admin", "vanthu", "canbo" };
-    // Cấu trúc tên đăng nhập bắt buộc khi quản trị viên tạo tài khoản: đơnvị_tênviếttắt_sốhiệu (Ví dụ: ldh_manhnt_123456).
+    // Cấu trúc tên đăng nhập bắt buộc khi quản trị viên tạo tài khoản: đơnvị_tênviếttắt_sốhiệu (Ví dụ: mnt_manh_123).
     // Giữ giống USERNAME_RULE trong www\index.html.
     const string USERNAME_RULE = "^[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}$";
-    const string USERNAME_RULE_MSG = "Tên đăng nhập phải theo cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: ldh_manhnt_123456 " +
-        "(tên đơn vị viết tắt tối đa 10 chữ cái; tên người dùng 2–20 chữ cái = tên + chữ đầu của họ và tên đệm; số hiệu từ 1 đến 6 chữ số; " +
+    const string USERNAME_RULE_MSG = "Tên đăng nhập phải theo cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: mnt_manh_123 " +
+        "(tên đơn vị viết tắt tối đa 10 chữ cái; tên người dùng 2–20 chữ cái; số hiệu từ 1 đến 6 chữ số; " +
         "chữ thường không dấu, ngăn cách bằng dấu gạch dưới \"_\")";
     // Thông tin cá nhân của tài khoản (ngoài Tên đăng nhập, Họ tên, Vai trò): tên cột -> nhãn dùng trong lỗi / nhật ký
     static readonly Dictionary<string, string> PROFILE = new Dictionary<string, string> {
@@ -694,6 +694,8 @@ static class App
             if (!ucols.Contains(k)) db.Exec("ALTER TABLE users ADD COLUMN " + k + " TEXT");
         // Giao diện cá nhân của từng tài khoản (JSON {s, md}); NULL = dùng giao diện mặc định
         if (!ucols.Contains("theme")) db.Exec("ALTER TABLE users ADD COLUMN theme TEXT");
+        // Phải đổi mật khẩu ở lần đăng nhập tới (1): tài khoản nhập theo danh sách Excel với mật khẩu mặc định
+        if (!ucols.Contains("doiMk")) db.Exec("ALTER TABLE users ADD COLUMN doiMk INTEGER NOT NULL DEFAULT 0");
         // 4 hạn báo cáo của văn bản loại "Báo cáo" – thêm cho CSDL tạo từ bản cũ
         var dcols = db.Query("PRAGMA table_info(docs)").Select(c => S(c["name"])).ToList();
         // Thùng rác: văn bản bị xóa giữ lại 30 ngày (xoaLuc = lúc xóa; NULL = đang dùng)
@@ -881,7 +883,7 @@ static class App
         string tok = r.Cookie("vbd");
         if (string.IsNullOrEmpty(tok)) return null;
         string th = Sha(tok);
-        var rows = db.Query("SELECT u.id,u.username,u.fullname,u.role FROM sessions s JOIN users u ON u.id=s.userId WHERE s.tokenHash=? AND s.expires>? AND u.active=1", th, Unix());
+        var rows = db.Query("SELECT u.id,u.username,u.fullname,u.role,u.doiMk FROM sessions s JOIN users u ON u.id=s.userId WHERE s.tokenHash=? AND s.expires>? AND u.active=1", th, Unix());
         if (rows.Count == 0) return null;
         rows[0]["_tok"] = th;
         return rows[0];
@@ -889,7 +891,14 @@ static class App
 
     static Dictionary<string, object> Public(Dictionary<string, object> u)
     {
-        return new Dictionary<string, object> { { "id", u["id"] }, { "username", u["username"] }, { "fullname", u["fullname"] }, { "role", u["role"] } };
+        return new Dictionary<string, object> { { "id", u["id"] }, { "username", u["username"] }, { "fullname", u["fullname"] }, { "role", u["role"] },
+            { "doiMk", PhaiDoiMk(u) } };
+    }
+
+    static bool PhaiDoiMk(Dictionary<string, object> u)
+    {
+        object v;
+        return u.TryGetValue("doiMk", out v) && v != null && v != DBNull.Value && Convert.ToInt64(v) != 0;
     }
 
     static Resp StartSession(Dictionary<string, object> u, string ip)
@@ -941,6 +950,8 @@ static class App
             return res;
         }
         if (a == "password" && m == "POST") return ChangeOwnPassword(r, u);
+        // Lần đăng nhập đầu (tài khoản nhập từ Excel): chỉ được xem / tự cập nhật thông tin cá nhân, đổi giao diện và đổi mật khẩu
+        if (PhaiDoiMk(u) && !((a == "theme" && (m == "GET" || (seg.Length == 2 && seg[1] == "me"))) || (a == "profile" && (m == "GET" || (m == "PUT" && seg.Length == 1))))) throw new HttpError(403, "Bạn phải đổi mật khẩu mặc định trước khi dùng phần mềm (☰ Khác → Đổi mật khẩu)");
         // Thông tin cá nhân của chính mình: ai cũng xem / tự sửa được (trừ Tên đăng nhập, Vai trò, Cơ quan/đơn vị)
         if (a == "profile" && seg.Length == 1)
         {
@@ -1275,7 +1286,7 @@ static class App
         }
         else
         {
-            // Quản trị viên tạo tài khoản: bắt buộc theo cấu trúc  đơnvị_tênviếttắt_sốhiệu  (Ví dụ: ldh_manhnt_123456)
+            // Quản trị viên tạo tài khoản: bắt buộc theo cấu trúc  đơnvị_tênviếttắt_sốhiệu  (Ví dụ: mnt_manh_123)
             un = un.ToLowerInvariant();
             if (!Regex.IsMatch(un, USERNAME_RULE)) throw new HttpError(400, USERNAME_RULE_MSG);
         }
@@ -1292,9 +1303,12 @@ static class App
                 throw new HttpError(409, "Tên đăng nhập \"" + un + "\" đã có tài khoản sử dụng (trùng cả tên đơn vị viết tắt, tên người dùng viết tắt và số hiệu). Vui lòng chọn tên khác.");
             CheckDuplicateName(fn, 0);
             string salt = NewSalt();
-            db.Exec("INSERT INTO users(username,fullname,toCongTac,role,pwhash,salt,active,createdAt) VALUES(?,?,?,?,?,?,1,?)", un, fn, to, role, HashPw(pw, salt), salt, Now());
+            // Nhập danh sách từ Excel (mật khẩu mặc định): người dùng phải đổi mật khẩu ở lần đăng nhập đầu
+            bool doiMk = by != null && b.ContainsKey("phaiDoiMatKhau") && b["phaiDoiMatKhau"] is bool && (bool)b["phaiDoiMatKhau"];
+            if (doiMk && role == "admin") throw new HttpError(400, "Không tạo tài khoản Quản trị viên bằng mật khẩu mặc định: hãy tạo từng tài khoản với mật khẩu riêng");
+            db.Exec("INSERT INTO users(username,fullname,toCongTac,role,pwhash,salt,active,createdAt,doiMk) VALUES(?,?,?,?,?,?,1,?,?)", un, fn, to, role, HashPw(pw, salt), salt, Now(), doiMk ? 1 : 0);
             long id = db.LastId();
-            Log(by ?? new Dictionary<string, object> { { "username", un } }, "Tạo tài khoản", null, un + " (" + fn + ", " + role + ")");
+            Log(by ?? new Dictionary<string, object> { { "username", un } }, "Tạo tài khoản", null, un + " (" + fn + ", " + role + ")" + (doiMk ? "; phải đổi mật khẩu khi đăng nhập lần đầu" : ""));
             return id;
         }
     }
@@ -1507,8 +1521,10 @@ static class App
         if (!VerifyPw(S(b, "old"), (string)row["salt"], (string)row["pwhash"])) throw new HttpError(400, "Mật khẩu hiện tại không đúng");
         string pw = S(b, "new");
         CheckPassword(pw);
+        if (PhaiDoiMk(u) && VerifyPw(pw, (string)row["salt"], (string)row["pwhash"]))
+            throw new HttpError(400, "Mật khẩu mới phải khác mật khẩu mặc định");
         string salt = NewSalt();
-        db.Exec("UPDATE users SET pwhash=?, salt=? WHERE id=?", HashPw(pw, salt), salt, u["id"]);
+        db.Exec("UPDATE users SET pwhash=?, salt=?, doiMk=0 WHERE id=?", HashPw(pw, salt), salt, u["id"]);
         db.Exec("DELETE FROM sessions WHERE userId=? AND tokenHash<>?", u["id"], u["_tok"]);
         Log(u, "Đổi mật khẩu", null, "");
         return Ok();
@@ -2067,7 +2083,7 @@ static class App
         { "width", new[] { "half", "none" } }, { "density", new[] { "compact", "normal", "relaxed" } },
         { "radius", new[] { "0", "6", "14" } }, { "header", new[] { "color", "light" } },
         { "sticky", new[] { "off", "on" } }, { "footer", new[] { "fixed", "static", "hidden" } },
-        { "style", new[] { "classic", "modern" } } };
+        { "style", new[] { "classic", "modern", "bento" } } };
 
     static Resp GetTheme(Dictionary<string, object> u)
     {

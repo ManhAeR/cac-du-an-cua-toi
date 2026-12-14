@@ -85,10 +85,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Bắt buộc: Tên đăng nhập, Họ tên, Mật khẩu ban đầu (ít nhất 6 ký tự). Nhập thêm Vai trò,
      Tổ công tác.
    - Tên đăng nhập bắt buộc theo cấu trúc  tênđơnvịviếttắt_tênngườidùng_sốhiệu , ví dụ
-     ldh_manhnt_123456:
-         ldh     = tên đơn vị viết tắt (tối đa 10 chữ cái)
-         manhnt  = tên người dùng + chữ đầu của họ và tên đệm (2–20 chữ cái)
-         123456  = số hiệu (từ 1 đến 6 chữ số)
+     mnt_manh_123:
+         mnt   = tên đơn vị viết tắt (tối đa 10 chữ cái)
+         manh  = tên người dùng (2–20 chữ cái)
+         123   = số hiệu (từ 1 đến 6 chữ số)
      Chữ thường không dấu, ngăn cách bằng dấu gạch dưới "_" (gõ chữ hoa tự thành chữ thường,
      gõ dấu cách tự thành "_"). Khi gõ, hệ thống báo ngay tên đã đúng cấu trúc chưa và có trùng
      tài khoản khác không: chỉ chặn khi trùng cả 3 phần (tên đơn vị viết tắt, tên người dùng
@@ -96,16 +96,24 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Tài khoản đã tạo trước khi có quy định này (VD: quantri) vẫn đăng nhập bình thường.
    - Không có hai tài khoản trùng họ tên. Khi tạo tài khoản hoặc sửa họ tên mà trùng với người
      khác, hệ thống yêu cầu thêm ký hiệu phân biệt (A), (B), (C)… và gợi ý ký hiệu còn trống,
-     ví dụ: Nguyễn Tiến Mạnh (A), Nguyễn Tiến Mạnh (B).
+     ví dụ: Nguyễn Mạnh (A), Nguyễn Mạnh (B).
    - NHẬP DANH SÁCH TỪ EXCEL: nút "Nhập danh sách từ Excel" bên phải khung "Thêm tài khoản".
-     Bấm "Tải tệp mẫu" (tệp mau-nhap-tai-khoan.xlsx, có 2 dòng ví dụ – xóa đi trước khi điền),
-     giữ nguyên hàng tiêu đề cột (tệp không đúng mẫu bị từ chối, xem mục NHẬP TỪ EXCEL ở phần 4),
-     mỗi tài khoản một dòng: Tên đăng nhập, Họ tên (bắt buộc), Vai trò (Cán bộ xử lý / Văn thư /
-     Quản trị viên; bỏ trống là Cán bộ xử lý), Tổ công tác. Chọn tệp → xem trước: dòng lỗi (sai
-     cấu trúc tên đăng nhập, trùng tên đăng nhập hoặc họ tên với tài khoản đã có hay trong tệp…)
-     hiện chữ đỏ và không được tạo. Bấm "Tạo tài khoản" để tạo các dòng hợp lệ (mỗi tài khoản ghi
-     Nhật ký). MẬT KHẨU BAN ĐẦU của mọi tài khoản nhập theo danh sách là 123456 – nhắc người dùng
-     đổi mật khẩu (Khác → Đổi mật khẩu) sau khi đăng nhập lần đầu.
+     Bấm "Tải tệp mẫu" (tệp mau-nhap-tai-khoan.xlsx): dòng 2 là dòng ví dụ (chữ nghiêng, bị khóa,
+     không sửa/xóa được, khi nhập tự bỏ qua) – NHẬP TỪ DÒNG 3. Bấm vào ô nào sẽ hiện hướng dẫn nhập
+     cho cột đó. Giữ nguyên hàng tiêu đề cột (tệp không đúng mẫu bị từ chối, xem mục NHẬP TỪ EXCEL
+     ở phần 4), mỗi tài khoản một dòng: Tên đăng nhập, Họ tên (bắt buộc), Tổ công tác. Cột Vai trò
+     bị khóa (nền xám): mọi tài khoản nhập từ Excel là Cán bộ xử lý (kể cả tệp cũ có ghi vai trò); KHÔNG nhập được Quản trị viên
+     (tài khoản quản trị tạo bằng khung "Thêm tài khoản" với mật khẩu riêng). Chọn tệp → xem trước:
+     dòng lỗi (sai cấu trúc tên đăng nhập, trùng tên đăng nhập hoặc họ tên với tài khoản đã có hay
+     trong tệp…) hiện chữ đỏ và không được tạo. Bấm "Tạo tài khoản" để tạo các dòng hợp lệ (mỗi tài
+     khoản ghi Nhật ký). Tạo xong, phần mềm nhắc Quản trị viên vào Quản lý tài khoản, bấm từng tài
+     khoản để CẬP NHẬT LẠI THÔNG TIN VÀ VAI TRÒ (VD: đổi sang Văn thư).
+     MẬT KHẨU BAN ĐẦU của mọi tài khoản nhập theo danh sách là 123456. Lần đăng nhập đầu tiên, phần
+     mềm BẮT BUỘC người dùng: (1) cập nhật thông tin cá nhân trong hộp "Sửa thông tin cá nhân" rồi
+     bấm "Lưu thông tin"; (2) đặt mật khẩu mới trong hộp "Đổi mật khẩu mặc định" (mật khẩu mới phải
+     khác 123456). Hai hộp này không đóng được (chỉ Lưu hoặc Đăng xuất); máy chủ cũng từ chối mọi
+     thao tác khác của tài khoản đó cho tới khi đổi mật khẩu xong. Quản trị viên đặt lại mật khẩu
+     cho tài khoản chưa đổi thì người dùng vẫn phải làm hai bước trên ở lần đăng nhập tới.
 
    b) Danh sách tài khoản
    - Phần "Thêm tài khoản" nằm trên, "Danh sách tài khoản" nằm dưới. Các cột tự co giãn vừa
@@ -141,6 +149,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
 
 4. VÀO SỔ / SỬA VĂN BẢN ĐẾN
    - Bắt buộc (có dấu *): Số thứ tự đến, Ngày nhận, Số ký hiệu, Cơ quan ban hành, Trích yếu.
+   - Ô "Số, ký hiệu": gõ chữ thường hay chữ hoa đều được; nhập xong (rời ô hoặc bấm Lưu) phần mềm
+     tự chuyển thành CHỮ IN HOA (VD 123/qđ-ubnd -> 123/QĐ-UBND).
    - Ô nhiều dòng (Trích yếu, Ý kiến chỉ đạo, Kết quả xử lý, Ghi chú) tự giãn khi nhập nhiều chữ
      và tự co lại khi xóa bớt.
    - Ô ngày tháng: bấm 📅 để chọn trên lịch, hoặc gõ dd/mm/yyyy, hoặc gõ liền 8 chữ số
@@ -206,9 +216,22 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - NHẬP TỪ EXCEL (Khác → Nhập văn bản từ Excel, hoặc nút "Nhập văn bản từ Excel" ở giữa thanh
      tiêu đề trang "Vào sổ văn bản"; quản trị viên, văn thư): bấm "Tải tệp mẫu", mỗi văn bản
      một dòng; bắt buộc Ngày nhận, Số ký hiệu, Cơ quan ban hành,
-     Trích yếu; ngày ghi dd/mm/yyyy. Cột STT là số đến, bỏ trống thì tự đánh số tiếp theo của năm.
+     Trích yếu; ngày ghi dd/mm/yyyy (ô ngày của tệp mẫu để dạng Văn bản nên Excel giữ đúng ngày/tháng dù máy dùng định dạng ngày nào). Cột STT là số đến, bỏ trống thì tự đánh số tiếp theo của năm.
+     Trong tệp mẫu: bấm vào ô nào sẽ hiện hướng dẫn nhập cho cột đó. Cột Loại văn bản, Độ mật,
+     Độ khẩn bấm mũi tên ở góc ô để chọn (Loại văn bản chưa có trong danh sách thì gõ tên, Excel hỏi
+     lại thì bấm Có/Yes). Cột Cơ quan ban hành, Trích yếu, Ghi chú tự xuống dòng khi chữ dài.
+     Cột STT, Đơn vị/người xử lý, Trạng thái (nền xám) bị khóa: phần mềm tự đánh số đến, văn bản
+     nhập vào ở trạng thái Chờ xử lý, giao xử lý trong phần mềm sau khi nhập. Số, ký hiệu được tự
+     chuyển thành CHỮ IN HOA khi nhập vào sổ. (Khóa không đặt mật khẩu: Review → Unprotect Sheet
+     nếu thật sự cần sửa; khi đó vẫn nhập được như trước.)
      Chọn tệp → xem trước: dòng lỗi (thiếu mục bắt buộc, ngày sai, số đến đã có hoặc lặp…) hiện
      chữ đỏ và không được nhập. Bấm "Nhập" để vào sổ các dòng hợp lệ (mỗi văn bản ghi Nhật ký).
+     Nhập xong: Quản trị viên / Văn thư phải vào từng văn bản vừa nhập, bấm Sửa để cập nhật
+     Đơn vị/người xử lý và Tệp đính kèm (nếu có). Mỗi lần vào trang chính, phần mềm báo số văn bản
+     chưa có Đơn vị/người xử lý (kèm số văn bản trong đó chưa có tệp đính kèm; không tính văn bản đã
+     xử lý / lưu hồ sơ); bấm "Xem ngay" để lọc ra các văn bản này (ô Trạng thái → "Chưa có người xử lý").
+     Văn bản chưa có Đơn vị/người xử lý: ô này có viền đỏ ở trang chi tiết và khi bấm Sửa; chọn
+     người xử lý (và Lưu) thì viền đỏ mất.
      Chỉ đọc tệp .xlsx (tệp .xls cũ: mở bằng Excel rồi "Lưu thành" .xlsx); đọc trang tính đầu tiên.
      TỆP PHẢI ĐÚNG TỆP MẪU (áp dụng cả cho Nhập danh sách tài khoản): chọn tệp ở bất kỳ thư mục
      nào trên máy, nhưng hàng 1 phải là hàng tiêu đề cột của tệp mẫu, có đủ mọi cột của mẫu (thứ tự
@@ -222,7 +245,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        Còn hạn (trên 72 giờ)            : ô Hạn xử lý màu xanh, vạch xanh
      Rê chuột vào dòng thì nền đậm hơn một chút. Tệp Excel xuất ra cũng đánh dấu theo màu như trên.
    - Các dòng cao bằng nhau, nội dung căn giữa ô. Chữ dài bị cắt có "…" và "Xem thêm" để mở rộng.
-   - Ô lọc ở trên bảng: theo năm, loại văn bản, trạng thái / mức hạn xử lý, độ khẩn, khoảng ngày,
+   - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn, khoảng ngày,
      "Chỉ hiện văn bản có tên bạn".
    - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần), nếu có văn bản giao cho bạn đã quá hạn hoặc
      đến hạn trong 24 giờ thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
@@ -347,8 +370,15 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                         loại khác (Word, Excel...) có nút tải về để mở.
        Mở đường dẫn   : trên máy chủ mở thư mục data\files (chọn sẵn tệp); trên máy trạm hiện
                         đường dẫn nơi lưu tệp trên máy chủ, có nút "Chép đường dẫn".
+   - MỜI CÀ PHÊ: nút "Mời cà phê" ở chân trang (góc dưới bên phải, cạnh nút Giao diện) mở trang
+     mời tác giả MạnhNT một ly cà phê (tự nguyện): chọn mức 1 / 2 / 4 ly hoặc gõ số ly, số tiền; nhập
+     tên, lời nhắn. Phần mềm tự tạo mã VietQR (chuẩn NAPAS 247) chuyển khoản vào MB Bank, số tài khoản
+     0973032890 (NGUYEN TIEN MANH): số tiền và nội dung chuyển khoản ("CAFE <TÊN> <SỐ TIỀN>", không
+     dấu, tối đa 25 ký tự) đổi theo lựa chọn và có sẵn trong mã, quét là điền đủ. Bấm mã để phóng to, nút
+     "Tải mã QR" lưu ảnh PNG. Mã tạo ngay trên máy, không cần Internet, không gửi dữ liệu đi đâu.
+     (Kiểm tra bộ tạo mã: node cong-cu\kiem-thu\kiem-tra-qr.js)
    - Bấm "🎨 Giao diện" ở CHÂN TRANG (góc dưới bên phải, có trên mọi trang) để đổi màu chủ đạo,
-     kiểu giao diện (Cổ điển / Hiện đại), sáng/tối, cỡ chữ, độ rộng cửa sổ, mật độ bảng, bo góc, nền tiêu đề và chân trang ("Nền màu chủ đạo" hoặc "Nền sáng": thanh tiêu đề và chân trang cùng đổi; "Nền sáng" luôn là nền trắng, kể cả ở chế độ Tối). Chân trang luôn ở dưới cùng.
+     kiểu giao diện (Cổ điển / Hiện đại / Bento kính), sáng/tối, cỡ chữ, độ rộng cửa sổ, mật độ bảng, bo góc, nền tiêu đề và chân trang ("Nền màu chủ đạo" hoặc "Nền sáng": thanh tiêu đề và chân trang cùng đổi; "Nền sáng" luôn là nền trắng, kể cả ở chế độ Tối). Chân trang luôn ở dưới cùng.
      Độ rộng cửa sổ: "Vừa màn hình" (mặc định) hoặc "Hẹp". Chọn "Hẹp" thì cửa sổ phần mềm thu còn
      một nửa bề ngang mặc định (VD 800 px với màn hình 1920 x 1080); chọn "Vừa màn hình" thì cửa sổ về
      lại bề ngang mặc định. Nội dung luôn trải hết bề ngang cửa sổ: kéo cửa sổ rộng/hẹp thì nội dung
@@ -400,12 +430,17 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      giữ nguyên khi đăng xuất rồi đăng nhập lại, khi xóa cookie / lịch sử trình duyệt, hay khi
      đăng nhập ở máy khác – cho tới khi người đó tự đổi giao diện khác. Mỗi tài khoản một giao diện riêng.
      Cửa sổ đăng nhập (chưa đăng nhập) dùng giao diện mặc định. Giao diện gốc của phần mềm: Màu chủ đạo
-     Xanh lá, Kiểu giao diện Hiện đại, Chế độ màu Theo máy tính, Cỡ chữ / Mật độ bảng / Bo góc đều "Vừa",
+     Xanh lá, Kiểu giao diện Bento kính, Chế độ màu Theo máy tính, Cỡ chữ / Mật độ bảng / Bo góc đều "Vừa",
      Nền tiêu đề và chân trang: Nền sáng (vẫn chọn lại được "Đỏ Công an", kiểu "Cổ điển"... tùy ý).
      KIỂU GIAO DIỆN: "Hiện đại" – thanh tiêu đề dạng viên nổi bo tròn, nền có vầng màu mờ, khung nội dung
      bo tròn có bóng mềm, nút chính nền chuyển màu, phông chữ Be Vietnam Pro (đi kèm phần mềm trong
      www\assets\fonts\BeVietnamPro, giấy phép SIL OFL, không cần Internet); "Cổ điển" – giao diện như các
-     bản trước (phông Roboto).
+     bản trước (phông Roboto); "Bento kính" – các ô nội dung là thẻ kính mờ bo tròn lớn, viền mảnh, có
+     quầng sáng chạy theo con trỏ chuột, ô thống kê nghiêng nhẹ khi rê chuột; nền tối sâu có lưới kỹ thuật mờ và
+     dải sáng xanh dương / chàm / ngọc lục bảo (chế độ Sáng: nền trắng ngà); thanh tiêu đề dạng viên kính nổi,
+     thanh tiến trình cuộn trang siêu mảnh ở mép trên; phông chữ Plus Jakarta Sans cho nội dung và JetBrains Mono
+     cho nhãn (đi kèm phần mềm trong www\assets\fonts, giấy phép SIL OFL, không cần Internet). Ở kiểu này lựa chọn
+     "Nền tiêu đề và chân trang" không áp dụng (luôn là kính).
      THỬ HIỆU ỨNG KHI MỞ APP: mỗi lần mở cửa sổ phần mềm, khoảng 1 giây sau khi trang tải xong, phần
      mềm thử nhanh (người dùng không thấy) xem máy có vẽ kịp hiệu ứng làm mờ hay không. Máy đáp ứng: dùng
      bình thường, không báo gì. Máy không đáp ứng (vẽ dưới khoảng 30 hình/giây, hoặc trình duyệt không có

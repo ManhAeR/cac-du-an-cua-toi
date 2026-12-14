@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liên hệ – Quản lý văn bản</title>
-<link rel="icon" href="/favicon.ico?v=2">
+<link rel="icon" href="/favicon.ico?v=4">
 <script src="/assets/theme.js"></script>
 <link rel="stylesheet" href="/assets/theme.css">
 <style>
   /* Hộp thoại Sửa thông tin liên hệ: tiêu đề nhóm, nhãn và ô nhập cỡ 14 */
-  #dlgContact h4, #dlgContact .grid label, #dlgContact .grid input{font-size:14px}
+  #dlgContact h4, #dlgContact .grid label, #dlgContact .grid input{font-size:calc(var(--fs,15px)*1)}
   /* Dấu ":" sau nhãn mỗi dòng thông tin (thêm bằng CSS: chữ trong HTML giữ nguyên vì khay hệ thống đọc mục "Hỗ trợ phần mềm" từ đây) */
   dl.info dt::after{content:":"}
   dl.info dt .ico{width:18px;height:18px;vertical-align:-4.5px;margin-right:6px}
@@ -41,7 +41,8 @@
       <dl class="info">
         <dt><span class="ico" style="--i:url(/assets/icons/user.svg);--c:#0d9488" aria-hidden="true"></span>Quản trị phần mềm</dt><dd>Nguyễn Tiến Mạnh</dd>
         <dt><img class="ico" src="/assets/icons/phone.svg" alt="">Điện thoại/Zalo</dt><dd><a href="tel:0973032890">0973032890</a></dd>
-        <dt><img class="ico" src="/assets/icons/mail.svg" alt="">Thư điện tử</dt><dd><a href="mailto:metlamroi@gmail.com">metlamroi@gmail.com</a></dd>
+        <dt><img class="ico" src="/assets/icons/mail.svg" alt="">Thư điện tử</dt><dd><a href="mailto:contact@manh.info.vn">contact@manh.info.vn</a></dd>
+        <dt><img class="ico" src="/assets/icons/app-window.svg" alt="">Website</dt><dd><a href="https://www.manh.info.vn" target="_blank" rel="noopener">www.manh.info.vn</a></dd>
       </dl>
     </div>
   </div>
@@ -121,16 +122,16 @@
     <div class="dlg-b">
       <h4 style="margin:0 0 10px"><img class="ico" src="/assets/icons/landmark.svg" alt="">Cơ quan/Đơn vị</h4>
       <div class="grid">
-        <label class="full"><span class="req">Tên cơ quan, đơn vị:</span><input name="coQuan.ten" maxlength="300" required></label>
-        <label class="full">Địa chỉ:<input name="coQuan.diaChi" maxlength="300"></label>
-        <label>Điện thoại:<input name="coQuan.dienThoai" maxlength="300"></label>
-        <label class="two">Thư điện tử:<input name="coQuan.email" type="email" maxlength="300"></label>
+        <label class="full"><span class="req">Tên cơ quan, đơn vị:</span><input placeholder="Ví dụ: Công ty MNT" name="coQuan.ten" maxlength="300" required></label>
+        <label class="full">Địa chỉ:<input placeholder="Ví dụ: Số 12, Lạc Đạo, Lê Đại Hành, TP Hải Phòng" name="coQuan.diaChi" maxlength="300"></label>
+        <label>Điện thoại:<input placeholder="Ví dụ: 0912 345 678" name="coQuan.dienThoai" maxlength="300"></label>
+        <label class="two">Thư điện tử:<input placeholder="Ví dụ: vanthumnt@gmail.com" name="coQuan.email" type="email" maxlength="300"></label>
       </div>
       <h4 style="margin:18px 0 10px"><img class="ico" src="/assets/icons/inbox.svg" alt="">Văn thư</h4>
       <div class="grid">
-        <label>Phụ trách:<input name="vanThu.phuTrach" maxlength="300"></label>
-        <label>Điện thoại:<input name="vanThu.dienThoai" maxlength="300"></label>
-        <label>Phòng làm việc:<input name="vanThu.phong" maxlength="300"></label>
+        <label>Phụ trách:<input placeholder="Ví dụ: Lê Ngọc Phương" name="vanThu.phuTrach" maxlength="300"></label>
+        <label>Điện thoại:<input placeholder="Ví dụ: 0912 345 678" name="vanThu.dienThoai" maxlength="300"></label>
+        <label>Phòng làm việc:<input placeholder="Ví dụ: Phòng 102, tầng 1, tòa nhà A" name="vanThu.phong" maxlength="300"></label>
       </div>
     </div>
     <div class="dlg-f"><button type="button" data-close>Hủy</button><button class="pri" id="btnSaveContact">Lưu thông tin</button></div>

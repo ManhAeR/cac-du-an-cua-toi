@@ -70,6 +70,11 @@ try {
   Check ((Api $ad POST '/api/users' @{ username = 'tst_vanthu_1'; fullname = 'Văn Thư Thử'; password = $pw; role = 'vanthu' }).code -eq 200) 'tạo tài khoản văn thư'
   Check ((Api $ad POST '/api/users' @{ username = 'tst_canbo_1'; fullname = 'Cán Bộ Thử'; password = $pw; role = 'canbo' }).code -eq 200) 'tạo tài khoản cán bộ'
   Check ((Api $ad POST '/api/users' @{ username = 'SaiCauTruc'; fullname = 'Y'; password = $pw; role = 'canbo' }).code -eq 400) 'tên đăng nhập sai cấu trúc -> 400'
+  # Nhập danh sách tài khoản từ Excel: giao diện gọi POST /api/users từng dòng với mật khẩu mặc định 123456
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_nhapds_1'; fullname = 'Người Nhập Danh Sách'; password = '123456'; role = 'vanthu'; toCongTac = 'Tổ Thử' }).code -eq 200) 'nhập danh sách: tạo tài khoản với mật khẩu mặc định 123456'
+  $nd = Phien; Check ((Api $nd POST '/api/login' @{ username = 'tst_nhapds_1'; password = '123456' }).code -eq 200) 'tài khoản nhập theo danh sách đăng nhập bằng 123456'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_nhapds_2'; fullname = 'người nhập  danh sách'; password = '123456'; role = 'canbo' }).code -eq 409) 'nhập danh sách: họ tên trùng (khác hoa/thường, khoảng trắng) -> 409'
+  Check ((Api $nd POST '/api/users' @{ username = 'tst_nhapds_3'; fullname = 'Z'; password = '123456'; role = 'canbo' }).code -eq 403) 'văn thư tạo tài khoản -> 403'
   $vt = Phien; Check ((Api $vt POST '/api/login' @{ username = 'tst_vanthu_1'; password = $pw }).code -eq 200) 'văn thư đăng nhập'
   $cb = Phien; Check ((Api $cb POST '/api/login' @{ username = 'tst_canbo_1'; password = $pw }).code -eq 200) 'cán bộ đăng nhập'
   Check ((Api $cb GET '/api/users').code -eq 403) 'cán bộ xem danh sách tài khoản -> 403'

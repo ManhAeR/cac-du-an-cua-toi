@@ -61,9 +61,9 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
   // (Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu: cửa sổ nổi, rộng bằng "Sửa giao diện mặc định" – theme.css)
   const TRONG_KHUNG = 'dialog:is(#dlgForm,#dlgView,#dlgUsers,#dlgLog,#dlgTK,#dlgTR)';
   // 5 cửa sổ nổi đó: khi cửa sổ app đang ở "Hẹp" thì phủ kín khung giữa như các trang trên
-  const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup)';
+  const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup)';
   // Các trang của menu Khác: bỏ nút X góc trên phải (đã có nút Đóng / Hủy ở đáy)
-  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgPw,#dlgContact,#dlgTK,#dlgNhap)';
+  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgPw,#dlgContact,#dlgTK,#dlgNhap,#dlgNhapTk)';
   const MENU_KHAC_BO_X = MENU_KHAC_DLG + ' .dlg-h [data-close]';
   const MENU = VbdTheme.menuKhac;   // [mục, chữ, icon, màu, chỉ quản trị viên] – khai báo trong /assets/theme.js
 

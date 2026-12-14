@@ -97,6 +97,15 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Không có hai tài khoản trùng họ tên. Khi tạo tài khoản hoặc sửa họ tên mà trùng với người
      khác, hệ thống yêu cầu thêm ký hiệu phân biệt (A), (B), (C)… và gợi ý ký hiệu còn trống,
      ví dụ: Nguyễn Tiến Mạnh (A), Nguyễn Tiến Mạnh (B).
+   - NHẬP DANH SÁCH TỪ EXCEL: nút "Nhập danh sách từ Excel" bên phải khung "Thêm tài khoản".
+     Bấm "Tải tệp mẫu" (tệp mau-nhap-tai-khoan.xlsx, có 2 dòng ví dụ – xóa đi trước khi điền),
+     giữ nguyên hàng tiêu đề cột (tệp không đúng mẫu bị từ chối, xem mục NHẬP TỪ EXCEL ở phần 4),
+     mỗi tài khoản một dòng: Tên đăng nhập, Họ tên (bắt buộc), Vai trò (Cán bộ xử lý / Văn thư /
+     Quản trị viên; bỏ trống là Cán bộ xử lý), Tổ công tác. Chọn tệp → xem trước: dòng lỗi (sai
+     cấu trúc tên đăng nhập, trùng tên đăng nhập hoặc họ tên với tài khoản đã có hay trong tệp…)
+     hiện chữ đỏ và không được tạo. Bấm "Tạo tài khoản" để tạo các dòng hợp lệ (mỗi tài khoản ghi
+     Nhật ký). MẬT KHẨU BAN ĐẦU của mọi tài khoản nhập theo danh sách là 123456 – nhắc người dùng
+     đổi mật khẩu (Khác → Đổi mật khẩu) sau khi đăng nhập lần đầu.
 
    b) Danh sách tài khoản
    - Phần "Thêm tài khoản" nằm trên, "Danh sách tài khoản" nằm dưới. Các cột tự co giãn vừa
@@ -194,12 +203,17 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      xóa được ý kiến (nút thùng rác).
    - LỊCH SỬ THAY ĐỔI (cuối bảng xem chi tiết): bấm để xem ai đã vào sổ, sửa gì (giá trị cũ → mới),
      thêm/xóa ý kiến, lúc nào.
-   - NHẬP TỪ EXCEL (Khác → Nhập văn bản từ Excel; quản trị viên, văn thư): bấm "Tải tệp mẫu" (hoặc
-     dùng tệp Xuất Excel), mỗi văn bản một dòng; bắt buộc Ngày nhận, Số ký hiệu, Cơ quan ban hành,
+   - NHẬP TỪ EXCEL (Khác → Nhập văn bản từ Excel, hoặc nút "Nhập văn bản từ Excel" ở giữa thanh
+     tiêu đề trang "Vào sổ văn bản"; quản trị viên, văn thư): bấm "Tải tệp mẫu", mỗi văn bản
+     một dòng; bắt buộc Ngày nhận, Số ký hiệu, Cơ quan ban hành,
      Trích yếu; ngày ghi dd/mm/yyyy. Cột STT là số đến, bỏ trống thì tự đánh số tiếp theo của năm.
      Chọn tệp → xem trước: dòng lỗi (thiếu mục bắt buộc, ngày sai, số đến đã có hoặc lặp…) hiện
      chữ đỏ và không được nhập. Bấm "Nhập" để vào sổ các dòng hợp lệ (mỗi văn bản ghi Nhật ký).
      Chỉ đọc tệp .xlsx (tệp .xls cũ: mở bằng Excel rồi "Lưu thành" .xlsx); đọc trang tính đầu tiên.
+     TỆP PHẢI ĐÚNG TỆP MẪU (áp dụng cả cho Nhập danh sách tài khoản): chọn tệp ở bất kỳ thư mục
+     nào trên máy, nhưng hàng 1 phải là hàng tiêu đề cột của tệp mẫu, có đủ mọi cột của mẫu (thứ tự
+     tùy ý, không phân biệt hoa/thường) và không thêm cột lạ. Tệp không đúng mẫu (kể cả tệp Xuất
+     Excel) bị từ chối, phần mềm báo rõ thiếu / thừa cột nào.
 
 5. TRANG CHÍNH – THEO DÕI HẠN XỬ LÝ
    - Màu theo "Hạn xử lý" (văn bản đã xử lý / lưu hồ sơ hoặc không có hạn thì không tô màu):

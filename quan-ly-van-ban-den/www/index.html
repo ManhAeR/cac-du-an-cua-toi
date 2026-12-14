@@ -251,6 +251,12 @@
   /* Mỗi phần (danh sách, thêm tài khoản) và mỗi mục nhập đều đóng khung */
   #dlgUsers .ubox{border:1px solid var(--line);border-radius:var(--radius-lg);padding:10px 14px 14px;margin-top:12px;background:var(--card)}
   #dlgUsers .ubox h4{margin:0 0 10px;font-size:14px}
+  /* nút "Nhập văn bản từ Excel" căn giữa thanh tiêu đề trang Vào sổ văn bản (chỉ khi vào sổ mới) */
+  #dlgForm .dlg-h{position:relative}
+  #dlgForm .dlg-h .frm-nhap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:14px;font-weight:600;
+    border:1px solid var(--pri-line,var(--line));background:var(--card);color:var(--pri-ink,var(--text));white-space:nowrap}
+  #dlgUsers .ubox h4.uhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #dlgUsers .ubox h4.uhead button{font-size:13px;font-weight:400}
   #dlgUsers .ubox h4 .muted{font-weight:400;font-size:13px}
   #dlgUsers .ubox h4 .muted b{color:var(--text)}
   .unrule-title{display:block;color:var(--bad)}
@@ -616,7 +622,8 @@
 <!-- Form thêm / sửa văn bản -->
 <dialog id="dlgForm">
   <form id="frm" novalidate>
-    <div class="dlg-h"><span id="frmTitle"><img class="ico" src="/assets/icons/file-plus.svg" alt="">Vào sổ văn bản đến:</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+    <div class="dlg-h"><span id="frmTitle"><img class="ico" src="/assets/icons/file-plus.svg" alt="">Vào sổ văn bản đến:</span>
+      <button type="button" id="frmNhap" class="frm-nhap" hidden><img class="ico" src="/assets/icons/upload-file.svg" alt="">Nhập văn bản từ Excel</button><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
     <div class="dlg-b">
       <div class="note" id="frmNote" hidden style="margin-bottom:12px">Bạn là <b>cán bộ xử lý</b>: sửa được văn bản được giao cho bạn, trừ mục Đơn vị/người xử lý (do văn thư / quản trị viên giao).</div>
       <div class="grid">
@@ -729,7 +736,8 @@
       <b>Cán bộ xử lý</b>: xem và sửa văn bản được giao (trừ Đơn vị/người xử lý), đính kèm tệp.
     </div>
     <section class="ubox">
-    <h4><img class="ico" src="/assets/icons/user-plus.svg" alt="">Thêm tài khoản</h4>
+    <h4 class="uhead"><span><img class="ico" src="/assets/icons/user-plus.svg" alt="">Thêm tài khoản</span>
+      <button type="button" id="btnNhapTk"><img class="ico" src="/assets/icons/upload-file.svg" alt="">Nhập danh sách từ Excel</button></h4>
     <form id="fNewUser" class="grid" novalidate>
       <label><span class="req">Tên đăng nhập:</span><input name="username" required maxlength="42" autocomplete="off" spellcheck="false" placeholder="Ví dụ: ldh_manhnt_123456"
         pattern="[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}" title="Cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: ldh_manhnt_123456"></label>
@@ -893,9 +901,9 @@
   <div class="dlg-h"><span><img class="ico" src="/assets/icons/upload-file.svg" alt="">Nhập văn bản từ Excel</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
     <ol class="nhap-hd">
-      <li>Bấm <b>Tải tệp mẫu</b> (hoặc dùng tệp từ <b>Xuất Excel</b>), mỗi văn bản một dòng. Bắt buộc: <b>Ngày nhận, Số, ký hiệu, Cơ quan ban hành, Trích yếu</b>. Ngày ghi dạng dd/mm/yyyy.</li>
+      <li>Bấm <b>Tải tệp mẫu</b>, mỗi văn bản một dòng, giữ nguyên hàng tiêu đề cột (hàng 1) của tệp mẫu. Bắt buộc: <b>Ngày nhận, Số, ký hiệu, Cơ quan ban hành, Trích yếu</b>. Ngày ghi dạng dd/mm/yyyy.</li>
       <li>Cột <b>STT</b> là số đến; bỏ trống thì phần mềm tự đánh số tiếp theo của năm.</li>
-      <li>Bấm <b>Chọn tệp Excel</b> để xem trước: dòng lỗi hiện chữ đỏ và sẽ không được nhập. Kiểm tra xong bấm <b>Nhập</b>.</li>
+      <li>Bấm <b>Chọn tệp Excel</b> (ở bất kỳ thư mục nào trên máy) để xem trước. Tệp không đúng mẫu (thiếu cột, thêm cột lạ) sẽ không được nhận; dòng lỗi hiện chữ đỏ và sẽ không được nhập. Kiểm tra xong bấm <b>Nhập</b>.</li>
     </ol>
     <div class="nhap-act">
       <button type="button" id="nhapMau"><img class="ico" src="/assets/icons/file-spreadsheet.svg" alt="">Tải tệp mẫu</button>
@@ -906,6 +914,28 @@
     <div id="nhapXem"></div>
   </div>
   <div class="dlg-f"><button type="button" id="nhapChay" class="pri" disabled>Nhập</button><button type="button" data-close>Đóng</button></div>
+</dialog>
+
+<!-- Nhập danh sách tài khoản từ Excel (quản trị viên, mở từ Quản lý tài khoản) -->
+<dialog id="dlgNhapTk">
+  <div class="dlg-h"><span><img class="ico" src="/assets/icons/upload-file.svg" alt="">Nhập danh sách tài khoản từ Excel</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+  <div class="dlg-b">
+    <ol class="nhap-hd">
+      <li>Bấm <b>Tải tệp mẫu</b>, mỗi tài khoản một dòng (xóa 2 dòng ví dụ), giữ nguyên hàng tiêu đề cột (hàng 1) của tệp mẫu. Bắt buộc: <b>Tên đăng nhập, Họ tên</b>.
+        Tên đăng nhập theo cấu trúc <code>tênđơnvịviếttắt_tênngườidùng_sốhiệu</code>, ví dụ <code>ldh_manhnt_123456</code>.</li>
+      <li>Cột <b>Vai trò</b>: Cán bộ xử lý, Văn thư hoặc Quản trị viên; bỏ trống là Cán bộ xử lý. Cột <b>Tổ công tác</b> không bắt buộc.</li>
+      <li>Mật khẩu ban đầu của mọi tài khoản nhập theo danh sách là <b>123456</b>: nhắc người dùng đổi mật khẩu sau khi đăng nhập lần đầu.</li>
+      <li>Bấm <b>Chọn tệp Excel</b> (ở bất kỳ thư mục nào trên máy) để xem trước. Tệp không đúng mẫu (thiếu cột, thêm cột lạ) sẽ không được nhận; dòng lỗi hiện chữ đỏ và sẽ không được tạo. Kiểm tra xong bấm <b>Tạo tài khoản</b>.</li>
+    </ol>
+    <div class="nhap-act">
+      <button type="button" id="nhapTkMau"><img class="ico" src="/assets/icons/file-spreadsheet.svg" alt="">Tải tệp mẫu</button>
+      <button type="button" id="nhapTkChon"><img class="ico" src="/assets/icons/upload-file.svg" alt="">Chọn tệp Excel</button>
+      <input type="file" id="nhapTkTep" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <span id="nhapTkTen" class="muted"></span>
+    </div>
+    <div id="nhapTkXem"></div>
+  </div>
+  <div class="dlg-f"><button type="button" id="nhapTkChay" class="pri" disabled>Tạo tài khoản</button><button type="button" data-close>Đóng</button></div>
 </dialog>
 
 <datalist id="dsCoQuan"></datalist>
@@ -1370,6 +1400,7 @@ async function openForm(id){
   } catch(e) { return toast(e.message, true); }
   $('#frmTitle').innerHTML = editing ? iconHtml('pencil') + esc(`Văn bản đến số: ${editing.soDen}/${editing.nam}`) : iconHtml('file-plus') + 'Vào sổ văn bản đến:';
   const canbo = me.role === 'canbo';
+  $('#frmNhap').hidden = !!editing || !(me.role === 'admin' || me.role === 'vanthu');
   $('#frmNote').hidden = !canbo;
   for (const el of frm.elements) if (el.name) el.disabled = canbo && el.name === 'nguoiXL';   // cán bộ: sửa được hết, trừ người xử lý
   picker.set(frm.elements.nguoiXL.value);
@@ -2496,16 +2527,32 @@ function ngayNhap(v){
   const d = new Date(iso + 'T00:00:00Z');
   return !isNaN(d) && d.toISOString().slice(0, 10) === iso ? iso : null;
 }
+// Cột của tệp mẫu [tiêu đề, độ rộng]: dùng để tạo tệp mẫu và để kiểm tra tệp tải lên có đúng mẫu không
+const MAU_VB = [['STT', 8], ['Ngày nhận', 13], ['Số, ký hiệu', 16], ['Ngày ban hành', 14], ['Cơ quan ban hành', 28], ['Loại văn bản', 14], ['Trích yếu', 50],
+  ['Người ký', 18], ['Độ mật', 10], ['Độ khẩn', 10], ['Đơn vị/người xử lý', 24], ['Hạn xử lý', 12], ['Trạng thái', 13], ['Ghi chú', 24]];
+const MAU_TK = [['Tên đăng nhập', 24], ['Họ tên', 28], ['Vai trò', 16], ['Tổ công tác', 30]];
+// Tệp chọn từ bất kỳ thư mục nào, nhưng phải đúng tệp mẫu: đuôi .xlsx, hàng 1 là hàng tiêu đề có ĐỦ các cột của mẫu
+// (thứ tự cột tùy ý, không phân biệt hoa/thường, dấu) và không có cột lạ. Sai mẫu -> báo lỗi, không nhận tệp.
+function kiemTepMau(f){
+  if (!/\.xlsx$/i.test(f.name)) throw new Error(`Tệp "${f.name}" không phải tệp Excel .xlsx. Hãy bấm "Tải tệp mẫu", điền vào tệp mẫu rồi chọn lại.`);
+}
+function kiemCotMau(hang, mau){
+  const tieuDe = (hang[0] || []).map(v => tenCot(v ?? ''));
+  const thieu = mau.filter(([t]) => !tieuDe.includes(tenCot(t))).map(([t]) => t);
+  const mauKey = mau.map(([t]) => tenCot(t));
+  const la = (hang[0] || []).filter(v => String(v ?? '').trim() && !mauKey.includes(tenCot(v)));
+  const trung = mauKey.filter(k => tieuDe.filter(x => x === k).length > 1);
+  if (thieu.length || la.length || trung.length)
+    throw new Error('Tệp không đúng tệp mẫu nên không nhập được.'
+      + (thieu.length ? `\nThiếu cột: ${thieu.join(', ')}.` : '')
+      + (la.length ? `\nCột không có trong tệp mẫu: ${la.map(String).join(', ')}.` : '')
+      + (trung.length ? `\nCột bị lặp: ${[...new Set(trung)].map(k => mau.find(([t]) => tenCot(t) === k)[0]).join(', ')}.` : '')
+      + '\nHàng 1 phải là hàng tiêu đề cột như tệp mẫu. Hãy bấm "Tải tệp mẫu", điền vào tệp mẫu rồi chọn lại.');
+}
 let nhapDs = [];   // [{dong, v (các trường), loi: [], kq}]
 function phanTichNhap(hang){
-  let dau = -1, map = [];
-  for (let i = 0; i < Math.min(hang.length, 15) && dau < 0; i++) {
-    const m = (hang[i] || []).map(v => NHAP_COT[tenCot(v)]);
-    if (m.filter(Boolean).length >= 3) { dau = i; map = m; }
-  }
-  if (dau < 0) throw new Error('Không tìm thấy hàng tiêu đề cột (cần có các cột như "Ngày nhận", "Số, ký hiệu", "Cơ quan ban hành", "Trích yếu"). Hãy dùng tệp mẫu.');
-  const thieuCot = ['ngayDen', 'soKyHieu', 'coQuan', 'trichYeu'].filter(f => !map.includes(f));
-  if (thieuCot.length) throw new Error('Tệp thiếu cột bắt buộc: ' + thieuCot.map(f => LABELS[f].replace(':', '')).join(', '));
+  kiemCotMau(hang, MAU_VB);
+  const dau = 0, map = (hang[0] || []).map(v => NHAP_COT[tenCot(v ?? '')]);
   const ds = [], daCo = new Set(data.map(r => r.nam + '/' + r.soDen)), trongTep = new Set();
   for (let i = dau + 1; i < hang.length; i++) {
     const a = hang[i] || [], v = {}, loi = [];
@@ -2557,11 +2604,13 @@ function moNhap(){
   $('#dlgNhap').showModal();
 }
 $('#nhapChon').addEventListener('click', () => $('#nhapTep').click());
+// Trang Vào sổ văn bản: nút ở giữa thanh tiêu đề -> đóng trang vào sổ, mở Nhập văn bản từ Excel (như menu Khác)
+$('#frmNhap').addEventListener('click', () => { $('#dlgForm').close(); moNhap(); });
 $('#nhapTep').addEventListener('change', async () => {
   const f = $('#nhapTep').files[0]; if (!f) return;
   $('#nhapTen').textContent = f.name; $('#nhapXem').innerHTML = '<p class="muted">Đang đọc tệp…</p>';
-  try { nhapDs = phanTichNhap(docTrangTinh(await giaiNenXlsx(await f.arrayBuffer()))); veNhap(); }
-  catch (e) { nhapDs = []; $('#nhapXem').innerHTML = ''; $('#nhapChay').disabled = true; thongBao('Không đọc được tệp Excel.\n' + e.message, 'loi', 'Nhập từ Excel'); }
+  try { kiemTepMau(f); nhapDs = phanTichNhap(docTrangTinh(await giaiNenXlsx(await f.arrayBuffer()))); veNhap(); }
+  catch (e) { nhapDs = []; $('#nhapXem').innerHTML = ''; $('#nhapChay').disabled = true; thongBao(e.message.startsWith('Tệp') ? e.message : 'Không đọc được tệp Excel.\n' + e.message, 'loi', 'Nhập từ Excel'); }
 });
 $('#nhapChay').addEventListener('click', async () => {
   const ds = nhapDs.filter(d => !d.loi.length && !d.xong);
@@ -2578,14 +2627,17 @@ $('#nhapChay').addEventListener('click', async () => {
   thongBao(`Đã nhập ${ok} văn bản vào sổ.` + (loi ? `\n${loi} văn bản không nhập được (xem cột "Kiểm tra" trong bảng).` : ''), loi ? 'loi' : 'ok', 'Nhập từ Excel');
 });
 // Tệp mẫu: hàng tiêu đề các cột nhập được (Times New Roman, cột rộng vừa đủ)
-$('#nhapMau').addEventListener('click', () => {
-  const cot = [['STT', 8], ['Ngày nhận', 13], ['Số, ký hiệu', 16], ['Ngày ban hành', 14], ['Cơ quan ban hành', 28], ['Loại văn bản', 14], ['Trích yếu', 50],
-    ['Người ký', 18], ['Độ mật', 10], ['Độ khẩn', 10], ['Đơn vị/người xử lý', 24], ['Hạn xử lý', 12], ['Trạng thái', 13], ['Ghi chú', 24]];
+$('#nhapMau').addEventListener('click', () => taiTepMau(MAU_VB, [], 'Văn bản đến', 'mau-nhap-van-ban-den.xlsx'));
+// Tạo và tải tệp .xlsx mẫu: cot = [[tiêu đề, độ rộng]], vd = các hàng ví dụ (mảng chữ) dưới hàng tiêu đề
+function taiTepMau(cot, vd, tenTrang, tenTep){
+  const xe = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const col = i => String.fromCharCode(65 + i), OX = 'application/vnd.openxmlformats-officedocument.spreadsheetml', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const sheet = `${X}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     + `<cols>${cot.map(([, w], i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
-    + `<sheetData><row r="1">${cot.map(([t], i) => `<c r="${col(i)}1" s="1" t="inlineStr"><is><t>${t}</t></is></c>`).join('')}</row></sheetData></worksheet>`;
+    + `<sheetData><row r="1">${cot.map(([t], i) => `<c r="${col(i)}1" s="1" t="inlineStr"><is><t>${xe(t)}</t></is></c>`).join('')}</row>`
+    + vd.map((h, j) => `<row r="${j + 2}">${h.map((t, i) => `<c r="${col(i)}${j + 2}" t="inlineStr"><is><t>${xe(t)}</t></is></c>`).join('')}</row>`).join('')
+    + `</sheetData></worksheet>`;
   const styles = `${X}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>`
     + `<fonts count="2"><font><sz val="12"/><name val="Times New Roman"/></font><font><b/><sz val="12"/><name val="Times New Roman"/></font></fonts>`
     + `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>`
@@ -2596,13 +2648,95 @@ $('#nhapMau').addEventListener('click', () => {
     ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
       + `<Override PartName="/xl/workbook.xml" ContentType="${OX}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${OX}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${OX}.styles+xml"/></Types>`],
     ['_rels/.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml', `${X}<workbook ${NS}><sheets><sheet name="Văn bản đến" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/workbook.xml', `${X}<workbook ${NS}><sheets><sheet name="${xe(tenTrang)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>`
       + `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/worksheets/sheet1.xml', sheet], ['xl/styles.xml', styles]], `${OX}.sheet`);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'mau-nhap-van-ban-den.xlsx'; a.click();
+  a.href = URL.createObjectURL(blob); a.download = tenTep; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- Nhập danh sách tài khoản từ Excel (quản trị viên) ---------- */
+// Mỗi dòng gọi POST /api/users như khi thêm từng tài khoản (máy chủ kiểm tra cấu trúc tên, trùng tên, ghi nhật ký);
+// mật khẩu ban đầu của mọi tài khoản nhập theo danh sách là 123456.
+const NHAP_TK_MK = '123456';
+const NHAP_TK_COT = { 'ten dang nhap': 'username', 'ho ten': 'fullname', 'vai tro': 'role', 'to cong tac': 'toCongTac' };
+const VAI_TRO_NHAP = { 'can bo xu ly': 'canbo', 'can bo': 'canbo', 'canbo': 'canbo', 'van thu': 'vanthu', 'vanthu': 'vanthu', 'quan tri vien': 'admin', 'quan tri': 'admin', 'admin': 'admin' };
+// so họ tên như máy chủ (NameKey): bỏ khoảng trắng thừa, không phân biệt hoa/thường, giữ dấu
+const khoaTen = s => String(s || '').trim().replace(/\s+/g, ' ').normalize().toLowerCase();
+let nhapTk = [];   // [{dong, v, loi: [], kq, xong}]
+function phanTichNhapTk(hang){
+  kiemCotMau(hang, MAU_TK);
+  const dau = 0, map = (hang[0] || []).map(v => NHAP_TK_COT[tenCot(v ?? '')]);
+  const ds = [], daCo = new Set(users.map(u => u.username.toLowerCase())), tenDaCo = new Set(users.map(u => khoaTen(u.fullname))),
+        trongTep = new Set(), tenTrongTep = new Set();
+  for (let i = dau + 1; i < hang.length; i++) {
+    const a = hang[i] || [], v = {}, loi = [];
+    map.forEach((f, c) => { if (f && v[f] === undefined) v[f] = String(a[c] ?? '').trim(); });
+    if (!v.username && !v.fullname) continue;   // hàng trống
+    v.username = (v.username || '').toLowerCase().replace(/\s+/g, '_');
+    v.fullname = (v.fullname || '').replace(/\s+/g, ' ');
+    const vt = tenCot(v.role || '');
+    v.role = vt ? VAI_TRO_NHAP[vt] : 'canbo';   // để trống: Cán bộ xử lý
+    if (!v.role) { loi.push('Vai trò phải là: Cán bộ xử lý, Văn thư hoặc Quản trị viên'); v.role = map.includes('role') ? String(hang[i][map.indexOf('role')] ?? '').trim() : ''; }
+    if (!v.username) loi.push('Thiếu tên đăng nhập');
+    else if (!USERNAME_RULE.test(v.username)) loi.push('Tên đăng nhập chưa đúng cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: ldh_manhnt_123456)');
+    else if (daCo.has(v.username)) loi.push('Tên đăng nhập đã có tài khoản sử dụng');
+    else if (trongTep.has(v.username)) loi.push('Tên đăng nhập bị lặp trong tệp');
+    if (!v.fullname) loi.push('Thiếu họ tên');
+    else if (v.fullname.length > 100) loi.push('Họ tên quá dài (tối đa 100 ký tự)');
+    else {
+      const k = khoaTen(v.fullname);
+      if (tenDaCo.has(k)) loi.push('Họ tên trùng tài khoản đã có: thêm ký hiệu (A), (B)… sau họ tên');
+      else if (tenTrongTep.has(k)) loi.push('Họ tên bị lặp trong tệp: thêm ký hiệu (A), (B)… sau họ tên');
+      tenTrongTep.add(k);
+    }
+    trongTep.add(v.username);
+    v.password = NHAP_TK_MK;
+    ds.push({ dong: i + 1, v, loi, kq: '' });
+  }
+  return ds;
+}
+function veNhapTk(){
+  const hop = nhapTk.filter(d => !d.loi.length && !d.xong).length, loi = nhapTk.filter(d => d.loi.length).length, xong = nhapTk.filter(d => d.xong).length;
+  $('#nhapTkXem').innerHTML = `<p><b>${nhapTk.length}</b> dòng tài khoản · <b>${hop}</b> dòng sẽ tạo${loi ? ` · <span style="color:var(--bad)"><b>${loi}</b> dòng lỗi (không tạo)</span>` : ''}${xong ? ` · <span style="color:var(--ok)"><b>${xong}</b> đã tạo</span>` : ''}</p>`
+    + `<div class="nhap-wrap"><table class="tk-t nhap-t"><thead><tr><th>Dòng</th><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Tổ công tác</th><th>Kiểm tra</th></tr></thead><tbody>`
+    + nhapTk.map(d => `<tr class="${d.loi.length ? 'loi' : d.xong ? 'xong' : ''}"><td>${d.dong}</td><td class="l">${esc(d.v.username)}</td><td class="l">${esc(d.v.fullname)}</td>`
+      + `<td>${esc(ROLE_NAME[d.v.role] || d.v.role)}</td><td class="l">${esc(d.v.toCongTac || '')}</td>`
+      + `<td class="l">${esc(d.loi.length ? d.loi.join('; ') : d.kq || 'Hợp lệ')}</td></tr>`).join('') + '</tbody></table></div>';
+  $('#nhapTkChay').disabled = !hop;
+  $('#nhapTkChay').textContent = hop ? `Tạo ${hop} tài khoản` : 'Tạo tài khoản';
+}
+$('#btnNhapTk').addEventListener('click', () => {
+  nhapTk = []; $('#nhapTkTen').textContent = ''; $('#nhapTkXem').innerHTML = ''; $('#nhapTkTep').value = '';
+  $('#nhapTkChay').disabled = true; $('#nhapTkChay').textContent = 'Tạo tài khoản';
+  $('#dlgNhapTk').showModal();
+});
+$('#nhapTkMau').addEventListener('click', () => taiTepMau(MAU_TK,
+  [['ldh_manhnt_123456', 'Nguyễn Thế Mạnh', 'Cán bộ xử lý', 'Tổ Tham mưu tổng hợp'], ['ldh_hoalt_2', 'Lê Thị Hoa', 'Văn thư', '']],
+  'Tài khoản', 'mau-nhap-tai-khoan.xlsx'));
+$('#nhapTkChon').addEventListener('click', () => $('#nhapTkTep').click());
+$('#nhapTkTep').addEventListener('change', async () => {
+  const f = $('#nhapTkTep').files[0]; if (!f) return;
+  $('#nhapTkTen').textContent = f.name; $('#nhapTkXem').innerHTML = '<p class="muted">Đang đọc tệp…</p>';
+  try { kiemTepMau(f); users = await api('GET', '/api/users'); nhapTk = phanTichNhapTk(docTrangTinh(await giaiNenXlsx(await f.arrayBuffer()))); veNhapTk(); }
+  catch (e) { nhapTk = []; $('#nhapTkXem').innerHTML = ''; $('#nhapTkChay').disabled = true; thongBao(e.message.startsWith('Tệp') ? e.message : 'Không đọc được tệp Excel.\n' + e.message, 'loi', 'Nhập tài khoản từ Excel'); }
+});
+$('#nhapTkChay').addEventListener('click', async () => {
+  const ds = nhapTk.filter(d => !d.loi.length && !d.xong);
+  if (!ds.length || !await hoiXacNhan(`Tạo ${ds.length} tài khoản? Mật khẩu ban đầu của các tài khoản này là ${NHAP_TK_MK}.`, 'Tạo', 'Không')) return;
+  const btn = $('#nhapTkChay'); btn.disabled = true;
+  let ok = 0;
+  for (const [i, d] of ds.entries()) {
+    btn.textContent = `Đang tạo ${i + 1}/${ds.length}…`;
+    try { await api('POST', '/api/users', d.v); d.xong = true; d.kq = 'Đã tạo'; ok++; }
+    catch (e) { d.loi = [e.message]; }
+  }
+  veNhapTk(); await openUsers(1);
+  const loi = ds.length - ok;
+  thongBao(`Đã tạo ${ok} tài khoản (mật khẩu ban đầu: ${NHAP_TK_MK}). Nhắc người dùng đổi mật khẩu sau khi đăng nhập lần đầu.`
+    + (loi ? `\n${loi} tài khoản không tạo được (xem cột "Kiểm tra" trong bảng).` : ''), loi ? 'loi' : 'ok', 'Nhập tài khoản từ Excel');
 });
 
 /* ---------- Menu ---------- */

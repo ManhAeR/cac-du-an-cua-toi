@@ -636,6 +636,7 @@ static class App
         catch (SocketException) { return false; }
 
         var t = new Thread(BackupLoop); t.IsBackground = true; t.Start();
+        ThreadPool.QueueUserWorkItem(_ => DocChuTep());
 
         Console.WriteLine("=================================================");
         Console.WriteLine(" MÁY CHỦ QUẢN LÝ VĂN BẢN ĐANG CHẠY");
@@ -681,7 +682,12 @@ static class App
             "CREATE INDEX IF NOT EXISTS ix_ykien_doc ON y_kien(docId)",
             "CREATE INDEX IF NOT EXISTS ix_log_doc ON log(docId)",
             // Đã xem: lần đầu mỗi tài khoản mở chi tiết văn bản (xóa văn bản thì xóa theo)
-            "CREATE TABLE IF NOT EXISTS doc_xem(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, username TEXT NOT NULL COLLATE NOCASE, at TEXT, PRIMARY KEY(docId, username))"
+            "CREATE TABLE IF NOT EXISTS doc_xem(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, username TEXT NOT NULL COLLATE NOCASE, at TEXT, PRIMARY KEY(docId, username))",
+            // Gia hạn: mỗi lần đổi Hạn xử lý (đã có hạn) ghi hạn cũ, hạn mới, lý do
+            "CREATE TABLE IF NOT EXISTS gia_han(id INTEGER PRIMARY KEY, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, at TEXT, username TEXT, hanCu TEXT, hanMoi TEXT, lyDo TEXT)",
+            "CREATE INDEX IF NOT EXISTS ix_giahan_doc ON gia_han(docId)",
+            // Phối hợp: người đứng đầu ô Đơn vị/người xử lý là chủ trì, những người sau là phối hợp; mỗi người phối hợp tự báo xong phần mình
+            "CREATE TABLE IF NOT EXISTS phoi_hop(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, fullname TEXT NOT NULL COLLATE NOCASE, xongLuc TEXT, PRIMARY KEY(docId, fullname))"
         };
         foreach (var s in sql) db.Exec(s);
         // Cột path (đường dẫn tương đối của tệp trong data\files) – thêm cho CSDL tạo từ bản cũ
@@ -710,6 +716,12 @@ static class App
         }
         // Bộ đếm số thứ tự tệp đính kèm theo ngày: chỉ tăng, không dùng lại số của tệp đã xóa
         db.Exec("CREATE TABLE IF NOT EXISTS file_seq (day TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+        // Lần mở văn bản gần nhất (thông báo ý kiến / gia hạn mới); "at" vẫn là lần mở đầu tiên (mục Đã xem)
+        if (!db.Query("PRAGMA table_info(doc_xem)").Any(c => S(c["name"]) == "xemCuoi")) db.Exec("ALTER TABLE doc_xem ADD COLUMN xemCuoi TEXT");
+        // Chữ đọc được trong tệp PDF đính kèm (tìm theo nội dung tệp); NULL = chưa đọc
+        if (!db.Query("PRAGMA table_info(files)").Any(c => S(c["name"]) == "noiDung")) db.Exec("ALTER TABLE files ADD COLUMN noiDung TEXT");
+        // Lúc tài khoản bấm "Đánh dấu đã đọc" ở chuông thông báo
+        if (!ucols.Contains("tbDaDoc")) db.Exec("ALTER TABLE users ADD COLUMN tbDaDoc TEXT");
     }
 
     // ---------- Vòng đời một kết nối ----------
@@ -958,6 +970,12 @@ static class App
             if (m == "GET") return J(UserRow((long)u["id"]));
             if (m == "PUT") return SaveProfile(r.Json(), u, (long)u["id"], false);
         }
+        if (a == "thong-bao" && seg.Length == 1 && m == "GET") return J(ThongBao(u));
+        if (a == "thong-bao" && seg.Length == 2 && seg[1] == "da-doc" && m == "POST")
+        {
+            db.Exec("UPDATE users SET tbDaDoc=? WHERE id=?", Now(), u["id"]);
+            return Ok();
+        }
         if (a == "names" && m == "GET")
             // Danh sách cán bộ đang hoạt động để chọn người xử lý (không kèm thông tin nhạy cảm)
             return J(db.Query("SELECT fullname, username, role FROM users WHERE active=1 ORDER BY CASE role WHEN 'canbo' THEN 0 WHEN 'vanthu' THEN 1 ELSE 2 END, fullname"));
@@ -1007,6 +1025,9 @@ static class App
                 ds.Headers.Add("ETag: " + etag); ds.Headers.Add("Cache-Control: private, no-cache");
                 return ds;
             }
+            // Tìm theo chữ trong tệp PDF đính kèm
+            if (seg.Length == 2 && seg[1] == "tim-tep" && m == "GET") return J(TimTrongTep(u, r.Q("q")));
+            if (seg.Length == 3 && seg[2] == "phoi-hop" && id > 0 && m == "POST") return BaoPhoiHop(r, u, id);
             if (seg.Length == 2 && seg[1] == "next" && m == "GET")
             {
                 long nam = ParseId(r.Q("nam"));
@@ -1040,7 +1061,11 @@ static class App
                 if (m == "GET")
                 {
                     // Đã xem: ghi lần đầu tài khoản này mở văn bản (chỉ thêm, không đổi nội dung văn bản)
-                    if (!DaXoa(id)) db.Exec("INSERT OR IGNORE INTO doc_xem(docId, username, at) SELECT id, ?, ? FROM docs WHERE id=?", u["username"], Now(), id);
+                    if (!DaXoa(id))
+                    {
+                        db.Exec("INSERT OR IGNORE INTO doc_xem(docId, username, at) SELECT id, ?, ? FROM docs WHERE id=?", u["username"], Now(), id);
+                        db.Exec("UPDATE doc_xem SET xemCuoi=? WHERE docId=? AND username=?", Now(), id, u["username"]);
+                    }
                     return GetDoc(id);
                 }
                 if (m == "PUT") return SaveDoc(r, u, id);
@@ -1552,6 +1577,7 @@ static class App
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             // đổi cả capNhat: ai đang mở biểu mẫu sửa văn bản này mà bấm Lưu sẽ được báo (409), không ghi tên cũ đè lên
             db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", string.Join(", ", parts), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"), boi, d["id"]);
+            db.Exec("UPDATE OR IGNORE phoi_hop SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], o);
             n++;
         }
         return n;
@@ -1562,6 +1588,160 @@ static class App
         string me = (fullname ?? "").Trim().Normalize();
         if (me.Length == 0) return false;
         return (nguoiXL ?? "").Split(',').Any(x => string.Equals(x.Trim().Normalize(), me, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Danh sách tên trong ô Đơn vị/người xử lý (người đầu tiên là chủ trì)
+    static List<string> DsXuLy(string nguoiXL)
+    {
+        return (nguoiXL ?? "").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+    }
+    static bool CungTen(string a, string b)
+    {
+        return string.Equals((a ?? "").Trim().Normalize(), (b ?? "").Trim().Normalize(), StringComparison.OrdinalIgnoreCase);
+    }
+    static readonly string[] DA_XONG = { "Đã xử lý", "Lưu hồ sơ" };
+
+    // Người phối hợp báo xong / bỏ báo xong phần việc của mình
+    static Resp BaoPhoiHop(Req r, Dictionary<string, object> u, long id)
+    {
+        lock (db.Lock)
+        {
+            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
+            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
+            var ds = DsXuLy(S(rows[0]["nguoiXL"]));
+            int vt = ds.FindIndex(n => CungTen(n, (string)u["fullname"]));
+            if (vt < 1) throw new HttpError(403, "Chỉ người phối hợp xử lý văn bản này mới báo xong phần phối hợp được");
+            object xongO; var b = r.Json();
+            bool xong = !b.TryGetValue("xong", out xongO) || !(xongO is bool) || (bool)xongO;
+            if (xong) db.Exec("INSERT OR REPLACE INTO phoi_hop(docId, fullname, xongLuc) VALUES(?,?,?)", id, ds[vt], Now());
+            else db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, ds[vt]);
+            Log(u, xong ? "Báo xong phần phối hợp" : "Bỏ báo xong phần phối hợp", id, MoTaVB(rows[0]));
+        }
+        return GetDoc(id);
+    }
+
+    // Chuông thông báo (30 ngày gần nhất): văn bản mới giao chưa mở; ý kiến, gia hạn, báo xong phối hợp mới của người khác
+    // trên văn bản mình được giao hoặc mình vào sổ, sau lần mình mở văn bản đó gần nhất / lần bấm "Đánh dấu đã đọc".
+    // "cu": các thông báo đã đọc / đã xem trong cùng 30 ngày đó, để xem lại.
+    static Dictionary<string, object> ThongBao(Dictionary<string, object> u)
+    {
+        string ten = (string)u["fullname"], tk = (string)u["username"];
+        string daDoc = S(db.Scalar("SELECT tbDaDoc FROM users WHERE id=?", u["id"])), tu = DateTime.Now.AddDays(-30).ToString("yyyy-MM-dd HH:mm:ss");
+        Func<string, string> moiHon = x => string.CompareOrdinal(x, daDoc) > 0 ? x : daDoc;
+        var docs = new Dictionary<long, Dictionary<string, object>>();
+        var moc = new Dictionary<long, string>();   // mốc đã biết của từng văn bản
+        var ds = new List<Dictionary<string, object>>();
+        var cu = new List<Dictionary<string, object>>();
+        var giaoIds = new HashSet<long>();   // đã báo "văn bản mới giao" thì không báo thêm ý kiến / gia hạn của văn bản đó
+        foreach (var d in db.Query("SELECT d.id, d.nam, d.soDen, d.soKyHieu, d.trichYeu, d.nguoiXL, d.taoBoi, d.taoLuc, d.capNhat, d.trangThai, x.at AS xem, x.xemCuoi " +
+            "FROM docs d LEFT JOIN doc_xem x ON x.docId=d.id AND x.username=? WHERE d.xoaLuc IS NULL", tk))
+        {
+            var xl = DsXuLy(S(d["nguoiXL"]));
+            bool giao = xl.Any(n => CungTen(n, ten)), cuaToi = string.Equals(S(d["taoBoi"]), tk, StringComparison.OrdinalIgnoreCase);
+            if (!giao && !cuaToi) continue;
+            long id = (long)d["id"];
+            d["chuTri"] = xl.Count > 0 && CungTen(xl[0], ten);
+            docs[id] = d;
+            string mocD = S(d["xemCuoi"]).Length > 0 ? S(d["xemCuoi"]) : S(d["taoLuc"]);
+            moc[id] = moiHon(mocD);
+            string luc = S(d["capNhat"]).Length >= 19 ? S(d["capNhat"]).Substring(0, 19) : S(d["capNhat"]).Length > 0 ? S(d["capNhat"]) : S(d["taoLuc"]);
+            if (giao && d["xem"] == null && !DA_XONG.Contains(S(d["trangThai"])) && string.CompareOrdinal(luc, daDoc) > 0)
+            { ds.Add(TB("giao", d, luc, "", "Văn bản mới giao cho bạn")); giaoIds.Add(id); }
+            else if (giao && string.CompareOrdinal(luc, tu) > 0) cu.Add(TB("giao", d, luc, "", "Văn bản giao cho bạn"));
+        }
+        foreach (var y in db.Query("SELECT docId, at, username, noiDung FROM y_kien WHERE at>? AND username<>? COLLATE NOCASE", tu, tk))
+        {
+            long id = (long)y["docId"];
+            if (docs.ContainsKey(id))
+                (!giaoIds.Contains(id) && string.CompareOrdinal(S(y["at"]), moc[id]) > 0 ? ds : cu).Add(TB("yKien", docs[id], S(y["at"]), FullName(S(y["username"])), Short(S(y["noiDung"]))));
+        }
+        foreach (var g in db.Query("SELECT docId, at, username, hanCu, hanMoi, lyDo FROM gia_han WHERE at>? AND username<>? COLLATE NOCASE", tu, tk))
+        {
+            long id = (long)g["docId"];
+            if (docs.ContainsKey(id))
+                (!giaoIds.Contains(id) && string.CompareOrdinal(S(g["at"]), moc[id]) > 0 ? ds : cu).Add(TB("giaHan", docs[id], S(g["at"]), FullName(S(g["username"])), "Hạn xử lý " + Dmy(S(g["hanCu"])) + " → " + Dmy(S(g["hanMoi"])) +
+                    (S(g["lyDo"]).Length > 0 ? " (" + Short(S(g["lyDo"])) + ")" : "")));
+        }
+        foreach (var p in db.Query("SELECT docId, fullname, xongLuc FROM phoi_hop WHERE xongLuc>?", tu))
+        {
+            long id = (long)p["docId"];
+            if (docs.ContainsKey(id) && ((bool)docs[id]["chuTri"] || S(docs[id]["taoBoi"]).Equals(tk, StringComparison.OrdinalIgnoreCase))
+                && !CungTen(S(p["fullname"]), ten))
+                (string.CompareOrdinal(S(p["xongLuc"]), moc[id]) > 0 ? ds : cu).Add(TB("phoiHop", docs[id], S(p["xongLuc"]), S(p["fullname"]), "Đã xong phần phối hợp"));
+        }
+        ds = ds.OrderByDescending(x => S(x["at"]), StringComparer.Ordinal).ToList();
+        cu = cu.OrderByDescending(x => S(x["at"]), StringComparer.Ordinal).ToList();
+        return new Dictionary<string, object> { { "soMoi", ds.Count }, { "ds", ds.Take(50).ToList() }, { "cu", cu.Take(50).ToList() } };
+    }
+    static Dictionary<string, object> TB(string loai, Dictionary<string, object> d, string at, string ai, string noiDung)
+    {
+        return new Dictionary<string, object> { { "loai", loai }, { "docId", d["id"] }, { "soDen", d["soDen"] }, { "nam", d["nam"] },
+            { "soKyHieu", d["soKyHieu"] }, { "trichYeu", Short(S(d["trichYeu"])) }, { "at", at }, { "ai", ai }, { "noiDung", noiDung } };
+    }
+
+    // ---- Chữ trong tệp PDF đính kèm ----
+    static readonly object khoaDocChu = new object();
+    // Đọc chữ của mọi tệp PDF chưa đọc (chạy nền: lúc khởi động, sau khôi phục, sau mỗi lần tải PDF lên)
+    static void DocChuTep()
+    {
+        lock (khoaDocChu)
+        {
+            try
+            {
+                foreach (var f in db.Query("SELECT id FROM files WHERE noiDung IS NULL AND lower(name) LIKE '%.pdf'"))
+                {
+                    long id = (long)f["id"];
+                    string chu = "";
+                    try
+                    {
+                        string p = FilePath(id);
+                        if (File.Exists(p) && new FileInfo(p).Length <= 50L * 1024 * 1024) chu = PdfText.Extract(File.ReadAllBytes(p));
+                    }
+                    catch (Exception e) { Log("Không đọc được chữ trong tệp đính kèm #" + id + ": " + e.Message); }
+                    db.Exec("UPDATE files SET noiDung=? WHERE id=?", chu, id);
+                }
+            }
+            catch (Exception e) { Log("Lỗi đọc chữ tệp PDF: " + e.Message); }
+        }
+    }
+
+    // Bỏ dấu, chữ thường, bỏ mọi khoảng trắng (chữ trong PDF hay bị tách / dính khoảng trắng); vt: vị trí ký tự gốc của từng ký tự kết quả
+    static string Phang(string s, List<int> vt)
+    {
+        var sb = new StringBuilder(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (char.IsWhiteSpace(c)) continue;
+            char b = c < 128 ? char.ToLowerInvariant(c) : char.ToLowerInvariant(c.ToString().Normalize(NormalizationForm.FormD)[0]);
+            if (b == 'đ') b = 'd';
+            if (CharUnicodeInfo.GetUnicodeCategory(b) == UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(b); if (vt != null) vt.Add(i);
+        }
+        return sb.ToString();
+    }
+
+    // shortcut: quét chữ của mọi tệp mỗi lần tìm (đủ nhanh với vài nghìn tệp); nhiều hơn thì lưu sẵn bản "phẳng" vào CSDL
+    static List<Dictionary<string, object>> TimTrongTep(Dictionary<string, object> u, string q)
+    {
+        var kq = new List<Dictionary<string, object>>();
+        string pq = Phang(q ?? "", null);
+        if (pq.Length < 2) return kq;
+        bool canbo = (string)u["role"] == "canbo";
+        foreach (var f in db.Query("SELECT f.id, f.docId, f.name, f.noiDung, d.nguoiXL FROM files f JOIN docs d ON d.id=f.docId WHERE d.xoaLuc IS NULL AND IFNULL(f.noiDung,'')<>''"))
+        {
+            if (canbo && !IsAssigned(S(f["nguoiXL"]), (string)u["fullname"])) continue;
+            string chu = S(f["noiDung"]);
+            var vt = new List<int>();
+            int k = Phang(chu, vt).IndexOf(pq, StringComparison.Ordinal);
+            if (k < 0) continue;
+            int dau = Math.Max(0, vt[k] - 40), cuoi = Math.Min(chu.Length, vt[k + pq.Length - 1] + 1 + 60);
+            kq.Add(new Dictionary<string, object> { { "docId", f["docId"] }, { "fileId", f["id"] }, { "name", f["name"] },
+                { "trich", (dau > 0 ? "…" : "") + chu.Substring(dau, cuoi - dau) + (cuoi < chu.Length ? "…" : "") },
+                { "khop", new[] { vt[k] - dau + (dau > 0 ? 1 : 0), vt[k + pq.Length - 1] + 1 - vt[k] } } });
+            if (kq.Count >= 300) break;
+        }
+        return kq;
     }
 
     static void EnsureDocAccess(Dictionary<string, object> u, long docId)
@@ -1626,6 +1806,11 @@ static class App
         string xl = S(d["nguoiXL"]);
         d["xem"] = db.Query("SELECT u.fullname, x.at FROM users u LEFT JOIN doc_xem x ON x.docId=? AND x.username=u.username COLLATE NOCASE WHERE u.active=1 ORDER BY u.fullname", id)
             .Where(x => IsAssigned(xl, S(x["fullname"]))).ToList();
+        d["giaHan"] = db.Query("SELECT g.at, g.username, IFNULL(u.fullname, g.username) AS fullname, g.hanCu, g.hanMoi, g.lyDo FROM gia_han g " +
+            "LEFT JOIN users u ON u.username = g.username COLLATE NOCASE WHERE g.docId=? ORDER BY g.id", id);
+        var ph = db.Query("SELECT fullname, xongLuc FROM phoi_hop WHERE docId=?", id);
+        d["phoiHop"] = DsXuLy(xl).Skip(1).Select(n => new Dictionary<string, object> { { "fullname", n },
+            { "xongLuc", ph.Where(x => CungTen(S(x["fullname"]), n)).Select(x => x["xongLuc"]).FirstOrDefault() } }).ToList();
         return J(d);
     }
 
@@ -1728,6 +1913,17 @@ static class App
                 foreach (var f in FIELDS)
                     if (S(old[f]) != S(v[f])) changes.Add(LABEL[f] + ": " + Short(S(old[f])) + " → " + Short(S(v[f])));
                 if (changes.Count == 0) return GetDoc(id);
+                // Gia hạn: đổi Hạn xử lý đã có -> ghi hạn cũ, hạn mới và lý do (nếu có) để không mất hạn ban đầu
+                string lyDo = S(b, "lyDoGiaHan").Trim();
+                if (lyDo.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
+                if (S(old["hanXL"]).Length > 0 && S(v["hanXL"]).Length > 0 && S(old["hanXL"]) != S(v["hanXL"]))
+                {
+                    db.Exec("INSERT INTO gia_han(docId, at, username, hanCu, hanMoi, lyDo) VALUES(?,?,?,?,?,?)", id, Now(), u["username"], old["hanXL"], v["hanXL"], lyDo);
+                    if (lyDo.Length > 0) changes.Add("Lý do đổi hạn: " + Short(lyDo));
+                }
+                var phMoi = DsXuLy(S(v["nguoiXL"])).Skip(1).ToList();
+                foreach (var p in db.Query("SELECT fullname FROM phoi_hop WHERE docId=?", id))
+                    if (!phMoi.Any(n => CungTen(n, S(p["fullname"])))) db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, p["fullname"]);
                 args.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")); args.Add(u["username"]); args.Add(id);   // có phần nghìn giây: hai lần lưu trong cùng 1 giây vẫn phân biệt được (chống ghi đè)
                 db.Exec("UPDATE docs SET nam=?," + string.Join(",", FIELDS.Select(f => f + "=?")) + ",capNhat=?,capNhatBoi=? WHERE id=?", args.ToArray());
                 Log(u, "Sửa", id, "Số đến " + v["soDen"] + "/" + nam + ": " + string.Join("; ", changes));
@@ -1998,6 +2194,7 @@ static class App
         if (r.Body.Length == 0) throw new HttpError(400, "Tệp rỗng");
         string name = CleanName(r.Q("name"));
         long fid = SaveFile(u, docId, name, r.Body);
+        if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) ThreadPool.QueueUserWorkItem(_ => DocChuTep());
         Log(u, "Đính kèm", docId, "Số đến " + d[0]["soDen"] + "/" + d[0]["nam"] + ": " + name);
         return J(new Dictionary<string, object> { { "id", fid }, { "name", name } });
     }
@@ -2710,6 +2907,7 @@ static class App
             phienKhoiPhuc = DateTime.Now.Ticks;
             src.Close(); src = null;
             InitSchema();                         // bản sao lưu cũ: bổ sung cột/bảng còn thiếu
+            ThreadPool.QueueUserWorkItem(_ => DocChuTep());
             db.Exec("DELETE FROM sessions");      // mọi người đăng nhập lại theo dữ liệu vừa khôi phục
             int[] tep = { 0, 0 };
             try { tep = KhoiPhucTep(); } catch (Exception e) { Log("Lỗi lấy lại tệp đính kèm sau khôi phục: " + e.Message); }
@@ -3780,5 +3978,339 @@ static class Tray
         f.FormClosed += (s, e) => { timer.Stop(); timer.Dispose(); logForm = null; };
         logForm = f;
         f.Show();
+    }
+}
+
+// ===== Đọc chữ trong tệp PDF (tìm theo nội dung tệp đính kèm) =====
+// Chỉ đọc được PDF có lớp chữ (lưu/in ra PDF từ Word, Excel, trình duyệt…). PDF chụp / scan chỉ có ảnh: không có chữ để đọc.
+// Hỗ trợ: nén FlateDecode, đối tượng nằm trong object stream (PDF 1.5+), phông có bảng ToUnicode (chữ tiếng Việt).
+// shortcut: không đọc PDF có mật khẩu / mã hóa và chữ nằm trong Form XObject; cần thì bổ sung.
+static class PdfText
+{
+    static readonly Encoding L1 = Encoding.GetEncoding(28591);   // 1 byte = 1 ký tự, giữ nguyên dữ liệu nhị phân
+    const int MAX_CHU = 300000;
+
+    class Obj { public string Dict; public byte[] Data; }
+    class Font { public int N = 1; public Dictionary<int, string> Map; public bool BoQua; }
+
+    public static string Extract(byte[] pdf)
+    {
+        string s = L1.GetString(pdf);
+        if (!s.StartsWith("%PDF") || Regex.IsMatch(s, @"/Encrypt\s")) return "";
+        var objs = DocDoiTuong(s, pdf);
+        var sb = new StringBuilder();
+        foreach (var kv in objs.OrderBy(k => k.Key))
+        {
+            if (!Regex.IsMatch(kv.Value.Dict, @"/Type\s*/Page(?![A-Za-z])")) continue;
+            DocTrang(kv.Value.Dict, objs, sb);
+            sb.Append('\n');
+            if (sb.Length > MAX_CHU) break;
+        }
+        string t = Regex.Replace(sb.ToString(), @"[\x00-\x08\x0B\x0C\x0E-\x1F�]", " ");
+        t = Regex.Replace(t.Normalize(NormalizationForm.FormC), @"[ \t]+", " ");
+        t = Regex.Replace(t, @"\s*\n\s*", "\n").Trim();
+        return t.Length > MAX_CHU ? t.Substring(0, MAX_CHU) : t;
+    }
+
+    // Đọc lần lượt "n g obj … endobj" (bỏ qua dữ liệu trong stream), rồi bung các object stream
+    static Dictionary<int, Obj> DocDoiTuong(string s, byte[] pdf)
+    {
+        var objs = new Dictionary<int, Obj>();
+        var re = new Regex(@"(\d+)\s+\d+\s+obj\b");
+        int pos = 0;
+        while (true)
+        {
+            var m = re.Match(s, pos);
+            if (!m.Success) break;
+            int start = m.Index + m.Length, eo = s.IndexOf("endobj", start, StringComparison.Ordinal);
+            if (eo < 0) break;
+            int st = s.IndexOf("stream", start, StringComparison.Ordinal);
+            var o = new Obj();
+            if (st >= 0 && st < eo)
+            {
+                o.Dict = s.Substring(start, st - start);
+                int ds = st + 6;
+                if (ds < s.Length && s[ds] == '\r') ds++;
+                if (ds < s.Length && s[ds] == '\n') ds++;
+                int es = s.IndexOf("endstream", ds, StringComparison.Ordinal);
+                if (es < 0) break;
+                int len = es - ds, L;
+                var lm = Regex.Match(o.Dict, @"/Length\s+(\d+)(?!\s+\d+\s+R)");
+                if (lm.Success && int.TryParse(lm.Groups[1].Value, out L) && L <= len) len = L;
+                var raw = new byte[len];
+                Buffer.BlockCopy(pdf, ds, raw, 0, len);
+                o.Data = GiaiMa(o.Dict, raw);
+                eo = s.IndexOf("endobj", es, StringComparison.Ordinal);
+                if (eo < 0) eo = s.Length - 6;
+            }
+            else o.Dict = s.Substring(start, eo - start);
+            objs[int.Parse(m.Groups[1].Value)] = o;   // cập nhật nối tiếp (incremental update): bản sau thay bản trước
+            pos = eo + 6;
+        }
+        foreach (var o in objs.Values.Where(x => x.Data != null && Regex.IsMatch(x.Dict, @"/Type\s*/ObjStm")).ToList())
+        {
+            int first = So(o.Dict, "First");
+            string t = L1.GetString(o.Data);
+            if (first <= 0 || first > t.Length) continue;
+            var h = t.Substring(0, first).Split(new[] { ' ', '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries).Select(x => { int v; int.TryParse(x, out v); return v; }).ToArray();
+            for (int i = 0; i + 1 < h.Length; i += 2)
+            {
+                int a = first + h[i + 1], b = i + 3 < h.Length ? first + h[i + 3] : t.Length;
+                if (a < t.Length && b > a && !objs.ContainsKey(h[i])) objs[h[i]] = new Obj { Dict = t.Substring(a, Math.Min(b, t.Length) - a) };
+            }
+        }
+        return objs;
+    }
+
+    static byte[] GiaiMa(string dict, byte[] raw)
+    {
+        if (!Regex.IsMatch(dict, @"/Filter")) return raw;
+        if (!Regex.IsMatch(dict, @"/Filter\s*\[?\s*/FlateDecode\s*\]?")) return null;   // ảnh JPEG, mã khác: không phải chữ
+        if (raw.Length < 3) return null;
+        var o = new MemoryStream();
+        try
+        {
+            using (var z = new System.IO.Compression.DeflateStream(new MemoryStream(raw, 2, raw.Length - 2), System.IO.Compression.CompressionMode.Decompress))
+            {
+                var buf = new byte[65536]; int n;
+                while ((n = z.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, n); if (o.Length > 64L * 1024 * 1024) break; }
+            }
+        }
+        catch { }   // dữ liệu hỏng ở đuôi: giữ phần đã giải được
+        return o.Length > 0 ? o.ToArray() : null;
+    }
+
+    // Giá trị của khóa /key trong từ điển: "<<…>>", "[…]", "n g R" hoặc một từ
+    static string GiaTri(string dict, string key)
+    {
+        if (dict == null) return null;
+        var m = Regex.Match(dict, "/" + key + @"(?=[\s/<\[(])");
+        if (!m.Success) return null;
+        int i = m.Index + m.Length;
+        while (i < dict.Length && char.IsWhiteSpace(dict[i])) i++;
+        if (i >= dict.Length) return null;
+        if (dict.Substring(i).StartsWith("<<")) return CanBang(dict, i, "<<", ">>");
+        if (dict[i] == '[') return CanBang(dict, i, "[", "]");
+        var r = Regex.Match(dict.Substring(i), @"^\d+\s+\d+\s+R");
+        if (r.Success) return r.Value;
+        var w = Regex.Match(dict.Substring(i), @"^/?[^\s/<>\[\]()]+");
+        return w.Success ? w.Value : null;
+    }
+    static string CanBang(string s, int i, string mo, string dong)
+    {
+        int sau = 0;
+        for (int j = i; j < s.Length; j++)
+        {
+            if (string.CompareOrdinal(s, j, mo, 0, mo.Length) == 0) { sau++; j += mo.Length - 1; }
+            else if (string.CompareOrdinal(s, j, dong, 0, dong.Length) == 0) { sau--; j += dong.Length - 1; if (sau == 0) return s.Substring(i, j + 1 - i); }
+        }
+        return s.Substring(i);
+    }
+    static int So(string dict, string key) { int v; return int.TryParse(GiaTri(dict, key), out v) ? v : 0; }
+    static int Ref(string v) { var m = Regex.Match(v ?? "", @"^(\d+)\s+\d+\s+R"); return m.Success ? int.Parse(m.Groups[1].Value) : -1; }
+    static string Giai(string v, Dictionary<int, Obj> objs)   // giá trị là tham chiếu "n g R": lấy từ điển của đối tượng đó
+    {
+        int n = Ref(v); Obj o;
+        return n < 0 ? v : objs.TryGetValue(n, out o) ? o.Dict : null;
+    }
+
+    static void DocTrang(string page, Dictionary<int, Obj> objs, StringBuilder sb)
+    {
+        // Resources có thể kế thừa từ nút cha (/Parent)
+        string res = null, cur = page;
+        for (int k = 0; k < 20 && cur != null && res == null; k++)
+        {
+            res = Giai(GiaTri(cur, "Resources"), objs);
+            if (res == null) cur = Giai(GiaTri(cur, "Parent"), objs);
+        }
+        var fonts = new Dictionary<string, Font>();
+        string fd = Giai(GiaTri(res, "Font"), objs);
+        if (fd != null)
+            foreach (Match m in Regex.Matches(fd, @"/([^\s/\[\]<>()]+)\s+(\d+)\s+\d+\s+R"))
+            {
+                Obj fo;
+                if (objs.TryGetValue(int.Parse(m.Groups[2].Value), out fo)) fonts[m.Groups[1].Value] = DocPhong(fo.Dict, objs);
+            }
+        string cv = GiaTri(page, "Contents");
+        if (cv == null) return;
+        var nd = new StringBuilder();
+        foreach (Match m in Regex.Matches(cv, @"(\d+)\s+\d+\s+R"))
+        {
+            Obj o;
+            if (objs.TryGetValue(int.Parse(m.Groups[1].Value), out o) && o.Data != null) nd.Append(L1.GetString(o.Data)).Append('\n');
+        }
+        DocNoiDung(nd.ToString(), fonts, sb);
+    }
+
+    static Font DocPhong(string fd, Dictionary<int, Obj> objs)
+    {
+        var f = new Font();
+        Obj tu;
+        int n = Ref(GiaTri(fd, "ToUnicode"));
+        if (n >= 0 && objs.TryGetValue(n, out tu) && tu.Data != null) DocCMap(L1.GetString(tu.Data), f);
+        else if (Regex.IsMatch(fd ?? "", @"/Subtype\s*/Type0")) f.BoQua = true;   // phông CID không có bảng chữ: không đọc được
+        return f;
+    }
+
+    static void DocCMap(string t, Font f)
+    {
+        f.Map = new Dictionary<int, string>();
+        var cs = Regex.Match(t, @"begincodespacerange\s*<([0-9A-Fa-f]+)>");
+        if (cs.Success) f.N = Math.Max(1, cs.Groups[1].Value.Length / 2);
+        foreach (Match blk in Regex.Matches(t, @"beginbfchar(.*?)endbfchar", RegexOptions.Singleline))
+            foreach (Match m in Regex.Matches(blk.Groups[1].Value, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>"))
+                f.Map[Hex(m.Groups[1].Value)] = U16(m.Groups[2].Value);
+        foreach (Match blk in Regex.Matches(t, @"beginbfrange(.*?)endbfrange", RegexOptions.Singleline))
+            foreach (Match m in Regex.Matches(blk.Groups[1].Value, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]*\])"))
+            {
+                int lo = Hex(m.Groups[1].Value), hi = Math.Min(Hex(m.Groups[2].Value), lo + 65535);
+                string d = m.Groups[3].Value;
+                if (d[0] == '[')
+                {
+                    var ds = Regex.Matches(d, @"<([0-9A-Fa-f]*)>");
+                    for (int c = lo; c <= hi && c - lo < ds.Count; c++) f.Map[c] = U16(ds[c - lo].Groups[1].Value);
+                }
+                else
+                {
+                    string b = U16(d.Trim('<', '>'));
+                    if (b.Length == 0) continue;
+                    for (int c = lo; c <= hi; c++) f.Map[c] = b.Substring(0, b.Length - 1) + (char)(b[b.Length - 1] + (c - lo));
+                }
+            }
+    }
+    static string U16(string hex)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i + 3 < hex.Length; i += 4) sb.Append((char)Hex(hex.Substring(i, 4)));
+        if (hex.Length == 2) sb.Append((char)Hex(hex));
+        return sb.ToString();
+    }
+    // Số hex trong PDF (hỏng / quá dài thì coi như 0, không làm hỏng cả tệp)
+    static int Hex(string h)
+    {
+        int v;
+        return h.Length <= 7 && int.TryParse(h, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v) ? v : 0;
+    }
+
+    // Đọc lệnh vẽ chữ của trang: Tf (chọn phông), Tj ' " TJ (chữ); lệnh chuyển dòng/vị trí thêm khoảng trắng
+    static void DocNoiDung(string t, Dictionary<string, Font> fonts, StringBuilder sb)
+    {
+        Font font = null;
+        var st = new List<object>();
+        int i = 0, n = t.Length;
+        Action cach = () => { if (sb.Length > 0 && sb[sb.Length - 1] != ' ' && sb[sb.Length - 1] != '\n') sb.Append(' '); };
+        while (i < n && sb.Length <= MAX_CHU)
+        {
+            char c = t[i];
+            if (char.IsWhiteSpace(c)) { i++; continue; }
+            if (c == '%') { while (i < n && t[i] != '\n' && t[i] != '\r') i++; continue; }
+            if (c == '(') { st.Add(new Chuoi { B = ChuoiThuong(t, ref i) }); continue; }
+            if (c == '<')
+            {
+                if (i + 1 < n && t[i + 1] == '<') { var d = CanBang(t, i, "<<", ">>"); i += d.Length; st.Add(d); continue; }
+                int e = t.IndexOf('>', i); if (e < 0) break;
+                string hex = Regex.Replace(t.Substring(i + 1, e - i - 1), @"[^0-9A-Fa-f]", "");
+                if (hex.Length % 2 == 1) hex += "0";
+                var sbh = new StringBuilder();
+                for (int k = 0; k + 1 < hex.Length; k += 2) sbh.Append((char)Hex(hex.Substring(k, 2)));
+                st.Add(new Chuoi { B = sbh.ToString() }); i = e + 1; continue;
+            }
+            if (c == '[') { st.Add("["); i++; continue; }
+            if (c == ']')
+            {
+                int k = st.LastIndexOf("["); var mang = new List<object>();
+                if (k >= 0) { mang = st.GetRange(k + 1, st.Count - k - 1); st.RemoveRange(k, st.Count - k); }
+                st.Add(mang); i++; continue;
+            }
+            if (c == '/') { int k = i + 1; while (k < n && "()<>[]{}/% \t\r\n\f".IndexOf(t[k]) < 0) k++; st.Add(t.Substring(i, k - i)); i = k; continue; }
+            if (char.IsDigit(c) || c == '-' || c == '+' || c == '.')
+            {
+                int k = i + 1; while (k < n && (char.IsDigit(t[k]) || t[k] == '.')) k++;
+                double v; double.TryParse(t.Substring(i, k - i), NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+                st.Add(v); i = k; continue;
+            }
+            int j = i; while (j < n && "()<>[]{}/% \t\r\n\f".IndexOf(t[j]) < 0) j++;
+            if (j == i) j = i + 1;
+            string op = t.Substring(i, j - i); i = j;
+            switch (op)
+            {
+                case "Tf":
+                    if (st.Count >= 2 && st[st.Count - 2] is string) { Font f; font = fonts.TryGetValue(((string)st[st.Count - 2]).TrimStart('/'), out f) ? f : null; }
+                    break;
+                case "Tj": case "'": case "\"":
+                    if (op != "Tj") cach();
+                    if (st.Count > 0 && st[st.Count - 1] is Chuoi) sb.Append(DichChu(((Chuoi)st[st.Count - 1]).B, font));
+                    break;
+                case "TJ":
+                    if (st.Count > 0 && st[st.Count - 1] is List<object>)
+                        foreach (var x in (List<object>)st[st.Count - 1])
+                        {
+                            if (x is Chuoi) sb.Append(DichChu(((Chuoi)x).B, font));
+                            else if (x is double && (double)x < -250) cach();
+                        }
+                    break;
+                case "Td": case "TD":   // dịch ngang trong cùng dòng (trình duyệt đặt từng chữ một): không thêm khoảng trắng
+                    if (st.Count < 2 || !(st[st.Count - 1] is double) || !(st[st.Count - 2] is double)
+                        || Math.Abs((double)st[st.Count - 1]) > 0.01 || (double)st[st.Count - 2] < 0) cach();
+                    break;
+                case "T*": case "Tm": case "BT": case "ET": cach(); break;
+                case "BI":   // ảnh nhúng: bỏ qua tới EI
+                    { var m = Regex.Match(t.Substring(i), @"\sEI(?=\s|$)"); i = m.Success ? i + m.Index + m.Length : n; }
+                    break;
+            }
+            st.Clear();
+        }
+    }
+    class Chuoi { public string B; }
+
+    static string ChuoiThuong(string t, ref int i)   // chuỗi (…) có ngoặc lồng, ký tự thoát \n \( \ddd
+    {
+        var sb = new StringBuilder(); int sau = 0, n = t.Length;
+        i++;
+        while (i < n)
+        {
+            char c = t[i++];
+            if (c == '\\' && i < n)
+            {
+                char e = t[i++];
+                switch (e)
+                {
+                    case 'n': sb.Append('\n'); break;
+                    case 'r': sb.Append('\r'); break;
+                    case 't': sb.Append('\t'); break;
+                    case 'b': sb.Append('\b'); break;
+                    case 'f': sb.Append('\f'); break;
+                    case '\r': if (i < n && t[i] == '\n') i++; break;
+                    case '\n': break;
+                    default:
+                        if (e >= '0' && e <= '7')
+                        {
+                            int v = e - '0';
+                            for (int k = 0; k < 2 && i < n && t[i] >= '0' && t[i] <= '7'; k++) v = v * 8 + (t[i++] - '0');
+                            sb.Append((char)(v & 0xFF));
+                        }
+                        else sb.Append(e);
+                        break;
+                }
+            }
+            else if (c == '(') { sau++; sb.Append(c); }
+            else if (c == ')') { if (sau == 0) break; sau--; sb.Append(c); }
+            else sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
+    static string DichChu(string b, Font f)
+    {
+        if (f == null || f.Map == null) return f != null && f.BoQua ? "" : b;   // phông thường không có bảng: coi như Latin
+        var sb = new StringBuilder();
+        for (int i = 0; i + f.N <= b.Length; i += f.N)
+        {
+            int code = 0;
+            for (int k = 0; k < f.N; k++) code = code * 256 + b[i + k];
+            string u;
+            if (f.Map.TryGetValue(code, out u)) sb.Append(u);
+        }
+        return sb.ToString();
     }
 }

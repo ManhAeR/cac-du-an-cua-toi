@@ -437,6 +437,18 @@
   .pchip.other{background:var(--chip);color:var(--text);border-color:var(--line)}
   .pchip button{border:none;background:none;padding:0 6px;color:inherit;font-size:.9em;line-height:1.4}
   .picker-box.disabled .pchip{padding-right:9px}
+  /* Chủ trì / phối hợp */
+  .pvai{font-style:normal;font-size:.82em;color:var(--muted);margin-left:5px}
+  .pvai.xong{color:#15803d}
+  .pchip .pct{font-size:.8em;padding:0 6px;margin-left:4px;border:1px solid var(--pri-line);border-radius:999px}
+  .xl-ds{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+  .xl-ds button,.vf dd > #btnGiaHan{margin-top:4px;padding:3px 10px;font-size:.9em}
+  /* Lịch sử gia hạn trong chi tiết văn bản */
+  .gh-ds{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:.93em}
+  /* Dòng khớp chữ trong tệp PDF (ô Trích yếu, khi tìm kiếm) */
+  .khop-tep{display:flex;gap:5px;align-items:flex-start;width:100%;margin-top:4px;padding:3px 6px;border:1px dashed var(--line);border-radius:6px;background:none;color:var(--muted);font-size:.86em;text-align:left;white-space:normal;line-height:1.35;box-shadow:none}
+  .khop-tep *{pointer-events:none}   /* bấm chỗ nào trong ô cũng là bấm nút (mở văn bản) */
+  .khop-tep mark{background:#fde047;color:#1f2937;border-radius:2px;padding:0 1px}
   .picker-list{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 10px 30px rgba(0,0,0,.18);max-height:270px;overflow:auto;z-index:20;padding:4px;font-size:var(--fs)}
   .picker-group{padding:6px 10px 2px;font-size:.8em;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);font-weight:600}
   .popt{padding:7px 10px;border-radius:var(--radius);cursor:pointer;display:flex;gap:8px;align-items:center}
@@ -664,7 +676,7 @@
             </div>
             <div class="picker-list" hidden></div>
           </div>
-          <span class="picker-hint">Chọn cán bộ từ danh sách tài khoản (chọn được nhiều người). Đơn vị không có tài khoản: gõ tên rồi nhấn Enter.</span>
+          <span class="picker-hint">Chọn cán bộ từ danh sách tài khoản (chọn được nhiều người). Đơn vị không có tài khoản: gõ tên rồi nhấn Enter. Chọn nhiều người: người đứng đầu là <b>chủ trì</b>, những người sau <b>phối hợp</b> (bấm “Chủ trì” trên tên để đổi).</span>
           <input type="hidden" name="nguoiXL">
         </div>
         <label>Hạn xử lý:<input name="hanXL" type="date"></label>
@@ -733,6 +745,19 @@
       <div class="msg" id="pwMsg"></div>
     </div>
     <div class="dlg-f"><button type="button" data-close>Hủy</button><button type="button" id="pwThoat">Đăng xuất</button><button class="pri">Lưu mật khẩu</button></div>
+  </form>
+</dialog>
+
+<!-- Gia hạn xử lý: đổi Hạn xử lý kèm lý do (máy chủ giữ hạn cũ trong lịch sử gia hạn) -->
+<dialog id="dlgGH" class="small">
+  <form id="fGH">
+    <div class="dlg-h"><span><img class="ico" src="/assets/icons/alarm-clock.svg" alt="">Gia hạn xử lý</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+    <div class="dlg-b stack">
+      <p class="muted" id="ghCu" style="margin:0"></p>
+      <label><span class="req">Hạn xử lý mới</span><input name="han" type="date" required placeholder="Ví dụ: 30/12/2026"></label>
+      <label>Lý do gia hạn<textarea name="lyDo" rows="3" maxlength="500" placeholder="Ví dụ: Chờ ý kiến chỉ đạo của lãnh đạo"></textarea></label>
+    </div>
+    <div class="dlg-f"><button type="button" data-close>Hủy</button><button class="pri">Lưu gia hạn</button></div>
   </form>
 </dialog>
 
@@ -905,7 +930,7 @@
     <div class="tk-top"><label>Năm: <select id="tkNam"></select></label><span class="muted" id="tkPham"></span></div>
     <div id="tkBody"></div>
   </div>
-  <div class="dlg-f"><button type="button" id="tkIn"><img class="ico" src="/assets/icons/printer.svg" alt="">In thống kê</button><button type="button" data-close>Đóng</button></div>
+  <div class="dlg-f"><button type="button" id="tkExcel"><img class="ico" src="/assets/icons/download.svg" alt="">Xuất Excel</button><button type="button" id="tkIn"><img class="ico" src="/assets/icons/printer.svg" alt="">In thống kê</button><button type="button" data-close>Đóng</button></div>
 </dialog>
 
 <!-- Nhập văn bản từ Excel (quản trị viên, văn thư) -->
@@ -1299,7 +1324,8 @@ function filtered(){
     (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
     (!from || r.ngayDen >= from) && (!to || r.ngayDen <= to) &&
     (!mine || xlList(r.nguoiXL).some(p => p.toLowerCase() === mine)) &&
-    (!q || ['soDen','soKyHieu','trichYeu','coQuan','nguoiXL','nguoiKy','loai','ghiChu','yKien','ketQua'].some(f => String(r[f]??'').toLowerCase().includes(q))));
+    (!q || ['soDen','soKyHieu','trichYeu','coQuan','nguoiXL','nguoiKy','loai','ghiChu','yKien','ketQua'].some(f => String(r[f]??'').toLowerCase().includes(q))
+        || (timTepQ === q && timTep.has(r.id))));
   rows.sort((a,b) => {
     let x = a[sortKey] ?? '', z = b[sortKey] ?? '';
     if (sortKey === 'soDen') { x = a.nam*1e7 + a.soDen; z = b.nam*1e7 + b.soDen; }
@@ -1308,6 +1334,25 @@ function filtered(){
   return rows;
 }
 const xlList = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
+// Ô tìm kiếm: tìm thêm trong chữ của tệp PDF đính kèm (máy chủ, không phân biệt dấu); docId -> các tệp khớp
+let timTep = new Map(), timTepQ = '', timTepHen = null;
+function timTrongTep(){
+  clearTimeout(timTepHen);
+  const q = $('#q').value.trim();
+  if (q.length < 2) { timTep = new Map(); timTepQ = ''; return; }
+  timTepHen = setTimeout(async () => {
+    let ds; try { ds = await api('GET', '/api/docs/tim-tep?q=' + encodeURIComponent(q)); } catch(e) { return; }
+    if ($('#q').value.trim() !== q) return;
+    timTep = new Map(); ds.forEach(x => { if (!timTep.has(x.docId)) timTep.set(x.docId, []); timTep.get(x.docId).push(x); });
+    timTepQ = q.toLowerCase(); render();
+  }, 400);
+}
+const khopTep = r => {
+  const ds = timTepQ === $('#q').value.trim().toLowerCase() && timTep.get(r.id);
+  if (!ds) return '';
+  const x = ds[0], [a, n] = x.khop;
+  return `<button type="button" class="khop-tep" data-view="${r.id}" title="Chữ cần tìm có trong tệp đính kèm: ${esc(ds.map(f => f.name).join(', '))}">${iconHtml('search')}<span>Trong tệp <b>${esc(x.name)}</b>${ds.length > 1 ? ` (+${ds.length - 1} tệp)` : ''}: ${esc(x.trich.slice(0, a))}<mark>${esc(x.trich.slice(a, a + n))}</mark>${esc(x.trich.slice(a + n))}</span></button>`;
+};
 // Văn bản chưa giao Đơn vị/người xử lý (vd. vừa nhập từ Excel); văn bản đã xử lý/lưu hồ sơ thì thôi không nhắc
 const chuaGiao = r => !xlList(r.nguoiXL).length && !done(r);
 // Cột Trích yếu, Số ký hiệu, Cơ quan ban hành: không cắt theo số ký tự mà cắt đúng tại mép cột (CSS "…"); markCuts() bật nhãn "xem thêm" cho ô bị cắt
@@ -1376,7 +1421,7 @@ function render(){
       <td>${fmt(r.ngayVB)}</td>
       <td class="wrapx cq">${clipLine(r.coQuan, true)}</td>
       <td>${esc(r.loai)}</td>
-      <td class="trich">${clipLine(r.trichYeu)}</td>
+      <td class="trich">${clipLine(r.trichYeu)}${khopTep(r)}</td>
       <td>${badgeKhan(r.doKhan)}</td>
       <td class="files-n">${r.fileCount || ''}</td>
       <td class="han">${badgeHan(r)}</td>
@@ -1507,7 +1552,7 @@ const picker = (() => {
     box.classList.toggle('thieu', !sel.length && !off && !!editing && !done(editing));   // xem chuaGiao
     chips.innerHTML = sel.map((n, i) => {
       const u = userOf(n);
-      return `<span class="pchip ${u ? '' : 'other'}" title="${u ? esc(u.username ? '@' + u.username + ' · ' + ROLE_NAME[u.role] : 'Cán bộ có tài khoản') : 'Đơn vị/Người không có tài khoản'}">${u ? (roleIco(u.role) || '<img class="ico" src="/assets/icons/user.svg" alt="">') : '<img class="ico" src="/assets/icons/building-2.svg" alt="">'}${esc(n)}${off ? '' : `<button type="button" data-rm="${i}" title="Bỏ chọn" aria-label="Bỏ chọn">${ICO_BO}</button>`}</span>`;
+      return `<span class="pchip ${u ? '' : 'other'}" title="${u ? esc(u.username ? '@' + u.username + ' · ' + ROLE_NAME[u.role] : 'Cán bộ có tài khoản') : 'Đơn vị/Người không có tài khoản'}">${u ? (roleIco(u.role) || '<img class="ico" src="/assets/icons/user.svg" alt="">') : '<img class="ico" src="/assets/icons/building-2.svg" alt="">'}${esc(n)}${sel.length > 1 ? `<em class="pvai">${i ? 'phối hợp' : 'chủ trì'}</em>` : ''}${off || !i ? '' : `<button type="button" class="pct" data-ct="${i}" title="Đặt làm người chủ trì">Chủ trì</button>`}${off ? '' : `<button type="button" data-rm="${i}" title="Bỏ chọn" aria-label="Bỏ chọn">${ICO_BO}</button>`}</span>`;
     }).join('');
   }
   function add(n){
@@ -1540,6 +1585,8 @@ const picker = (() => {
 
   box.addEventListener('mousedown', e => { if (!off && e.target === box) { e.preventDefault(); inp.focus(); } });
   chips.addEventListener('click', e => {
+    const ct = e.target.closest('[data-ct]');
+    if (ct && !off) { sel.unshift(...sel.splice(+ct.dataset.ct, 1)); sync(); return; }   // đưa lên đầu = chủ trì
     const i = e.target.dataset.rm;
     if (i != null && !off) { sel.splice(+i, 1); sync(); inp.focus(); render(); }
   });
@@ -1704,7 +1751,7 @@ async function openView(id){
   + Object.entries(LABELS).map(([k,l]) => {
     let v = r[k]; if (/^(ngay|han)/.test(k)) v = fmt(v);
     if (k === 'ngayXong' && !done(r)) v = '';   // Ngày hoàn thành: chỉ hiện khi Đã xử lý / Lưu hồ sơ
-    const dd = k === 'trangThai' ? badgeTT(v) : k === 'hanXL' ? badgeHan(r, false) : esc(v) || '—';
+    const dd = k === 'trangThai' ? badgeTT(v) : k === 'hanXL' ? badgeHan(r, false) + veGiaHan(r) : k === 'nguoiXL' ? veXuLy(r) : esc(v) || '—';
     return `<div class="vf${WIDE.includes(k)?' full':TWO.includes(k)?' two':''}${k === 'nguoiXL' && chuaGiao(r) ? ' thieu" title="Chưa giao Đơn vị/người xử lý: bấm Sửa để cập nhật' : ''}"><dt>${iconLbl(l)}${l}</dt><dd>${dd}</dd></div>`
       // Văn bản loại Báo cáo: 4 hạn báo cáo ngay sau Loại văn bản (trên Cơ quan ban hành), giống form
       + (k === 'loai' && laBaoCao(r) ? `<div class="full bc-view">${BAO_CAO.map(([kb, lb]) =>
@@ -1722,6 +1769,12 @@ async function openView(id){
       + (chua.length ? `<span class="chua">Chưa xem: ${chua.map(x => esc(x.fullname)).join(', ')}.</span>` : '') + '</div>');
   }
   ganYKien(id);
+  $('#btnGiaHan')?.addEventListener('click', () => moGiaHan(r));
+  $('#btnPhoiHop')?.addEventListener('click', async () => {
+    const xong = !laPhoiHop(r).xongLuc;
+    try { await api('POST', `/api/docs/${r.id}/phoi-hop`, { xong }); } catch(e) { return toast(e.message, true); }
+    toast(xong ? 'Đã báo xong phần phối hợp.' : 'Đã bỏ báo xong phần phối hợp.'); openView(r.id);
+  });
   $('#viewEdit').textContent = 'Sửa';
   $('#viewEdit').onclick = () => { $('#dlgView').close(); openForm(id); };
   $('#viewDel').hidden = me.role !== 'admin';
@@ -1735,6 +1788,35 @@ async function openView(id){
   };
   $('#dlgView').showModal();
   ganXemThem($('#viewBody'));
+}
+// Đơn vị/người xử lý: người đầu là chủ trì, người sau phối hợp (kèm lúc báo xong); mình là người phối hợp thì có nút báo xong
+const laPhoiHop = r => (r.phoiHop || []).find(p => p.fullname.trim().toLowerCase() === me.fullname.trim().toLowerCase());
+function veXuLy(r){
+  const ds = xlList(r.nguoiXL);
+  if (ds.length < 2) return esc(r.nguoiXL) || '—';
+  const toi = laPhoiHop(r);
+  return `<div class="xl-ds"><span><b>${esc(ds[0])}</b> <em class="pvai">chủ trì</em></span>`
+    + (r.phoiHop || []).map(p => `<span>${esc(p.fullname)} <em class="pvai${p.xongLuc ? ' xong' : ''}">${p.xongLuc ? 'phối hợp – đã xong ' + esc(fmtStamp(p.xongLuc)) : 'phối hợp'}</em></span>`).join('')
+    + (toi && !done(r) ? `<button type="button" id="btnPhoiHop">${iconHtml(toi.xongLuc ? 'rotate-ccw' : 'handshake')}${toi.xongLuc ? 'Bỏ báo xong phần phối hợp' : 'Báo xong phần phối hợp'}</button>` : '') + '</div>';
+}
+// Hạn xử lý: các lần gia hạn (hạn cũ → hạn mới, lý do, ai, lúc nào) và nút Gia hạn (văn bản chưa xử lý xong, đã có hạn)
+function veGiaHan(r){
+  const ds = r.giaHan || [];
+  return (ds.length ? `<div class="gh-ds"><b>Đã đổi hạn ${ds.length} lần:</b>` + ds.map(g => `<span>${fmt(g.hanCu)} → <b>${fmt(g.hanMoi)}</b>${g.lyDo ? ' – ' + esc(g.lyDo) : ''} <small class="muted">(${esc(g.fullname)}, ${esc(fmtStamp(g.at))})</small></span>`).join('') + '</div>' : '')
+    + (r.hanXL && !done(r) ? `<button type="button" id="btnGiaHan">${iconHtml('alarm-clock')}Gia hạn</button>` : '');
+}
+function moGiaHan(r){
+  const f = $('#fGH');
+  f.reset(); f.han.value = ''; f.han.min = r.ngayVB || '';
+  $('#ghCu').textContent = `Văn bản đến số ${r.soDen}/${r.nam} – hạn xử lý hiện tại: ${fmt(r.hanXL)}.`;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (f.han.value === r.hanXL) return toast('Hạn mới trùng hạn hiện tại.', true);
+    try { await api('PUT', '/api/docs/' + r.id, { hanXL: f.han.value, lyDoGiaHan: f.lyDo.value.trim(), _capNhat: r.capNhat }); }
+    catch(err) { return toast(err.message, true); }
+    $('#dlgGH').close(); toast(`Đã gia hạn xử lý đến ${fmt(f.han.value)}.`); reload(); openView(r.id);
+  };
+  $('#dlgGH').showModal(); f.han.focus();
 }
 // ganXemThem: dòng nào trong chi tiết / lịch sử bị cắt "…" thì thêm nút "Xem thêm" ngay dưới (bấm lại: "Thu gọn"); hết bị cắt thì bỏ nút
 function ganXemThem(root){
@@ -2519,6 +2601,43 @@ function moThongKe(){
   $('#dlgTK').showModal();
 }
 $('#tkNam').addEventListener('change', veThongKe);
+// Xuất Excel các bảng thống kê (mỗi bảng một khối: tiêu đề + dòng tiêu đề cột + các dòng)
+$('#tkExcel').addEventListener('click', async () => {
+  const org = await tenCoQuan(), y = $('#tkNam').value, hang = [];
+  if (org) hang.push([[org, 1]]);
+  hang.push([['THỐNG KÊ VĂN BẢN ĐẾN', 1]], [[(y ? 'Năm ' + y : 'Tất cả các năm') + ' · lập ngày ' + fmt(today()), 0]], []);
+  $('#tkBody').querySelectorAll('h4.tk-h').forEach(h => {
+    const bang = h.nextElementSibling?.querySelector('table'); if (!bang) return;
+    hang.push([[h.textContent.trim(), 1]]);
+    bang.querySelectorAll('tr').forEach((tr, i) => hang.push([...tr.cells].map(c => { const v = c.textContent.trim(); return [i && /^\d+$/.test(v) ? +v : v, i ? 3 : 2]; })));
+    hang.push([]);
+  });
+  const xe = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const col = i => String.fromCharCode(65 + i), X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const OX = 'application/vnd.openxmlformats-officedocument.spreadsheetml', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const sheet = `${X}<worksheet ${NS}><cols><col min="1" max="1" width="34" customWidth="1"/><col min="2" max="8" width="14" customWidth="1"/></cols><sheetData>`
+    + hang.map((h, r) => `<row r="${r + 1}">${h.map(([v, s], c) => typeof v === 'number' ? `<c r="${col(c)}${r + 1}" s="${s}"><v>${v}</v></c>`
+        : `<c r="${col(c)}${r + 1}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`).join('')}</row>`).join('')
+    + `</sheetData><pageSetup paperSize="9" orientation="landscape"/></worksheet>`;
+  const vien = '<left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/>';
+  const styles = `${X}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="12"/><name val="Times New Roman"/></font><font><b/><sz val="12"/><name val="Times New Roman"/></font></fonts>`
+    + `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${vien}</border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>`
+    + `<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
+    + `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/></cellXfs></styleSheet>`;
+  const blob = zipStore([
+    ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
+      + `<Override PartName="/xl/workbook.xml" ContentType="${OX}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${OX}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${OX}.styles+xml"/></Types>`],
+    ['_rels/.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${X}<workbook ${NS}><sheets><sheet name="Thống kê" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/worksheets/sheet1.xml', sheet], ['xl/styles.xml', styles]], OX + '.sheet');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `thong-ke-van-ban-den_${y || 'tat-ca'}_${today()}.xlsx`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 $('#tkIn').addEventListener('click', async () => {
   const org = await tenCoQuan(), y = $('#tkNam').value;
   inHtml('Thống kê văn bản đến', (org ? `<div class="org">${esc(org)}</div>` : '') + `<h1>THỐNG KÊ VĂN BẢN ĐẾN</h1><p class="sub">${y ? 'Năm ' + esc(y) : 'Tất cả các năm'} · lập ngày ${fmt(today())}</p>` + $('#tkBody').innerHTML.replace(/<colgroup>.*?<\/colgroup>/g, ''));   // bản in: bảng tự chia cột theo khổ giấy
@@ -2915,6 +3034,8 @@ async function chayMenu(m){
 // Trang Giới thiệu / Liên hệ chuyển về đây kèm ?mo=<mục> (menu Khác, nút Vào sổ văn bản): mở đúng chức năng sau khi đăng nhập.
 // Chỉ mở mục tài khoản này được thấy trong menu (máy chủ vẫn kiểm tra quyền); bỏ ?mo khỏi địa chỉ để tải lại trang không mở lần nữa.
 function moTheoDiaChi(){
+  const xem = new URLSearchParams(location.search).get('xem');   // chuông thông báo (khung ngoài) mở một văn bản
+  if (xem) { history.replaceState(null, '', location.pathname); return openView(+xem); }
   const m = new URLSearchParams(location.search).get('mo');
   if (!m) return;
   history.replaceState(null, '', location.pathname);
@@ -2950,6 +3071,7 @@ document.addEventListener('click', async e => {
 });
 const FILTERS = ['#q','#fYear','#fLoai','#fTT','#fKhan','#fFrom','#fTo','#fMine'];
 FILTERS.forEach(s => $(s).addEventListener('input', () => { page = 1; render(); }));
+$('#q').addEventListener('input', timTrongTep);
 // Xóa toàn bộ bộ lọc (không vẽ lại bảng: dùng được cả lúc đăng xuất, khi chưa có tài khoản đăng nhập)
 function xoaLoc(){ FILTERS.forEach(s => { const el = $(s); el.type === 'checkbox' ? el.checked = false : el.value = ''; }); page = 1; }
 $('#btnClear').onclick = () => { xoaLoc(); render(); };

@@ -205,6 +205,13 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      vì có thể chứa mã độc. Cần gửi kèm thì nén thành tệp .zip.
    - ĐÃ XEM (cuối bảng xem chi tiết): liệt kê đơn vị/người xử lý đã mở văn bản (lúc nào) và
      người chưa xem.
+   - CHỦ TRÌ / PHỐI HỢP: giao nhiều người thì người đứng ĐẦU trong ô "Đơn vị/người xử lý" là người
+     chủ trì, những người sau phối hợp (bấm "Chủ trì" trên tên để đưa người đó lên đầu). Người phối
+     hợp làm xong phần mình thì mở văn bản, bấm "Báo xong phần phối hợp" (bấm lại "Bỏ báo xong" nếu
+     nhầm); trang chi tiết hiện ai đã xong, lúc nào, và người chủ trì nhận thông báo ở chuông.
+   - GIA HẠN XỬ LÝ: trong trang chi tiết, dưới "Hạn xử lý" bấm "Gia hạn", chọn hạn mới và ghi lý do
+     (tối đa 500 ký tự). Mỗi lần đổi hạn (kể cả sửa ô Hạn xử lý trong biểu mẫu Sửa) đều được giữ lại:
+     hạn cũ → hạn mới, lý do, ai đổi, lúc nào.
    - CẢNH BÁO TRÙNG (quản trị viên, văn thư): khi Lưu, nếu đã có văn bản cùng "Số, ký hiệu" và
      "Cơ quan ban hành" (không phân biệt hoa/thường, khoảng trắng thừa; cùng "Ngày ban hành" nếu cả
      hai đều có) thì hiện bảng liệt kê văn bản đó. Bấm "Xem lại" để sửa, "Vẫn lưu" để lưu tiếp.
@@ -247,6 +254,15 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Các dòng cao bằng nhau, nội dung căn giữa ô. Chữ dài bị cắt có "…" và "Xem thêm" để mở rộng.
    - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn, khoảng ngày,
      "Chỉ hiện văn bản có tên bạn".
+   - TÌM TRONG TỆP PDF: ô tìm kiếm tìm cả chữ trong tệp PDF đính kèm (không phân biệt dấu, VD gõ
+     "hoang liet" vẫn ra "Hoàng Liệt"; từ 2 ký tự). Văn bản khớp hiện thêm đoạn chữ trong tệp, phần
+     khớp tô vàng. Chỉ tìm được PDF có lớp chữ (xuất từ Word, in ra PDF…); bản scan ảnh, PDF có mật
+     khẩu thì không. Tệp PDF tải lên trước đây được phần mềm tự đọc lại khi khởi động máy chủ.
+   - CHUÔNG THÔNG BÁO (thanh tiêu đề, cạnh nút Khác): số đỏ là số thông báo mới trong 30 ngày:
+     văn bản mới giao cho bạn (chưa mở), ý kiến mới và gia hạn của người khác trên văn bản của bạn,
+     người phối hợp báo xong (gửi người chủ trì). Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
+     xóa số. Chuông tự kiểm tra mỗi 60 giây. Thông báo đã đọc / đã xem không mất: bấm "Xem lại
+     thông báo cũ" ở cuối bảng chuông để xem lại (30 ngày gần nhất), bấm một dòng để mở văn bản.
    - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần), nếu có văn bản giao cho bạn đã quá hạn hoặc
      đến hạn trong 24 giờ thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
      chủ, biểu tượng khay hệ thống cũng hiện thông báo "Văn bản cần xử lý gấp" (mỗi ngày một lần,
@@ -256,7 +272,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      đến; cột "Ký nhận" để trống để ký tay. Có thể chọn "Lưu dưới dạng PDF" trong bảng in.
    - THỐNG KÊ (Khác → Thống kê; mọi tài khoản, cán bộ chỉ thấy văn bản của mình): chọn năm để xem
      tổng số, đã xử lý, tỷ lệ đúng hạn, đang quá hạn; bảng theo tháng và theo đơn vị/người xử lý
-     (văn bản giao nhiều người tính cho từng người). Bấm "In thống kê" để in.
+     (văn bản giao nhiều người tính cho từng người). Bấm "In thống kê" để in, "Xuất Excel" để lưu
+     các bảng thống kê thành tệp .xlsx.
    - TỰ LÀM MỚI: khi đang ở trang chính (không mở bảng nào), cứ 60 giây phần mềm tự kiểm tra
      văn bản mới; có văn bản mới thì danh sách tự cập nhật và báo "Có N văn bản mới giao cho bạn"
      (cán bộ) hoặc "Có N văn bản mới vào sổ" (quản trị viên, văn thư).
@@ -384,7 +401,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      lại bề ngang mặc định. Nội dung luôn trải hết bề ngang cửa sổ: kéo cửa sổ rộng/hẹp thì nội dung
      giãn/co theo. Ai đang chọn "Vừa" của bản cũ sẽ tự chuyển sang "Vừa màn hình".
      Ở mọi độ rộng (kể cả "Hẹp"), thanh tiêu đề chỉ một hàng: logo "QUẢN LÝ VĂN BẢN" bên trái; Trang chính,
-     Giới thiệu, Liên hệ và nút Khác sát lề phải. Cửa sổ quá hẹp thì tên phần mềm bị cắt bớt, các nút giữ nguyên.
+     Giới thiệu, Liên hệ, chuông và nút Khác sát lề phải. Cửa sổ quá hẹp thì tên phần mềm bị cắt bớt, các nút giữ nguyên.
+     Màn hình rộng dưới 720 điểm ảnh (điện thoại, cửa sổ rất nhỏ): chỉ còn logo và biểu tượng các nút (rê chuột vào
+     để xem tên), thanh tiêu đề vừa khít màn hình; bảng chuông thông báo trải ngang màn hình.
      Ở "Hẹp", thanh tìm kiếm trang chính gọn trong 2 hàng: ô tìm kiếm co lại, các ô và nút đặt sát nhau hơn,
      lề hai bên trang chính hẹp lại. Cuối thanh tìm kiếm có nút "Xóa lọc" và "Tải lại" (tải dữ liệu mới nhất).
      Khi cửa sổ co hẹp làm các ô xuống hàng, hàng nào bị lẻ (thừa chỗ trống) thì các ô, thẻ trong hàng đó tự

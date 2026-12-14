@@ -324,6 +324,81 @@ try {
   Check ((Api $ad POST '/api/restore' @{ name = '..\vanban.db' }).code -eq 400) 'khôi phục với tên có đường dẫn -> 400'
   Check ((Api $vt POST '/api/restore' @{ name = 'x.db' }).code -eq 403) 'văn thư khôi phục -> 403'
 
+  Nhom 'Chủ trì / phối hợp, gia hạn, chuông thông báo'
+  $tenCb = (Api $cb GET '/api/profile').json.fullname
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_phoihop_1'; fullname = 'Người Phối Hợp'; password = $pw; role = 'canbo' }).code -eq 200) 'tạo tài khoản người phối hợp'
+  $ph = Phien; [void](Api $ph POST '/api/login' @{ username = 'tst_phoihop_1'; password = $pw })
+  $han1 = (Get-Date).AddDays(10).ToString('yyyy-MM-dd'); $han2 = (Get-Date).AddDays(20).ToString('yyyy-MM-dd')
+  $r = Api $vt POST '/api/docs' @{ soDen = 900; ngayDen = $nay; soKyHieu = '900/KH-THU'; coQuan = 'Đơn vị Thử'; trichYeu = 'Văn bản thử phối hợp'; nguoiXL = "$tenCb, Người Phối Hợp"; hanXL = $han1 }
+  $idp = $r.json.id
+  Check ($r.code -eq 200 -and $r.json.phoiHop.Count -eq 1 -and $r.json.phoiHop[0].fullname -eq 'Người Phối Hợp' -and $null -eq $r.json.phoiHop[0].xongLuc) 'người đầu tiên chủ trì, người sau là phối hợp (chưa báo xong)'
+  $tb = (Api $ph GET '/api/thong-bao').json
+  Check (@($tb.ds | Where-Object { $_.loai -eq 'giao' -and $_.docId -eq $idp }).Count -eq 1) 'chuông: báo văn bản mới giao, chưa mở'
+  [void](Api $ph GET "/api/docs/$idp"); [void](Api $cb GET "/api/docs/$idp")
+  Check (@((Api $ph GET '/api/thong-bao').json.ds | Where-Object { $_.docId -eq $idp }).Count -eq 0) 'chuông: mở văn bản rồi thì hết báo'
+  Start-Sleep -Milliseconds 1100   # mốc thời gian lưu theo giây
+  Check ((Api $cb POST "/api/docs/$idp/phoi-hop" @{ xong = $true }).code -eq 403) 'chủ trì báo xong phần phối hợp -> 403'
+  Check ((Api $vt POST "/api/docs/$idp/phoi-hop" @{ xong = $true }).code -eq 403) 'người không phối hợp báo xong -> 403'
+  $r = Api $ph POST "/api/docs/$idp/phoi-hop" @{ xong = $true }
+  Check ($r.code -eq 200 -and $r.json.phoiHop[0].xongLuc) 'người phối hợp báo xong phần mình'
+  Check (@((Api $cb GET '/api/thong-bao').json.ds | Where-Object { $_.loai -eq 'phoiHop' -and $_.docId -eq $idp }).Count -eq 1) 'chuông: chủ trì được báo người phối hợp đã xong'
+  Check ((Api $vt PUT "/api/docs/$idp" @{ hanXL = $han2; lyDoGiaHan = ('x' * 501) }).code -eq 400) 'lý do gia hạn quá 500 ký tự -> 400'
+  $r = Api $vt PUT "/api/docs/$idp" @{ hanXL = $han2; lyDoGiaHan = 'Chờ ý kiến lãnh đạo' }
+  Check ($r.code -eq 200 -and $r.json.hanXL -eq $han2 -and $r.json.giaHan.Count -eq 1 -and $r.json.giaHan[0].hanCu -eq $han1 -and $r.json.giaHan[0].hanMoi -eq $han2 -and $r.json.giaHan[0].lyDo -eq 'Chờ ý kiến lãnh đạo') 'gia hạn: lưu hạn cũ, hạn mới, lý do'
+  Check (@((Api $vt GET "/api/docs/$idp/lich-su").json | Where-Object { $_.detail -like '*Lý do đổi hạn: Chờ ý kiến lãnh đạo*' }).Count -eq 1) 'gia hạn: lịch sử thay đổi ghi lý do'
+  Check (@((Api $ph GET '/api/thong-bao').json.ds | Where-Object { $_.loai -eq 'giaHan' -and $_.docId -eq $idp }).Count -eq 1) 'chuông: người xử lý được báo gia hạn'
+  [void](Api $vt POST "/api/docs/$idp/y-kien" @{ noiDung = 'Đề nghị khẩn trương' })
+  Check (@((Api $cb GET '/api/thong-bao').json.ds | Where-Object { $_.loai -eq 'yKien' -and $_.docId -eq $idp }).Count -eq 1) 'chuông: báo ý kiến mới của người khác'
+  Check (@((Api $vt GET '/api/thong-bao').json.ds | Where-Object { $_.loai -eq 'yKien' -and $_.docId -eq $idp }).Count -eq 0) 'chuông: không báo ý kiến của chính mình'
+  Check ((Api $cb POST '/api/thong-bao/da-doc').code -eq 200 -and (Api $cb GET '/api/thong-bao').json.soMoi -eq 0) 'chuông: đánh dấu đã đọc'
+  $tbCu = (Api $cb GET '/api/thong-bao').json.cu
+  Check ((@($tbCu | Where-Object { $_.loai -eq 'yKien' -and $_.docId -eq $idp }).Count -eq 1) -and (@($tbCu | Where-Object { $_.loai -eq 'phoiHop' -and $_.docId -eq $idp }).Count -eq 1)) 'chuông: thông báo đã đọc vẫn xem lại được (mục cu)'
+  Check (@((Api $ph GET '/api/thong-bao').json.cu | Where-Object { $_.loai -eq 'giao' -and $_.docId -eq $idp }).Count -eq 1) 'chuông: văn bản giao đã mở nằm trong thông báo cũ'
+  $r = Api $ph POST "/api/docs/$idp/phoi-hop" @{ xong = $false }
+  Check ($r.code -eq 200 -and $null -eq $r.json.phoiHop[0].xongLuc) 'người phối hợp bỏ báo xong'
+  Check ((Api $ph PUT "/api/docs/$idp" @{ hanXL = $han1 }).code -eq 200 -and (Api $ph GET "/api/docs/$idp").json.giaHan.Count -eq 2) 'đổi hạn ở biểu mẫu (không lý do) cũng ghi lịch sử gia hạn'
+  [void](Api $ph POST "/api/docs/$idp/phoi-hop" @{ xong = $true })
+  [void](Api $vt PUT "/api/docs/$idp" @{ nguoiXL = $tenCb })
+  $r = Api $vt PUT "/api/docs/$idp" @{ nguoiXL = "$tenCb, Người Phối Hợp" }
+  Check ($r.code -eq 200 -and $null -eq $r.json.phoiHop[0].xongLuc) 'bỏ người phối hợp rồi giao lại: không giữ trạng thái "đã xong" cũ'
+
+  Nhom 'Tìm theo chữ trong tệp PDF đính kèm'
+  # PDF tối giản kiểu Word/Edge xuất ra: phông Type0 + bảng ToUnicode (mỗi ký tự một mã 2 byte), nội dung nén Flate
+  function TaoPdf([string]$chu) {
+    $ma = New-Object 'System.Collections.Generic.Dictionary[char,int]'
+    foreach ($c in $chu.ToCharArray()) { if (-not $ma.ContainsKey($c)) { $ma[$c] = $ma.Count + 1 } }
+    $hex = -join ($chu.ToCharArray() | ForEach-Object { '{0:X4}' -f $ma[$_] })
+    $cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /T def 1 begincodespacerange <0000> <FFFF> endcodespacerange $($ma.Count) beginbfchar`n" +
+      (-join ($ma.Keys | ForEach-Object { "<{0:X4}> <{1:X4}>`n" -f $ma[$_], [int]$_ })) + "endbfchar endcmap end end"
+    $ms = New-Object IO.MemoryStream; $ms.WriteByte(0x78); $ms.WriteByte(0x9C)
+    $z = New-Object IO.Compression.DeflateStream($ms, [IO.Compression.CompressionMode]::Compress, $true)
+    $b = [Text.Encoding]::ASCII.GetBytes("BT /F1 12 Tf 50 700 Td <$hex> Tj ET"); $z.Write($b, 0, $b.Length); $z.Close()
+    $nd = $ms.ToArray(); $l1 = [Text.Encoding]::GetEncoding(28591); $o = New-Object IO.MemoryStream
+    $ghi = { param($t) $x = $l1.GetBytes($t); $o.Write($x, 0, $x.Length) }
+    & $ghi "%PDF-1.4`n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj`n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj`n"
+    & $ghi "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj`n"
+    & $ghi "4 0 obj << /Type /Font /Subtype /Type0 /BaseFont /Thu /Encoding /Identity-H /ToUnicode 6 0 R >> endobj`n"
+    & $ghi "5 0 obj << /Length $($nd.Length) /Filter /FlateDecode >>`nstream`n"; $o.Write($nd, 0, $nd.Length); & $ghi "`nendstream endobj`n"
+    & $ghi "6 0 obj << /Length $($cmap.Length) >>`nstream`n$cmap`nendstream endobj`ntrailer << /Root 1 0 R >>`n%%EOF"
+    return $o.ToArray()
+  }
+  function TaiPdf($sess, $docId, $ten, [byte[]]$data) {
+    $r = Invoke-WebRequest "$B/api/docs/$docId/files?name=$([uri]::EscapeDataString($ten))" -Method POST -WebSession $sess -Headers @{ 'X-VBD' = '1' } -Body $data -ContentType 'application/octet-stream' -UseBasicParsing
+    return [int]$r.StatusCode
+  }
+  Check ((TaiPdf $vt $idp 'ke-hoach.pdf' (TaoPdf 'Kế hoạch diễn tập phòng cháy chữa cháy tại khu dân cư Đồng Tâm')) -eq 200) 'tải PDF có chữ tiếng Việt lên'
+  $kq = $null
+  for ($i = 0; $i -lt 40; $i++) { $kq = @((Api $vt GET "/api/docs/tim-tep?q=$([uri]::EscapeDataString('dien tap PHONG chay'))").json); if ($kq.Count) { break }; Start-Sleep -Milliseconds 250 }
+  Check ($kq.Count -eq 1 -and $kq[0].docId -eq $idp -and $kq[0].name -eq 'ke-hoach.pdf' -and $kq[0].trich -like '*diễn tập phòng cháy*') 'tìm không dấu, không phân biệt hoa thường: thấy đúng tệp, kèm đoạn trích có dấu'
+  Check (@((Api $vt GET "/api/docs/tim-tep?q=$([uri]::EscapeDataString('Đồng Tâm'))").json).Count -eq 1) 'tìm có dấu'
+  Check (@((Api $vt GET "/api/docs/tim-tep?q=khongcochunay").json).Count -eq 0) 'chữ không có trong tệp: không thấy'
+  Check (@((Api $vt GET "/api/docs/tim-tep?q=k").json).Count -eq 0) 'tìm 1 ký tự: không tìm'
+  Check (@((Api $ph GET "/api/docs/tim-tep?q=dong%20tam").json).Count -eq 1) 'cán bộ được giao văn bản: tìm thấy'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_khonggiao_1'; fullname = 'Không Được Giao'; password = $pw; role = 'canbo' }).code -eq 200) 'tạo cán bộ không được giao'
+  $kg = Phien; [void](Api $kg POST '/api/login' @{ username = 'tst_khonggiao_1'; password = $pw })
+  Check (@((Api $kg GET "/api/docs/tim-tep?q=dong%20tam").json).Count -eq 0) 'cán bộ không được giao: không thấy tệp của văn bản đó'
+  Check ((Api $an GET "/api/docs/tim-tep?q=dong%20tam").code -eq 401) 'chưa đăng nhập tìm trong tệp -> 401'
+
   Nhom 'Đăng xuất'
   Check ((Api $cb POST '/api/logout').code -eq 200) 'đăng xuất'
   Check ((Api $cb GET '/api/docs').code -eq 401) 'sau đăng xuất -> 401'

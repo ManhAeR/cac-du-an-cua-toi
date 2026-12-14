@@ -99,13 +99,58 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
     const cho = document.getElementById('khungMenu');
     if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
     const ad = user.role === 'admin';
-    cho.innerHTML = `<span class="menu"><button type="button" id="btnMenu">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
+    cho.innerHTML = `<span class="menu chuong"><button type="button" id="btnChuong" title="Thông báo" aria-label="Thông báo">${iconHtml('bell')}<span class="so" id="chuongSo" hidden></span></button>`
+      + `<div class="menu-list chuong-list" id="chuongList" hidden></div></span>`
+      + `<span class="menu"><button type="button" id="btnMenu" title="Khác">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
       + nhomMenu(MENU.filter(m => m[0] === '#' || (m[4] === 2 ? user.role !== 'canbo' : ad || !m[4]))) + '</div></span>';
+    ganChuong();
     const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList');
     btn.onclick = e => { e.stopPropagation(); list.hidden = !list.hidden; };
     list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
   }
-  document.addEventListener('click', () => { const l = document.getElementById('menuList'); if (l) l.hidden = true; });
+  document.addEventListener('click', () => { ['menuList', 'chuongList'].forEach(id => { const l = document.getElementById(id); if (l) l.hidden = true; }); });
+
+  // ---- Chuông thông báo: văn bản mới giao, ý kiến / gia hạn mới, người phối hợp báo xong (máy chủ: GET /api/thong-bao) ----
+  const TB_LOAI = { giao: ['file-text', '#2563eb'], yKien: ['forum', '#0d9488'], giaHan: ['alarm-clock', '#d97706'], phoiHop: ['handshake', '#7c3aed'] };
+  const tbEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tbLuc = at => { const s = String(at || ''); return s.length >= 16 ? s.slice(11, 16) + ' ' + s.slice(8, 10) + '/' + s.slice(5, 7) : s; };
+  let tbHen = null, tbXemCu = false;   // tbXemCu: đang mở phần "Thông báo cũ"
+  const tbMuc = (x, cu) => `<button type="button" class="tb-muc${cu ? ' tb-cu' : ''}" data-doc="${x.docId}">${iconHtml(...TB_LOAI[x.loai])}<span>`
+    + `<b>${tbEsc(x.ai ? x.ai + ': ' : '')}${tbEsc(x.noiDung)}</b>`
+    + `<small>Số đến ${x.soDen}/${x.nam} · ${tbEsc(x.soKyHieu)} · ${tbEsc(x.trichYeu)}</small><small>${tbLuc(x.at)}</small></span></button>`;
+  async function taiChuong() {
+    clearTimeout(tbHen);
+    const so = document.getElementById('chuongSo'), list = document.getElementById('chuongList');
+    if (!so || !user) return;
+    let tb;
+    try { const r = await fetch('/api/thong-bao'); if (!r.ok) return; tb = await r.json(); } catch (e) { return; }
+    finally { tbHen = setTimeout(taiChuong, 60000); }
+    so.hidden = !tb.soMoi; so.textContent = tb.soMoi > 99 ? '99+' : tb.soMoi;
+    document.getElementById('btnChuong').title = tb.soMoi ? `Có ${tb.soMoi} thông báo mới` : 'Không có thông báo mới';
+    list.innerHTML = `<div class="tb-dau"><b>Thông báo</b>${tb.soMoi ? '<button type="button" id="tbDaDoc">Đánh dấu đã đọc</button>' : ''}</div>`
+      + (tb.ds.length ? tb.ds.map(x => tbMuc(x)).join('') : '<p class="tb-trong">Không có thông báo mới.</p>')
+      + ((tb.cu || []).length ? `<button type="button" class="tb-xem-cu" id="tbXemCu">${iconHtml(tbXemCu ? 'chevron-up' : 'chevron-down')}${tbXemCu ? 'Ẩn' : 'Xem lại'} thông báo cũ (${tb.cu.length}, 30 ngày gần nhất)</button>`
+          + (tbXemCu ? tb.cu.map(x => tbMuc(x, true)).join('') : '') : '');
+  }
+  function ganChuong() {
+    const btn = document.getElementById('btnChuong'), list = document.getElementById('chuongList');
+    btn.onclick = e => {
+      e.stopPropagation(); document.getElementById('menuList').hidden = true; list.hidden = !list.hidden;
+      list.style.setProperty('--tb-top', btn.getBoundingClientRect().bottom + 6 + 'px');   // màn hình hẹp: bảng chuông đặt ngay dưới nút (xem theme.css)
+      if (!list.hidden) taiChuong();
+    };
+    list.onclick = async e => {
+      e.stopPropagation();
+      if (e.target.closest('#tbXemCu')) { tbXemCu = !tbXemCu; return taiChuong(); }
+      if (e.target.closest('#tbDaDoc')) { await fetch('/api/thong-bao/da-doc', { method: 'POST', headers: { 'X-VBD': '1' } }); list.hidden = true; return taiChuong(); }
+      const m = e.target.closest('[data-doc]'); if (!m) return;
+      list.hidden = true;
+      const w = cuaSoCon();
+      if (w.location.pathname === '/' && typeof w.openView === 'function') w.openView(+m.dataset.doc);
+      else diToi('/?xem=' + m.dataset.doc);
+    };
+    taiChuong();
+  }
   document.addEventListener('keydown', e => { const l = document.getElementById('menuList'); if (e.key === 'Escape' && l && !l.hidden) l.hidden = true; });
 
   // Chạy một mục của menu Khác: đang ở Trang chính thì gọi thẳng chức năng trong khung (không tải lại gì cả),
@@ -171,6 +216,8 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
       const goc = w.showView;
       w.showView = (...a) => { goc(...a); dungMenu(); VbdTheme.taiLai(); if (a[0] === 'vLogin') moDangNhap(); };   // giao diện cá nhân của tài khoản vừa vào / thoát
       if (!w.document.getElementById('vLogin').hidden) moDangNhap();
+      // mở chi tiết văn bản (máy chủ ghi "đã xem") xong thì làm mới chuông
+      if (typeof w.openView === 'function') { const mo = w.openView; w.openView = async (...a) => { await mo(...a); taiChuong(); }; }
     }
     dungMenu();
   });

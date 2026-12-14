@@ -491,7 +491,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     const act = activeHref(location.pathname);
     document.querySelectorAll('nav[data-nav]').forEach(n => {
       n.classList.add('site-nav');
-      n.innerHTML = NAV.map(([h, t, ic]) => `<a href="${h}"${h === act ? ' class="active" aria-current="page"' : ''}>${ic ? iconHtml(ic) : ''}${t}</a>`).join('');
+      n.innerHTML = NAV.map(([h, t, ic]) => `<a href="${h}" title="${t}"${h === act ? ' class="active" aria-current="page"' : ''}>${ic ? iconHtml(ic) : ''}${t}</a>`).join('');
     });
     const f = document.getElementById('siteFooter');
     if (f) { f.classList.add('site-footer'); f.innerHTML = FOOTER; tick(); setInterval(tick, 1000); }

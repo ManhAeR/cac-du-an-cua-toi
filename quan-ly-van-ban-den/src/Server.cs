@@ -631,6 +631,7 @@ static class App
         InitSchema();
         MigrateFileLayout();
 
+        if (!localOnly && !args.Contains("--khong-giao-dien")) Tray.KiemTraTuongLua(port);   // trước khi mở cổng: tránh bảng hỏi tường lửa của Windows
         var listener = new TcpListener(localOnly ? IPAddress.Loopback : IPAddress.Any, port);
         try { listener.Start(); }
         catch (SocketException) { return false; }
@@ -1692,6 +1693,7 @@ static class App
                 {
                     long id = (long)f["id"];
                     string chu = "";
+                    db.Exec("UPDATE files SET noiDung='' WHERE id=?", id);   // đánh dấu trước: tệp làm sập máy chủ thì lần khởi động sau không đọc lại
                     try
                     {
                         string p = FilePath(id);
@@ -3547,14 +3549,19 @@ static class Tray
     static volatile bool exiting;
 
     // Tắt máy chủ: hiện bảng "đang tự động sao lưu", sao lưu CSDL xong mới tắt.
-    // Thêm quy tắc tường lửa Windows cho phép máy trạm vào cổng của máy chủ (mạng Riêng tư / Miền).
-    // Cần quyền quản trị: Windows hỏi xác nhận (UAC). Quy tắc cũ cùng tên được thay, không tạo trùng.
-    static void MoCongTuongLua(int port)
+    // Thêm quy tắc tường lửa Windows cho phép máy trạm vào máy chủ: mở cổng và cho phép chính VanBanDen.exe, ở mạng Riêng tư / Miền
+    // và thêm mạng Công cộng nếu máy đang nối mạng loại đó (không thì máy trạm không vào được).
+    // Xóa trước mọi quy tắc vào của exe này – kể cả quy tắc CHẶN Windows tự tạo khi ai đó bấm Cancel ở bảng hỏi tường lửa
+    // (quy tắc chặn thắng quy tắc cho phép). Cần quyền quản trị: Windows hỏi xác nhận (UAC). Quy tắc cũ cùng tên được thay, không tạo trùng.
+    // baoKetQua = false (lúc khởi động): chỉ báo khi không thành công.
+    internal static void MoCongTuongLua(int port, bool baoKetQua = true)
     {
-        string ten = "Quan ly van ban - cong " + port;
+        string ten = "Quan ly van ban - cong " + port, exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        string mang = (MangDangDung() & 4) != 0 ? "private,domain,public" : "private,domain";
         var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
-            "/c netsh advfirewall firewall delete rule name=\"" + ten + "\" >nul & netsh advfirewall firewall add rule name=\"" + ten +
-            "\" dir=in action=allow protocol=TCP localport=" + port + " profile=private,domain");
+            "/c netsh advfirewall firewall delete rule name=\"" + ten + "\" >nul & netsh advfirewall firewall delete rule name=all dir=in program=\"" + exe + "\" >nul" +
+            " & netsh advfirewall firewall add rule name=\"" + ten + "\" dir=in action=allow protocol=TCP localport=" + port + " profile=" + mang +
+            " && netsh advfirewall firewall add rule name=\"Quan ly van ban - VanBanDen.exe\" dir=in action=allow program=\"" + exe + "\" enable=yes profile=" + mang);
         psi.Verb = "runas"; psi.UseShellExecute = true; psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
         string msg; var icon = System.Windows.Forms.MessageBoxIcon.Information;
         try
@@ -3563,16 +3570,75 @@ static class Tray
             {
                 p.WaitForExit(15000);
                 bool ok = p.HasExited && p.ExitCode == 0;
-                msg = ok ? "Đã mở cổng " + port + " trên tường lửa Windows cho mạng Riêng tư và mạng Miền.\n\n" +
-                           "Nếu máy trạm vẫn không vào được: mạng của máy chủ có thể đang đặt là \"Công cộng\" (Public). " +
-                           "Hãy đổi sang \"Riêng tư\" (Private) trong Cài đặt > Mạng và Internet > thuộc tính mạng đang dùng."
+                msg = ok ? "Đã mở cổng " + port + " trên tường lửa Windows cho mạng Riêng tư và mạng Miền" +
+                           (mang.Contains("public") ? ", và cho mạng Công cộng vì máy đang nối mạng loại này.\n\n" +
+                             "Nên đổi mạng của máy chủ sang \"Riêng tư\" (Private) trong Cài đặt > Mạng và Internet > thuộc tính mạng đang dùng, " +
+                             "rồi bấm lại mục này: an toàn hơn khi mang máy ra mạng công cộng." : ".")
                          : "Không mở được cổng (mã lỗi " + (p.HasExited ? p.ExitCode.ToString() : "quá thời gian") + "). Hãy nhờ người quản trị máy tính mở cổng TCP " + port + ".";
                 if (!ok) icon = System.Windows.Forms.MessageBoxIcon.Warning;
                 App.Log(ok ? "Đã mở cổng " + port + " trên tường lửa" : "Mở cổng tường lửa không thành công");
+                if (ok && !baoKetQua) return;
             }
         }
-        catch (System.ComponentModel.Win32Exception) { msg = "Chưa mở cổng: bạn đã bấm Không ở hộp xác nhận quyền quản trị của Windows."; icon = System.Windows.Forms.MessageBoxIcon.Warning; }
+        catch (System.ComponentModel.Win32Exception) { msg = "Chưa mở cổng: bạn đã bấm Không ở hộp xác nhận quyền quản trị của Windows.\n\n" +
+            "Làm lại sau: chuột phải biểu tượng phần mềm ở khay hệ thống > Mở cổng " + port + " trên tường lửa."; icon = System.Windows.Forms.MessageBoxIcon.Warning; }
         System.Windows.Forms.MessageBox.Show(msg, "Quản lý văn bản – tường lửa", System.Windows.Forms.MessageBoxButtons.OK, icon);
+    }
+
+    // Khởi động máy chủ (trước khi mở cổng): tường lửa chưa cho phép VanBanDen.exe hoặc đang chặn nó thì hỏi bằng tiếng Việt và
+    // tự thêm quy tắc, thay cho bảng hỏi tiếng Anh của Windows (bấm nhầm Cancel ở đó là máy trạm không vào được).
+    // Đã bấm "Không" thì ghi nhớ đường dẫn exe vào tuong-lua.txt cạnh exe, không hỏi lại (vẫn làm được bằng menu khay).
+    internal static void KiemTraTuongLua(int port)
+    {
+        string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+        string nho = Path.Combine(Path.GetDirectoryName(exe), "tuong-lua.txt");
+        bool choPhep = false, chan = false;
+        try { DocTuongLua(exe, out choPhep, out chan); }
+        catch (Exception e) { App.Log("Không đọc được quy tắc tường lửa: " + e.Message); return; }
+        if (choPhep && !chan) return;
+        try { if (!chan && File.Exists(nho) && string.Equals(File.ReadAllText(nho).Trim(), exe, StringComparison.OrdinalIgnoreCase)) return; } catch { }
+        var tl = System.Windows.Forms.MessageBox.Show(
+            (chan ? "Tường lửa Windows đang CHẶN phần mềm (có thể do trước đây đã bấm Cancel / Hủy ở bảng hỏi của Windows), " +
+                    "máy trạm trong mạng không vào được máy chủ.\n\n"
+                  : "Để máy trạm trong mạng vào được máy chủ, cần cho phép phần mềm qua tường lửa Windows.\n\n") +
+            "Bấm Có: phần mềm tự thêm quy tắc chỉ cho chính phần mềm này" + ((MangDangDung() & 4) != 0
+                ? " (máy đang nối mạng loại Công cộng nên mở cả cho loại mạng này; nên đổi mạng sang Riêng tư). "
+                : " (mạng Riêng tư và mạng Miền, không mở cho mạng Công cộng). ") +
+            "Windows sẽ hỏi quyền quản trị: bấm Có. Chỉ cần làm một lần trên máy này.\n\n" +
+            "Bấm Không: nếu chỉ dùng phần mềm trên máy này. Làm sau được: chuột phải biểu tượng ở khay hệ thống > Mở cổng " + port + " trên tường lửa.",
+            "Quản lý văn bản – tường lửa", System.Windows.Forms.MessageBoxButtons.YesNo, System.Windows.Forms.MessageBoxIcon.Question);
+        if (tl == System.Windows.Forms.DialogResult.Yes) MoCongTuongLua(port, false);
+        else try { File.WriteAllText(nho, exe); } catch { }
+    }
+    // Loại mạng máy đang nối (bit: 1 Miền, 2 Riêng tư, 4 Công cộng); không đọc được thì coi như Riêng tư / Miền
+    static int MangDangDung()
+    {
+        try
+        {
+            var t = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+            int m = t == null ? 0 : (int)t.InvokeMember("CurrentProfileTypes", System.Reflection.BindingFlags.GetProperty, null, Activator.CreateInstance(t), null) & 7;
+            return m == 0 ? 3 : m;
+        }
+        catch { return 3; }
+    }
+    // Đọc quy tắc tường lửa (không cần quyền quản trị) qua COM HNetCfg.FwPolicy2: có quy tắc vào đang bật cho đúng exe này
+    // ở loại mạng máy đang dùng không, loại Cho phép hay Chặn.
+    static void DocTuongLua(string exe, out bool choPhep, out bool chan)
+    {
+        choPhep = chan = false;
+        var t = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+        if (t == null) { choPhep = true; return; }   // không có tường lửa Windows: không cần làm gì
+        object pol = Activator.CreateInstance(t);
+        Func<object, string, object> lay = (o, ten) => o.GetType().InvokeMember(ten, System.Reflection.BindingFlags.GetProperty, null, o, null);
+        foreach (object r in (System.Collections.IEnumerable)lay(pol, "Rules"))
+        {
+            if (!(bool)lay(r, "Enabled") || (int)lay(r, "Direction") != 1) continue;   // 1 = chiều vào
+            string app = lay(r, "ApplicationName") as string;
+            if (string.IsNullOrEmpty(app)) continue;
+            try { app = Path.GetFullPath(Environment.ExpandEnvironmentVariables(app)); } catch { continue; }
+            if (!string.Equals(app, exe, StringComparison.OrdinalIgnoreCase) || ((int)lay(r, "Profiles") & MangDangDung()) == 0) continue;
+            if ((int)lay(r, "Action") == 1) choPhep = true; else chan = true;
+        }
     }
 
     static void BackupThenExit(System.Windows.Forms.NotifyIcon ni)
@@ -3989,12 +4055,19 @@ static class PdfText
 {
     static readonly Encoding L1 = Encoding.GetEncoding(28591);   // 1 byte = 1 ký tự, giữ nguyên dữ liệu nhị phân
     const int MAX_CHU = 300000;
+    // Giới hạn cho mỗi tệp (chống PDF độc làm treo / tràn bộ nhớ máy chủ): tổng dữ liệu giải nén, thời gian đọc, số mã trong bảng ToUnicode
+    const long MAX_GIAI_NEN = 96L * 1024 * 1024;
+    const int MAX_GIAY = 15, MAX_MA = 200000;
+    [ThreadStatic] static long daGiaiNen;
+    [ThreadStatic] static DateTime hetGio;
+    static void KiemGio() { if (DateTime.UtcNow > hetGio) throw new TimeoutException("đọc quá " + MAX_GIAY + " giây, bỏ qua tệp"); }
 
     class Obj { public string Dict; public byte[] Data; }
     class Font { public int N = 1; public Dictionary<int, string> Map; public bool BoQua; }
 
     public static string Extract(byte[] pdf)
     {
+        daGiaiNen = 0; hetGio = DateTime.UtcNow.AddSeconds(MAX_GIAY);
         string s = L1.GetString(pdf);
         if (!s.StartsWith("%PDF") || Regex.IsMatch(s, @"/Encrypt\s")) return "";
         var objs = DocDoiTuong(s, pdf);
@@ -4002,6 +4075,7 @@ static class PdfText
         foreach (var kv in objs.OrderBy(k => k.Key))
         {
             if (!Regex.IsMatch(kv.Value.Dict, @"/Type\s*/Page(?![A-Za-z])")) continue;
+            KiemGio();
             DocTrang(kv.Value.Dict, objs, sb);
             sb.Append('\n');
             if (sb.Length > MAX_CHU) break;
@@ -4022,9 +4096,10 @@ static class PdfText
         {
             var m = re.Match(s, pos);
             if (!m.Success) break;
+            KiemGio();
             int start = m.Index + m.Length, eo = s.IndexOf("endobj", start, StringComparison.Ordinal);
             if (eo < 0) break;
-            int st = s.IndexOf("stream", start, StringComparison.Ordinal);
+            int st = s.IndexOf("stream", start, eo - start, StringComparison.Ordinal);
             var o = new Obj();
             if (st >= 0 && st < eo)
             {
@@ -4073,10 +4148,14 @@ static class PdfText
             using (var z = new System.IO.Compression.DeflateStream(new MemoryStream(raw, 2, raw.Length - 2), System.IO.Compression.CompressionMode.Decompress))
             {
                 var buf = new byte[65536]; int n;
-                while ((n = z.Read(buf, 0, buf.Length)) > 0) { o.Write(buf, 0, n); if (o.Length > 64L * 1024 * 1024) break; }
+                while ((n = z.Read(buf, 0, buf.Length)) > 0)
+                {
+                    o.Write(buf, 0, n); daGiaiNen += n;
+                    if (daGiaiNen > MAX_GIAI_NEN) throw new InvalidDataException("dữ liệu giải nén quá " + (MAX_GIAI_NEN >> 20) + " MB, bỏ qua tệp");
+                }
             }
         }
-        catch { }   // dữ liệu hỏng ở đuôi: giữ phần đã giải được
+        catch { if (daGiaiNen > MAX_GIAI_NEN) throw; }   // dữ liệu hỏng ở đuôi: giữ phần đã giải được; vượt giới hạn: bỏ cả tệp
         return o.Length > 0 ? o.ToArray() : null;
     }
 
@@ -4155,11 +4234,12 @@ static class PdfText
     static void DocCMap(string t, Font f)
     {
         f.Map = new Dictionary<int, string>();
+        int ghi = 0;   // tổng số lần ghi mã (các khoảng trùng nhau không được vượt giới hạn)
         var cs = Regex.Match(t, @"begincodespacerange\s*<([0-9A-Fa-f]+)>");
         if (cs.Success) f.N = Math.Max(1, cs.Groups[1].Value.Length / 2);
         foreach (Match blk in Regex.Matches(t, @"beginbfchar(.*?)endbfchar", RegexOptions.Singleline))
             foreach (Match m in Regex.Matches(blk.Groups[1].Value, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>"))
-                f.Map[Hex(m.Groups[1].Value)] = U16(m.Groups[2].Value);
+            { if (++ghi > MAX_MA) return; f.Map[Hex(m.Groups[1].Value)] = U16(m.Groups[2].Value); }
         foreach (Match blk in Regex.Matches(t, @"beginbfrange(.*?)endbfrange", RegexOptions.Singleline))
             foreach (Match m in Regex.Matches(blk.Groups[1].Value, @"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]*>|\[[^\]]*\])"))
             {
@@ -4168,13 +4248,14 @@ static class PdfText
                 if (d[0] == '[')
                 {
                     var ds = Regex.Matches(d, @"<([0-9A-Fa-f]*)>");
-                    for (int c = lo; c <= hi && c - lo < ds.Count; c++) f.Map[c] = U16(ds[c - lo].Groups[1].Value);
+                    for (int c = lo; c <= hi && c - lo < ds.Count && ++ghi <= MAX_MA; c++) f.Map[c] = U16(ds[c - lo].Groups[1].Value);
                 }
                 else
                 {
                     string b = U16(d.Trim('<', '>'));
                     if (b.Length == 0) continue;
-                    for (int c = lo; c <= hi; c++) f.Map[c] = b.Substring(0, b.Length - 1) + (char)(b[b.Length - 1] + (c - lo));
+                    for (int c = lo; c <= hi; c++) { if (++ghi > MAX_MA) return; f.Map[c] = b.Substring(0, b.Length - 1) + (char)(b[b.Length - 1] + (c - lo)); }
+                    KiemGio();
                 }
             }
     }
@@ -4199,8 +4280,10 @@ static class PdfText
         var st = new List<object>();
         int i = 0, n = t.Length;
         Action cach = () => { if (sb.Length > 0 && sb[sb.Length - 1] != ' ' && sb[sb.Length - 1] != '\n') sb.Append(' '); };
+        int dem = 0;
         while (i < n && sb.Length <= MAX_CHU)
         {
+            if (++dem % 20000 == 0) KiemGio();
             char c = t[i];
             if (char.IsWhiteSpace(c)) { i++; continue; }
             if (c == '%') { while (i < n && t[i] != '\n' && t[i] != '\r') i++; continue; }
@@ -4255,13 +4338,14 @@ static class PdfText
                     break;
                 case "T*": case "Tm": case "BT": case "ET": cach(); break;
                 case "BI":   // ảnh nhúng: bỏ qua tới EI
-                    { var m = Regex.Match(t.Substring(i), @"\sEI(?=\s|$)"); i = m.Success ? i + m.Index + m.Length : n; }
+                    { var m = RE_EI.Match(t, i); i = m.Success ? m.Index + m.Length : n; }
                     break;
             }
             st.Clear();
         }
     }
     class Chuoi { public string B; }
+    static readonly Regex RE_EI = new Regex(@"\sEI(?=\s|$)");   // hết ảnh nhúng BI … ID … EI
 
     static string ChuoiThuong(string t, ref int i)   // chuỗi (…) có ngoặc lồng, ký tự thoát \n \( \ddd
     {

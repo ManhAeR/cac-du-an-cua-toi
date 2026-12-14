@@ -46,9 +46,19 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        Mở thư mục dữ liệu             : mở thư mục data (cơ sở dữ liệu, tệp đính kèm, sao lưu)
        Tự chạy máy chủ khi bật máy    : bấm để bật/tắt việc máy chủ tự chạy ngầm mỗi khi bật máy
                                         (icon dấu tích xanh = đang bật, dấu ✕ đỏ = đang tắt)
-       Mở cổng ... trên tường lửa     : thêm quy tắc tường lửa Windows cho phép máy trạm vào cổng
-                                        của máy chủ (mạng Riêng tư / Miền). Windows hỏi quyền quản
-                                        trị, bấm "Có". Dùng khi máy trạm không vào được máy chủ.
+       Mở cổng ... trên tường lửa     : thêm quy tắc tường lửa Windows cho phép máy trạm vào máy chủ
+                                        (mạng Riêng tư / Miền; thêm mạng Công cộng nếu máy đang nối
+                                        mạng loại đó) và gỡ quy tắc CHẶN phần mềm nếu có. Windows hỏi
+                                        quyền quản trị, bấm "Có". Dùng khi máy trạm không vào được.
+                                        TỰ ĐỘNG: lần đầu bật máy chủ trên một máy (hoặc khi tường lửa
+                                        đang chặn), phần mềm hỏi bằng tiếng Việt "cho phép phần mềm qua
+                                        tường lửa?" trước khi mở cổng, nên KHÔNG còn bảng hỏi tiếng Anh
+                                        "Windows Security – allow public and private networks" của
+                                        Windows. Bấm "Có" rồi "Có" ở hộp quyền quản trị; chỉ một lần.
+                                        Bấm "Không" thì không hỏi lại (ghi nhớ ở tệp tuong-lua.txt cạnh
+                                        VanBanDen.exe, xóa tệp này để được hỏi lại).
+                                        Nếu vẫn gặp bảng hỏi tiếng Anh của Windows: bấm "Allow" (Cho phép).
+                                        Máy trạm không mở cổng nào nên không bị hỏi tường lửa.
        Liên hệ hỗ trợ                 : bảng thông tin người hỗ trợ phần mềm (bấm số điện thoại /
                                         thư điện tử để gọi / gửi thư). Lấy từ mục "Hỗ trợ phần
                                         mềm" trong www\lien-he\index.html, đọc lại mỗi lần mở nên

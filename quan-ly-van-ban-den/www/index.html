@@ -1802,7 +1802,7 @@ function veXuLy(r){
 // Hạn xử lý: các lần gia hạn (hạn cũ → hạn mới, lý do, ai, lúc nào) và nút Gia hạn (văn bản chưa xử lý xong, đã có hạn)
 function veGiaHan(r){
   const ds = r.giaHan || [];
-  return (ds.length ? `<div class="gh-ds"><b>Đã đổi hạn ${ds.length} lần:</b>` + ds.map(g => `<span>${fmt(g.hanCu)} → <b>${fmt(g.hanMoi)}</b>${g.lyDo ? ' – ' + esc(g.lyDo) : ''} <small class="muted">(${esc(g.fullname)}, ${esc(fmtStamp(g.at))})</small></span>`).join('') + '</div>' : '')
+  return (ds.length ? `<div class="gh-ds"><b>Đã đổi hạn ${ds.length} lần:</b>` + ds.map(g => `<span>${esc(fmt(g.hanCu))} → <b>${esc(fmt(g.hanMoi))}</b>${g.lyDo ? ' – ' + esc(g.lyDo) : ''} <small class="muted">(${esc(g.fullname)}, ${esc(fmtStamp(g.at))})</small></span>`).join('') + '</div>' : '')
     + (r.hanXL && !done(r) ? `<button type="button" id="btnGiaHan">${iconHtml('alarm-clock')}Gia hạn</button>` : '');
 }
 function moGiaHan(r){

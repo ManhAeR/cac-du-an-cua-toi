@@ -20,7 +20,7 @@ Copy-Item $Exe $tmp
 Copy-Item (Join-Path $goc 'www') $tmp -Recurse
 $usb = $tmp + '-o-khac'; New-Item -ItemType Directory $usb | Out-Null   # giả làm ổ USB cho "Sao lưu thêm" (ngoài thư mục phần mềm)
 $port = Get-Random -Minimum 18100 -Maximum 18900
-$p = Start-Process -FilePath (Join-Path $tmp 'VanBanDen.exe') -ArgumentList $port, '--khong-giao-dien', '--khong-mo-app', '--khong-bieu-tuong' `
+$p = Start-Process -FilePath (Join-Path $tmp 'VanBanDen.exe') -ArgumentList $port, 'local', '--khong-giao-dien', '--khong-mo-app', '--khong-bieu-tuong' `
   -WorkingDirectory $tmp -WindowStyle Hidden -PassThru
 $B = "http://localhost:$port"
 

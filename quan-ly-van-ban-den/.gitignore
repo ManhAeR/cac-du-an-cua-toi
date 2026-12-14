@@ -4,6 +4,10 @@ data/
 # Tệp chương trình: tạo lại bằng src\build.bat
 *.exe
 
+# Lựa chọn máy chủ / máy trạm và địa chỉ máy chủ của từng máy (tự tạo khi chạy VanBanDen.exe)
+che-do.txt
+dia-chi-may-chu.txt
+
 # Bản sao lưu tự tạo khi chạy cong-cu\vi-du\ap_dung.js
 cong-cu/vi-du/sao-luu/
 

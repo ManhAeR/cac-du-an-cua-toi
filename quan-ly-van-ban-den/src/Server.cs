@@ -190,6 +190,139 @@ static class Prereq
     }
 }
 
+// ===================== Chọn máy chủ / máy trạm =====================
+// Trước đây exe tự coi là máy trạm khi bên cạnh không có thư mục www -> máy chủ bị chép thiếu www (hoặc chạy nhầm tệp exe
+// chép riêng) lặng lẽ trở thành máy trạm. Nay: lần đầu chạy hỏi rõ "Máy chủ" hay "Máy trạm" rồi ghi nhớ vào che-do.txt
+// cạnh VanBanDen.exe; các lần sau dùng đúng lựa chọn đó. Máy chủ thiếu thư mục www thì báo lỗi, không chuyển sang máy trạm.
+// Máy đã cài từ bản cũ không bị hỏi: có data\vanban.db = máy chủ; có dia-chi-may-chu.txt (và không có www) = máy trạm.
+static class CheDoMay
+{
+    public const string CHU = "may-chu", TRAM = "may-tram";
+    static string Dir { get { return AppDomain.CurrentDomain.BaseDirectory; } }
+    static string Tep { get { return Path.Combine(Dir, "che-do.txt"); } }
+    static bool CoWww { get { return Directory.Exists(Path.Combine(Dir, "www")); } }
+
+    static string DaLuu()
+    {
+        try
+        {
+            if (!File.Exists(Tep)) return null;
+            string v = File.ReadAllLines(Tep).Select(x => x.Trim().ToLowerInvariant()).FirstOrDefault(x => x.Length > 0 && !x.StartsWith("#"));
+            return v == CHU || v == TRAM ? v : null;
+        }
+        catch { return null; }
+    }
+
+    static void Luu(string v)
+    {
+        try
+        {
+            File.WriteAllText(Tep, v + "\r\n# Che do cua may nay: may-chu hoac may-tram. Xoa tep nay de VanBanDen.exe hoi lai khi chay.\r\n");
+        }
+        catch (Exception e)
+        {
+            System.Windows.Forms.MessageBox.Show("Không ghi nhớ được lựa chọn (" + e.Message + ").\nLần sau chạy phần mềm sẽ hỏi lại.",
+                "Quản lý văn bản", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
+        }
+    }
+
+    // Trả về CHU / TRAM, hoặc null nếu không chạy tiếp (bấm Hủy, hoặc máy chủ thiếu www)
+    public static string Xac(string[] args)
+    {
+        string v = DaLuu();
+        if (v == null)
+        {
+            if (File.Exists(Path.Combine(Dir, "data", "vanban.db"))) v = CHU;                       // máy chủ cài từ bản cũ
+            else if (args.Contains("--khong-mo-app")) v = CHU;                                       // tự chạy khi bật máy: chỉ máy chủ có
+            else if (!CoWww && File.Exists(Path.Combine(Dir, "dia-chi-may-chu.txt"))) v = TRAM;     // máy trạm cài từ bản cũ
+            else v = Hoi();
+            if (v == null) return null;
+            Luu(v);
+        }
+        if (v == CHU && !CoWww)
+        {
+            System.Windows.Forms.MessageBox.Show(
+                "Máy này đã được chọn làm MÁY CHỦ nhưng bên cạnh VanBanDen.exe không có thư mục \"www\":\n" + Dir.TrimEnd('\\') + "\n\n" +
+                "Máy chủ cần đủ thư mục phần mềm (VanBanDen.exe, www, data). Hãy chép lại đủ thư mục rồi chạy lại.\n\n" +
+                "Nếu máy này thật ra là máy trạm: xóa tệp che-do.txt cạnh VanBanDen.exe rồi chạy lại và chọn \"Máy trạm\".",
+                "Quản lý văn bản – thiếu thư mục www", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            return null;
+        }
+        return v;
+    }
+
+    // Hộp hỏi lần đầu: [Máy chủ] [Máy trạm] [Hủy]
+    static string Hoi()
+    {
+        System.Windows.Forms.Application.EnableVisualStyles();
+        bool coWww = CoWww;
+        string chon = null;
+        using (var f = new System.Windows.Forms.Form())
+        {
+            f.Text = "Quản lý văn bản – chọn vai trò của máy này";
+            f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+            f.MaximizeBox = false; f.MinimizeBox = false; f.TopMost = true;
+            f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+            f.AutoSize = true; f.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            f.Font = new System.Drawing.Font("Segoe UI", 10.5f);
+            f.BackColor = System.Drawing.Color.White;
+            f.Icon = Tray.AppIcon(0);
+
+            var flow = new System.Windows.Forms.FlowLayoutPanel();
+            flow.FlowDirection = System.Windows.Forms.FlowDirection.TopDown; flow.WrapContents = false;
+            flow.AutoSize = true; flow.Padding = new System.Windows.Forms.Padding(20, 16, 20, 12);
+            f.Controls.Add(flow);
+            Func<string, bool, System.Drawing.Color, System.Windows.Forms.Label> lab = (t, dam, mau) =>
+            {
+                var l = new System.Windows.Forms.Label();
+                l.Text = t; l.AutoSize = true; l.ForeColor = mau; l.MaximumSize = new System.Drawing.Size(600, 0);
+                l.Margin = new System.Windows.Forms.Padding(0, 0, 0, 8);
+                if (dam) l.Font = new System.Drawing.Font(f.Font, System.Drawing.FontStyle.Bold);
+                flow.Controls.Add(l); return l;
+            };
+            var xam = System.Drawing.Color.FromArgb(55, 65, 81);
+            var h = lab("Máy tính này dùng làm MÁY CHỦ hay MÁY TRẠM?", true, System.Drawing.Color.FromArgb(21, 128, 61));
+            h.Font = new System.Drawing.Font(f.Font.FontFamily, 12f, System.Drawing.FontStyle.Bold);
+            lab("•  Máy chủ: chỉ MỘT máy trong cơ quan. Lưu toàn bộ dữ liệu (thư mục data), chạy ngầm và cho các máy khác vào dùng.", false, xam);
+            lab("•  Máy trạm: các máy còn lại. Chỉ cần tệp VanBanDen.exe, nhập địa chỉ máy chủ để mở phần mềm.", false, xam);
+            if (!coWww)
+                lab("Bên cạnh VanBanDen.exe không có thư mục \"www\" nên máy này chưa chạy được máy chủ (cần chép đủ thư mục phần mềm).", false,
+                    System.Drawing.Color.FromArgb(180, 83, 9));
+            lab("Lựa chọn được ghi nhớ cho các lần sau (tệp che-do.txt cạnh VanBanDen.exe; xóa tệp đó để chọn lại).", false,
+                System.Drawing.Color.FromArgb(107, 114, 128));
+
+            var hang = new System.Windows.Forms.FlowLayoutPanel();
+            hang.AutoSize = true; hang.WrapContents = false; hang.Margin = new System.Windows.Forms.Padding(0, 8, 0, 0);
+            Func<string, string, System.Windows.Forms.Button> nut = (t, ico) =>
+            {
+                var b = new System.Windows.Forms.Button(); b.Text = t; b.AutoSize = true;
+                b.Padding = new System.Windows.Forms.Padding(10, 4, 10, 4); b.Margin = new System.Windows.Forms.Padding(0, 0, 8, 0);
+                Tray.BtnIco(b, ico); hang.Controls.Add(b); return b;
+            };
+            var bChu = nut("Máy chủ", "server");
+            var bTram = nut("Máy trạm", "app-window");
+            var bHuy = nut("Hủy", "x-circle");
+            bChu.Enabled = coWww;
+            bChu.Click += (s, e) => { chon = CHU; f.Close(); };
+            bTram.Click += (s, e) =>
+            {
+                // Thư mục có đủ phần mềm máy chủ mà lại chọn máy trạm: hỏi lại cho chắc (tránh máy chủ thành máy trạm do bấm nhầm)
+                if (coWww && System.Windows.Forms.MessageBox.Show(f,
+                        "Thư mục này có đủ phần mềm của MÁY CHỦ (thư mục www).\nBạn chắc chắn máy này là MÁY TRẠM?",
+                        "Xác nhận", System.Windows.Forms.MessageBoxButtons.YesNo, System.Windows.Forms.MessageBoxIcon.Question,
+                        System.Windows.Forms.MessageBoxDefaultButton.Button2) != System.Windows.Forms.DialogResult.Yes) return;
+                chon = TRAM; f.Close();
+            };
+            bHuy.Click += (s, e) => f.Close();
+            f.CancelButton = bHuy;
+            flow.Controls.Add(hang);
+            f.Shown += (s, e) => { (coWww ? bChu : bTram).Focus(); f.Activate(); };
+            System.Windows.Forms.Application.Run(f);
+        }
+        return chon;
+    }
+}
+
 class DbError : Exception { public int Code; public DbError(int c, string m) : base(m) { Code = c; } }
 
 class Db
@@ -424,10 +557,18 @@ static class App
             if (Launcher.FindAppBrowser() != null) AppWindowIcon.RunUntilClosed();   // mở bằng trình duyệt mặc định: không có cửa sổ app để giữ
             return;
         }
-        // Chế độ MÁY TRẠM: bên cạnh exe không có thư mục www (chỉ chép riêng VanBanDen.exe sang máy trạm),
-        // hoặc chạy "VanBanDen.exe may-tram": hỏi địa chỉ máy chủ, tạo biểu tượng, mở phần mềm.
-        bool client = args.Contains("may-tram")
-                      || !Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "www"));
+        // MÁY CHỦ hay MÁY TRẠM: "VanBanDen.exe may-tram" luôn là máy trạm; còn lại theo lựa chọn đã ghi nhớ
+        // (che-do.txt cạnh exe) – lần đầu chạy thì hỏi người dùng (xem CheDoMay). Chế độ không giao diện (chạy thử):
+        // giữ cách nhận cũ – bên cạnh exe không có thư mục www là máy trạm.
+        bool client;
+        if (args.Contains("may-tram")) client = true;
+        else if (quiet) client = !Directory.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "www"));
+        else
+        {
+            string cd = CheDoMay.Xac(args);
+            if (cd == null) return;   // bấm Hủy / thiếu thư mục www khi đã chọn máy chủ
+            client = cd == CheDoMay.TRAM;
+        }
         // Kiểm tra .NET Framework (cả hai chế độ) và SQLite (chỉ máy chủ cần)
         if (!Prereq.Check(!client, quiet)) return;
         if (client)

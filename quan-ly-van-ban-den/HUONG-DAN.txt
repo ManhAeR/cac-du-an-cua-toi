@@ -21,6 +21,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      (dòng "Thành phần").
 
 1. KHỞI ĐỘNG MÁY CHỦ (trên 1 máy để làm máy chủ)
+   - Lần đầu nhấp đúp "VanBanDen.exe": phần mềm hỏi máy này là Máy chủ hay Máy trạm – chọn "Máy chủ"
+     (chỉ hỏi một lần, xem mục "CHỌN MÁY CHỦ / MÁY TRẠM" ở phần cài đặt máy trạm bên dưới).
    - Nhấp đúp "VanBanDen.exe". Máy chủ CHẠY NGẦM (không có cửa sổ đen), đồng thời:
        + hiện biểu tượng ở khay hệ thống (góc phải thanh tác vụ, có thể nằm trong mũi tên ^).
          Máy chủ bị ngắt đột ngột (tắt bằng Task Manager, mất điện, lỗi...) thì Windows có thể để lại
@@ -444,7 +446,15 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      để ở chỗ cố định (ví dụ C:\QuanLyVanBan\VanBanDen.exe), bấm đúp và nhập địa chỉ máy chủ như
      dòng "Máy khác trong mạng" (xem ở máy chủ: chuột phải biểu tượng khay hệ thống > Thông tin
      máy chủ và nhật ký). Biểu tượng được tạo, phần mềm tự mở.
-     (VanBanDen.exe tự nhận ra máy trạm vì bên cạnh không có thư mục www.)
+   - CHỌN MÁY CHỦ / MÁY TRẠM: lần đầu chạy VanBanDen.exe trên một máy, phần mềm hỏi "Máy tính này
+     dùng làm MÁY CHỦ hay MÁY TRẠM?" với 3 nút Máy chủ / Máy trạm / Hủy, rồi ghi nhớ lựa chọn vào tệp
+     che-do.txt cạnh VanBanDen.exe (các lần sau không hỏi lại).
+       + Nút "Máy chủ" chỉ bấm được khi bên cạnh VanBanDen.exe có thư mục www.
+       + Thư mục có www mà chọn "Máy trạm": phần mềm hỏi xác nhận thêm một lần (tránh bấm nhầm).
+       + Máy đã chọn làm máy chủ mà sau này thiếu thư mục www: phần mềm báo lỗi và dừng, KHÔNG tự
+         chuyển thành máy trạm. Chép lại đủ thư mục phần mềm rồi chạy lại.
+       + Máy cài từ bản cũ không bị hỏi: có data\vanban.db là máy chủ; có dia-chi-may-chu.txt là máy trạm.
+       + Muốn chọn lại: xóa tệp che-do.txt cạnh VanBanDen.exe rồi chạy lại VanBanDen.exe.
    - Ghim lên thanh tác vụ: mở phần mềm, chuột phải biểu tượng dưới thanh tác vụ > Ghim.
      Trên MÁY CHỦ nên ghim bằng cách: chuột phải biểu tượng "Quản lý văn bản" ngoài màn hình >
      Ghim vào thanh tác vụ (Pin to taskbar), để bấm vào là tự bật máy chủ nếu đang tắt.

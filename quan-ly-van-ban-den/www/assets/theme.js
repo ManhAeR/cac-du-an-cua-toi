@@ -79,7 +79,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     const v = el.validity, len = (el.value || '').length;
     if (v.valueMissing) return el.type === 'checkbox' ? 'Vui lòng đánh dấu vào ô này.'
       : el.type === 'file' ? 'Vui lòng chọn tệp.' : el.tagName === 'SELECT' ? 'Vui lòng chọn một mục trong danh sách.' : 'Vui lòng điền vào ô này.';
-    if (v.typeMismatch) return el.type === 'email' ? 'Địa chỉ thư điện tử chưa đúng (ví dụ: Ví dụ: tendonvi@donvi.gov.vn).'
+    if (v.typeMismatch) return el.type === 'email' ? 'Địa chỉ thư điện tử chưa đúng (Ví dụ: tendonvi@donvi.gov.vn).'
       : el.type === 'url' ? 'Vui lòng nhập một địa chỉ web hợp lệ.' : 'Giá trị chưa đúng định dạng.';
     if (v.badInput) return el.type === 'number' ? 'Vui lòng nhập một số.' : 'Giá trị không hợp lệ.';
     if (v.patternMismatch) return el.title ? 'Chưa đúng định dạng yêu cầu: ' + el.title : 'Chưa đúng định dạng yêu cầu.';
@@ -227,10 +227,13 @@ else if (!location.pathname.startsWith('/khung/')) {
     finally { titleBusy = false; }
   };
   document.title = TITLE_GUEST;
-  window.capNhatTieuDe();
-  // đồng bộ khi quay lại cửa sổ và định kỳ mỗi phút (quản trị viên sửa thông tin của mình từ máy khác...)
-  window.addEventListener('focus', () => window.capNhatTieuDe());
-  setInterval(() => { if (!document.hidden) window.capNhatTieuDe(); }, 60000);
+  // Khung ngoài chép tiêu đề của trang trong khung (khung/index.html) nên không tự hỏi máy chủ: tránh gọi /api/profile hai lần
+  if (!location.pathname.startsWith('/khung/')) {
+    window.capNhatTieuDe();
+    // đồng bộ khi quay lại cửa sổ và định kỳ mỗi phút (quản trị viên sửa thông tin của mình từ máy khác...)
+    window.addEventListener('focus', () => window.capNhatTieuDe());
+    setInterval(() => { if (!document.hidden) window.capNhatTieuDe(); }, 60000);
+  }
 
   // ---- Các lựa chọn cài đặt ----
   // Phiên bản giao diện gốc: tăng số này khi đổi màu / kiểu mặc định để mọi máy chuyển sang mặc định mới

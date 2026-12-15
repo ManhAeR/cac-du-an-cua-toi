@@ -1094,7 +1094,8 @@ const DatePick = (() => {
     if (el.dataset.dp) return; el.dataset.dp = '1';
     const wrap = document.createElement('span'); wrap.className = 'dp';
     const text = document.createElement('input');
-    text.type = 'text'; text.className = 'dp-text'; text.placeholder = el.getAttribute('placeholder') || 'dd/mm/yyyy';   // ô có ví dụ riêng (Ngày nhận) giữ ví dụ text.inputMode = 'numeric';
+    text.type = 'text'; text.className = 'dp-text'; text.placeholder = el.getAttribute('placeholder') || 'dd/mm/yyyy';   // ô có ví dụ riêng (Ngày nhận) giữ ví dụ
+    text.inputMode = 'numeric';
     text.maxLength = 10; text.autocomplete = 'off'; text.title = 'Nhập ngày dạng dd/mm/yyyy hoặc bấm nút lịch bên phải để chọn';
     if (el.required) { text.required = true; el.required = false; }
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dp-btn'; btn.innerHTML = '<img class="ico" src="/assets/icons/calendar-days.svg" alt="">'; btn.title = 'Chọn ngày'; btn.tabIndex = -1;
@@ -1131,7 +1132,7 @@ const DatePick = (() => {
         if (v !== nativeVal.get.call(el)) { nativeVal.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
         w.check();
         if (pop && cur === w && v) { viewY = +v.slice(0, 4); viewM = +v.slice(5, 7) - 1; draw(); }
-      } else { text.dataset.minErr = ''; text.setCustomValidity('Ngày không hợp lệ – nhập theo dạng dd/mm/yyyy, ví dụ Ví dụ: 05/12/2026'); }
+      } else { text.dataset.minErr = ''; text.setCustomValidity('Ngày không hợp lệ – nhập theo dạng dd/mm/yyyy (Ví dụ: 05/12/2026)'); }
     });
     text.addEventListener('blur', () => {
       const s = text.value.trim();
@@ -2406,7 +2407,8 @@ async function openBackup(){
   const r = await loadBackups(); showBkSel();
   khoaSaoLuu(!r.local);
   if (!$('#dlgBackup').open) $('#dlgBackup').showModal();
-}$('#bkDo').addEventListener('click', async () => {
+}
+$('#bkDo').addEventListener('click', async () => {
   if (!await hoiXacNhan('Bạn có chắc chắn thực hiện Sao lưu dữ liệu tại thời điểm này?', 'Có', 'Không')) return;
   const btn = $('#bkDo'); btn.disabled = true;
   try {
@@ -2427,7 +2429,8 @@ $('#bkPick').addEventListener('click', async () => {
     if (r.path) { bkChosen = { path: r.path, name: r.name }; showBkSel(); }
   } catch(err) { await thongBao(err.message, 'loi', 'Lỗi'); }
   finally { btn.disabled = false; }
-});$('#bkRestore').addEventListener('click', async () => {
+});
+$('#bkRestore').addEventListener('click', async () => {
   if (!bkChosen) return thongBao('Chưa chọn bản sao lưu.\nBấm "📂 Chọn tệp sao lưu" để chọn bản sao lưu cần khôi phục.', 'loi', 'Không thể khôi phục');
   if (!await hoiXacNhan(`⚠ CẢNH BÁO: Khôi phục sẽ GHI ĐÈ toàn bộ dữ liệu hiện tại bằng bản sao lưu:\n${bkChosen.name}\n\n` +
       'Mọi văn bản, tài khoản, nhật ký… thêm hoặc sửa sau thời điểm sao lưu sẽ bị MẤT.\n' +

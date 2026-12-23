@@ -55,7 +55,9 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
   // Trang mở trong khung giữa lúc đầu: /khung/?p=<trang> (trang mở trực tiếp được chuyển về đây, F5 giữ trang đang xem).
   // Chỉ nhận đường dẫn trong phần mềm ("/..."), không nhận "//máy-khác" hay chính /khung/
   const dau = new URLSearchParams(location.search).get('p') || '/';
-  fr.src = dau[0] === '/' && dau[1] !== '/' && dau[1] !== '\\' && !dau.startsWith('/khung/') ? dau : '/';
+  // (xét địa chỉ SAU khi trình duyệt phân tích: "/<tab>/máy-khác" cũng thành "//máy-khác")
+  let dich = null; try { dich = new URL(dau, location.origin); } catch (e) {}
+  fr.src = dich && dich.origin === location.origin && !/^\/khung(\/|$)/i.test(dich.pathname) ? dich.href : '/';
   // Hộp thoại "khung chức năng" của Trang chính chạy ngay trong khung giữa (trải đầy, không nổi);
   // hộp hỏi / báo nhỏ (Đồng ý-Hủy, thông báo, đường dẫn) vẫn nổi như cũ
   // (Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu: cửa sổ nổi, rộng bằng "Sửa giao diện mặc định" – theme.css)
@@ -122,9 +124,9 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
     clearTimeout(tbHen);
     const so = document.getElementById('chuongSo'), list = document.getElementById('chuongList');
     if (!so || !user) return;
-    let tb;
-    try { const r = await fetch('/api/thong-bao'); if (!r.ok) return; tb = await r.json(); } catch (e) { return; }
-    finally { tbHen = setTimeout(taiChuong, 60000); }
+    let tb, hetPhien = false;
+    try { const r = await fetch('/api/thong-bao'); hetPhien = r.status === 401; if (!r.ok) return; tb = await r.json(); } catch (e) { return; }
+    finally { if (!hetPhien) tbHen = setTimeout(taiChuong, 60000); }   // hết phiên: thôi hỏi, đăng nhập lại thì dungMenu chạy lại
     so.hidden = !tb.soMoi; so.textContent = tb.soMoi > 99 ? '99+' : tb.soMoi;
     document.getElementById('btnChuong').title = tb.soMoi ? `Có ${tb.soMoi} thông báo mới` : 'Không có thông báo mới';
     list.innerHTML = `<div class="tb-dau"><b>Thông báo</b>${tb.soMoi ? '<button type="button" id="tbDaDoc">Đánh dấu đã đọc</button>' : ''}</div>`
@@ -142,7 +144,12 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
     list.onclick = async e => {
       e.stopPropagation();
       if (e.target.closest('#tbXemCu')) { tbXemCu = !tbXemCu; return taiChuong(); }
-      if (e.target.closest('#tbDaDoc')) { await fetch('/api/thong-bao/da-doc', { method: 'POST', headers: { 'X-VBD': '1' } }); list.hidden = true; return taiChuong(); }
+      if (e.target.closest('#tbDaDoc')) {
+        list.hidden = true;
+        try { const r = await fetch('/api/thong-bao/da-doc', { method: 'POST', headers: { 'X-VBD': '1' } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status); }
+        catch (err) { return thongBao('Chưa đánh dấu đã đọc được.\n' + err.message, 'loi', 'Thông báo'); }
+        return taiChuong();
+      }
       const m = e.target.closest('[data-doc]'); if (!m) return;
       list.hidden = true;
       const w = cuaSoCon();

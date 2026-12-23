@@ -719,11 +719,34 @@ static class App
         db.Exec("CREATE TABLE IF NOT EXISTS file_seq (day TEXT PRIMARY KEY, n INTEGER NOT NULL)");
         // Lần mở văn bản gần nhất (thông báo ý kiến / gia hạn mới); "at" vẫn là lần mở đầu tiên (mục Đã xem)
         if (!db.Query("PRAGMA table_info(doc_xem)").Any(c => S(c["name"]) == "xemCuoi")) db.Exec("ALTER TABLE doc_xem ADD COLUMN xemCuoi TEXT");
+        TaoBangGiaoViec();
         // Chữ đọc được trong tệp PDF đính kèm (tìm theo nội dung tệp); NULL = chưa đọc
         if (!db.Query("PRAGMA table_info(files)").Any(c => S(c["name"]) == "noiDung")) db.Exec("ALTER TABLE files ADD COLUMN noiDung TEXT");
         // Lúc tài khoản bấm "Đánh dấu đã đọc" ở chuông thông báo
         if (!ucols.Contains("tbDaDoc")) db.Exec("ALTER TABLE users ADD COLUMN tbDaDoc TEXT");
     }
+
+    // Lúc từng người được giao từng văn bản (chuông "Văn bản mới giao" tính riêng mỗi người). CSDL cũ: người đã mở văn bản
+    // lấy lúc mở lần đầu (coi như đã biết), người chưa mở lấy lúc sửa gần nhất
+    static void TaoBangGiaoViec()
+    {
+        lock (db.Lock)
+        {
+            if (db.Scalar("SELECT 1 FROM sqlite_master WHERE type='table' AND name='giao_viec'") != null) return;
+            db.Exec("BEGIN");   // tạo bảng và điền dữ liệu cùng lúc: bị ngắt giữa chừng thì lần sau làm lại từ đầu
+            try
+            {
+                db.Exec("CREATE TABLE giao_viec(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, fullname TEXT NOT NULL COLLATE NOCASE, luc TEXT NOT NULL, PRIMARY KEY(docId, fullname))");
+                var daXem = db.Query("SELECT x.docId, x.at, u.fullname FROM doc_xem x JOIN users u ON u.username=x.username COLLATE NOCASE").ToLookup(x => (long)x["docId"]);
+                foreach (var d in db.Query("SELECT id, nguoiXL, COALESCE(substr(NULLIF(capNhat,''),1,19), taoLuc, '') AS luc FROM docs WHERE nguoiXL<>''"))
+                    foreach (var n in DsXuLy(S(d["nguoiXL"])))
+                        GhiGiao((long)d["id"], n, daXem[(long)d["id"]].Where(x => CungTen(S(x["fullname"]), n)).Select(x => S(x["at"])).FirstOrDefault() ?? S(d["luc"]));
+                db.Exec("COMMIT");
+            }
+            catch { db.Exec("ROLLBACK"); throw; }
+        }
+    }
+    static void GhiGiao(long docId, string ten, string luc) { db.Exec("INSERT OR REPLACE INTO giao_viec(docId, fullname, luc) VALUES(?,?,?)", docId, ten, luc); }
 
     // ---------- Vòng đời một kết nối ----------
     static void Handle(object o)
@@ -1211,7 +1234,14 @@ static class App
             return red;
         }
         if (!File.Exists(full)) return NotFoundPage();
-        return new Resp { Body = File.ReadAllBytes(full), Type = Mime(full) };
+        // Trang HTML không cho giữ lại (no-store): đăng xuất rồi bấm Lùi không hiện lại nội dung cũ
+        if (Path.GetExtension(full).ToLowerInvariant() == ".html") return new Resp { Body = File.ReadAllBytes(full), Type = Mime(full) };
+        // no-cache = trình duyệt giữ bản đã tải nhưng luôn hỏi lại: tệp không đổi thì trả 304, sửa tệp trong www\ vẫn thấy ngay khi F5
+        var fi = new FileInfo(full);
+        string etag = "\"" + fi.LastWriteTimeUtc.Ticks.ToString("x") + "-" + fi.Length.ToString("x") + "\"";
+        var res = r.H("If-None-Match") == etag ? new Resp { Status = 304 } : new Resp { Body = File.ReadAllBytes(full), Type = Mime(full) };
+        res.Headers.Add("ETag: " + etag); res.Headers.Add("Cache-Control: no-cache");
+        return res;
     }
 
     static Resp NotFoundPage()
@@ -1303,6 +1333,12 @@ static class App
         if (pw.Length < 6) throw new HttpError(400, "Mật khẩu phải có ít nhất 6 ký tự");
     }
 
+    // Ô "Đơn vị/người xử lý" ngăn cách các tên bằng dấu phẩy: họ tên có dấu phẩy sẽ bị hiểu là nhiều người (người khác xem được văn bản)
+    static void CheckDauPhay(string fn)
+    {
+        if (fn.Contains(",")) throw new HttpError(400, "Họ tên không được có dấu phẩy");
+    }
+
     static long CreateUser(Dictionary<string, object> b, string role, Dictionary<string, object> by)
     {
         string un = S(b, "username").Trim(), fn = S(b, "fullname").Trim(), pw = S(b, "password"), to = CleanTo(S(b, "toCongTac"));
@@ -1319,6 +1355,7 @@ static class App
         if (fn.Length == 0) throw new HttpError(400, "Chưa nhập họ tên");
         if (fn.Length > 100) throw new HttpError(400, "Họ tên quá dài (tối đa 100 ký tự)");
         fn = Regex.Replace(fn, @"\s+", " ");
+        CheckDauPhay(fn);
         if (!ROLES.Contains(role)) throw new HttpError(400, "Vai trò không hợp lệ");
         CheckPassword(pw);
         lock (db.Lock)
@@ -1440,6 +1477,7 @@ static class App
             if (fn.Length > 100) throw new HttpError(400, "Họ tên quá dài (tối đa 100 ký tự)");
             if (!ROLES.Contains(role)) throw new HttpError(400, "Vai trò không hợp lệ");
             fn = Regex.Replace(fn, @"\s+", " ");
+            if (fn != (string)old["fullname"]) CheckDauPhay(fn);   // tài khoản cũ lỡ có dấu phẩy vẫn sửa được các mục khác
             if (NameKey(fn) != NameKey((string)old["fullname"])) CheckDuplicateName(fn, id);   // chỉ kiểm tra khi đổi họ tên
             // Tự đổi họ tên sang một tên đang ghi ở "Đơn vị/người xử lý" (VD "Phòng Tổng hợp") sẽ xem được văn bản giao cho tên đó -> chặn
             if (!asAdmin && NameKey(fn) != NameKey((string)old["fullname"])
@@ -1468,6 +1506,18 @@ static class App
             var changes = new List<string>();
             var sets = new List<string> { "username=?", "fullname=?", "role=?", "active=?" };
             var args = new List<object> { un, fn, role, active };
+            foreach (var p in PROFILE)
+            {
+                string ov = S(old[p.Key]);
+                string nv = b.ContainsKey(p.Key) ? CleanProfile(p.Key, S(b, p.Key)) : ov;
+                sets.Add(p.Key + "=?"); args.Add(nv);
+                if (nv != ov) changes.Add(p.Value.ToLowerInvariant() + " → " + (nv.Length > 0 ? nv : "(trống)"));
+            }
+            args.Add(id);
+            string pw = asAdmin ? S(b, "password") : "";
+            if (pw.Length > 0) CheckPassword(pw);
+
+            // Từ đây chỉ ghi, không kiểm tra nữa: báo lỗi giữa chừng sẽ để lại dữ liệu sửa dở
             if (un != oldUn)
             {
                 // văn bản và tệp đính kèm ghi người tạo/sửa theo tên đăng nhập -> chuyển sang tên mới
@@ -1477,16 +1527,9 @@ static class App
                 db.Exec("UPDATE docs SET xoaBoi=? WHERE xoaBoi=?", un, oldUn);
                 db.Exec("UPDATE y_kien SET username=? WHERE username=?", un, oldUn);   // vẫn tự xóa được ý kiến của mình
                 db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=?", un, oldUn);   // vẫn tính "Đã xem"
-                changes.Add("tên đăng nhập → " + un);
+                db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // lịch sử gia hạn vẫn hiện họ tên
+                changes.Insert(0, "tên đăng nhập → " + un);
             }
-            foreach (var p in PROFILE)
-            {
-                string ov = S(old[p.Key]);
-                string nv = b.ContainsKey(p.Key) ? CleanProfile(p.Key, S(b, p.Key)) : ov;
-                sets.Add(p.Key + "=?"); args.Add(nv);
-                if (nv != ov) changes.Add(p.Value.ToLowerInvariant() + " → " + (nv.Length > 0 ? nv : "(trống)"));
-            }
-            args.Add(id);
             db.Exec("UPDATE users SET " + string.Join(", ", sets) + " WHERE id=?", args.ToArray());
             if (fn != (string)old["fullname"])
             {
@@ -1497,10 +1540,8 @@ static class App
             if (role != (string)old["role"]) changes.Add("vai trò → " + role);
             if (active != (long)old["active"]) changes.Add(active == 1 ? "mở khóa" : "khóa");
 
-            string pw = asAdmin ? S(b, "password") : "";
             if (pw.Length > 0)
             {
-                CheckPassword(pw);
                 string salt = NewSalt();
                 db.Exec("UPDATE users SET pwhash=?, salt=? WHERE id=?", HashPw(pw, salt), salt, id);
                 changes.Add("đặt lại mật khẩu");
@@ -1531,6 +1572,7 @@ static class App
             // Ý kiến của người bị xóa: ghi họ tên kèm "(đã xóa tài khoản)" thay cho tên đăng nhập -> tài khoản tạo sau trùng
             // tên đăng nhập không hiện là người viết và không xóa được (quản trị viên vẫn xóa được)
             db.Exec("UPDATE y_kien SET username=? WHERE username=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
+            db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             // Quyền xem văn bản tính theo họ tên trong "Đơn vị/người xử lý": đổi họ tên của người bị xóa thành
             // "<họ tên> (đã xóa tài khoản)" -> tài khoản tạo sau trùng họ tên không tự thấy văn bản đã giao cho người cũ
             int n = RenameAssignee(S(u["fullname"]), S(u["fullname"]).Trim() + " (đã xóa tài khoản)", id, S(me["username"]));
@@ -1579,6 +1621,8 @@ static class App
             // đổi cả capNhat: ai đang mở biểu mẫu sửa văn bản này mà bấm Lưu sẽ được báo (409), không ghi tên cũ đè lên
             db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", string.Join(", ", parts), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"), boi, d["id"]);
             db.Exec("UPDATE OR IGNORE phoi_hop SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], o);
+            foreach (var g in db.Query("SELECT fullname FROM giao_viec WHERE docId=?", d["id"]))
+                if (CungTen(S(g["fullname"]), o)) db.Exec("UPDATE OR IGNORE giao_viec SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], g["fullname"]);
             n++;
         }
         return n;
@@ -1634,7 +1678,8 @@ static class App
         var ds = new List<Dictionary<string, object>>();
         var cu = new List<Dictionary<string, object>>();
         var giaoIds = new HashSet<long>();   // đã báo "văn bản mới giao" thì không báo thêm ý kiến / gia hạn của văn bản đó
-        foreach (var d in db.Query("SELECT d.id, d.nam, d.soDen, d.soKyHieu, d.trichYeu, d.nguoiXL, d.taoBoi, d.taoLuc, d.capNhat, d.trangThai, x.at AS xem, x.xemCuoi " +
+        var giaoLuc = db.Query("SELECT docId, fullname, luc FROM giao_viec").Where(g => CungTen(S(g["fullname"]), ten)).ToLookup(g => (long)g["docId"], g => S(g["luc"]));
+        foreach (var d in db.Query("SELECT d.id, d.nam, d.soDen, d.soKyHieu, d.trichYeu, d.nguoiXL, d.taoBoi, d.taoLuc, d.trangThai, x.at AS xem, x.xemCuoi " +
             "FROM docs d LEFT JOIN doc_xem x ON x.docId=d.id AND x.username=? WHERE d.xoaLuc IS NULL", tk))
         {
             var xl = DsXuLy(S(d["nguoiXL"]));
@@ -1645,8 +1690,10 @@ static class App
             docs[id] = d;
             string mocD = S(d["xemCuoi"]).Length > 0 ? S(d["xemCuoi"]) : S(d["taoLuc"]);
             moc[id] = moiHon(mocD);
-            string luc = S(d["capNhat"]).Length >= 19 ? S(d["capNhat"]).Substring(0, 19) : S(d["capNhat"]).Length > 0 ? S(d["capNhat"]) : S(d["taoLuc"]);
-            if (giao && d["xem"] == null && !DA_XONG.Contains(S(d["trangThai"])) && string.CompareOrdinal(luc, daDoc) > 0)
+            string luc = giaoLuc[id].DefaultIfEmpty(S(d["taoLuc"])).OrderBy(x => x, StringComparer.Ordinal).Last();
+            string xemLuc = S(d["xemCuoi"]).Length > 0 ? S(d["xemCuoi"]) : S(d["xem"]);
+            // chưa mở từ lúc được giao (bị bỏ ra rồi giao lại thì tính lại từ đầu)
+            if (giao && string.CompareOrdinal(xemLuc, luc) < 0 && !DA_XONG.Contains(S(d["trangThai"])) && string.CompareOrdinal(luc, daDoc) > 0)
             { ds.Add(TB("giao", d, luc, "", "Văn bản mới giao cho bạn")); giaoIds.Add(id); }
             else if (giao && string.CompareOrdinal(luc, tu) > 0) cu.Add(TB("giao", d, luc, "", "Văn bản giao cho bạn"));
         }
@@ -1907,6 +1954,7 @@ static class App
                 args.Add(Now()); args.Add(u["username"]);
                 db.Exec("INSERT INTO docs(nam," + string.Join(",", FIELDS) + ",taoLuc,taoBoi) VALUES(" + string.Join(",", Enumerable.Repeat("?", FIELDS.Length + 3)) + ")", args.ToArray());
                 id = db.LastId();
+                foreach (var n in DsXuLy(S(v["nguoiXL"]))) GhiGiao(id, n, Now());
                 Log(u, "Vào sổ", id, "Số đến " + v["soDen"] + "/" + nam + " – " + v["soKyHieu"] + " – " + Short(S(v["trichYeu"])));
             }
             else
@@ -1928,6 +1976,7 @@ static class App
                     if (!phMoi.Any(n => CungTen(n, S(p["fullname"])))) db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, p["fullname"]);
                 args.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")); args.Add(u["username"]); args.Add(id);   // có phần nghìn giây: hai lần lưu trong cùng 1 giây vẫn phân biệt được (chống ghi đè)
                 db.Exec("UPDATE docs SET nam=?," + string.Join(",", FIELDS.Select(f => f + "=?")) + ",capNhat=?,capNhatBoi=? WHERE id=?", args.ToArray());
+                foreach (var n in DsXuLy(S(v["nguoiXL"]))) if (!IsAssigned(S(old["nguoiXL"]), n)) GhiGiao(id, n, Now());   // chỉ người mới thêm; người cũ giữ mốc của mình
                 Log(u, "Sửa", id, "Số đến " + v["soDen"] + "/" + nam + ": " + string.Join("; ", changes));
             }
         }
@@ -2148,7 +2197,7 @@ static class App
         n = (n ?? "").Replace('/', '\\');
         n = n.Substring(n.LastIndexOf('\\') + 1);
         foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
-        n = n.Trim();
+        n = n.Trim().TrimEnd('.', ' ');   // Windows tự bỏ dấu chấm / khoảng trắng cuối: "virus.exe." mở ra vẫn là virus.exe
         if (n.Length == 0) n = "tep-dinh-kem";
         return n.Length > 150 ? n.Substring(n.Length - 150) : n;
     }
@@ -3038,6 +3087,7 @@ static class Launcher
         a = (a ?? "").Trim().TrimEnd('/');
         if (a == "") a = "localhost:8080";
         if (!Regex.IsMatch(a, "^https?://", RegexOptions.IgnoreCase)) a = "http://" + a;
+        a = Regex.Replace(a, "^https?://", x => x.Value.ToLowerInvariant(), RegexOptions.IgnoreCase);   // "HTTP://..." cũng nhận
         var m = Regex.Match(a, "^(https?://[^/]+)(.*)$");
         string hp = m.Groups[1].Value;
         if (!Regex.IsMatch(hp, @":\d+$")) a = hp + ":8080" + m.Groups[2].Value;
@@ -3548,7 +3598,6 @@ static class Tray
     static System.Windows.Forms.Form logForm;
     static volatile bool exiting;
 
-    // Tắt máy chủ: hiện bảng "đang tự động sao lưu", sao lưu CSDL xong mới tắt.
     // Thêm quy tắc tường lửa Windows cho phép máy trạm vào máy chủ: mở cổng và cho phép chính VanBanDen.exe, ở mạng Riêng tư / Miền
     // và thêm mạng Công cộng nếu máy đang nối mạng loại đó (không thì máy trạm không vào được).
     // Xóa trước mọi quy tắc vào của exe này – kể cả quy tắc CHẶN Windows tự tạo khi ai đó bấm Cancel ở bảng hỏi tường lửa
@@ -3641,6 +3690,7 @@ static class Tray
         }
     }
 
+    // Tắt máy chủ: hiện bảng "đang tự động sao lưu", sao lưu CSDL xong mới tắt.
     static void BackupThenExit(System.Windows.Forms.NotifyIcon ni)
     {
         if (exiting) return;
@@ -4111,7 +4161,7 @@ static class PdfText
     static Dictionary<int, Obj> DocDoiTuong(string s, byte[] pdf)
     {
         var objs = new Dictionary<int, Obj>();
-        var re = new Regex(@"(\d+)\s+\d+\s+obj\b");
+        var re = new Regex(@"(\d{1,9})\s+\d{1,9}\s+obj\b", RegexOptions.None, HAN_REGEX);   // {1,9}: dãy chữ số rất dài không làm so khớp chậm theo bình phương
         int pos = 0;
         while (true)
         {

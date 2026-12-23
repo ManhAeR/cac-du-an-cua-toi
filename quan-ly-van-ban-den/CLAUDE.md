@@ -12,7 +12,7 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 ### Quy tắc
 - Chỉ dùng API có trong .NET Framework 4.x + các assembly đang tham chiếu trong `build.bat` (System.Web.Extensions, System.Windows.Forms, System.Drawing). Không NuGet, không thư viện ngoài.
 - Không dùng thư viện JS/CSS từ CDN — phải chạy được khi không có Internet.
-- Mọi endpoint API (`/api/*` trong `App.Route`) phải có test. Chưa có khung test: dùng script PowerShell gọi API trên một bản sao `data/` tạm (không chạy trên `data/` thật), nhớ gửi header `X-VBD: 1` cho yêu cầu khác GET.
+- Mọi endpoint API (`/api/*` trong `App.Route`) phải có test. Bộ test: `cong-cu/kiem-thu/chay-kiem-thu.ps1` (PowerShell gọi API trên máy chủ tạm với dữ liệu trống, không chạy trên `data/` thật; `-Exe <đường dẫn>` để thử một bản exe khác); thêm mục mới vào đó, nhớ gửi header `X-VBD: 1` cho yêu cầu khác GET.
 - Xử lý lỗi theo mẫu sẵn có trong `Server.cs`:
   - Lỗi phía người dùng: `throw new HttpError(status, "<thông báo tiếng Việt>")` (400 dữ liệu sai, 401 chưa đăng nhập, 403 không có quyền, 404, 413). Vòng xử lý yêu cầu tự chuyển thành `Err(status, msg)` → JSON `{"error": "..."}`.
   - Lỗi SQLite đi qua `DbError`; lỗi khác được bắt chung và trả 500 — không nuốt lỗi im lặng trong handler.

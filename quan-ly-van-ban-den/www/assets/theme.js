@@ -378,9 +378,10 @@ else if (!location.pathname.startsWith('/khung/')) {
     if (!hen) return;
     clearTimeout(hen); hen = 0; dangGui++;
     try {
-      await fetch('/api/theme/me', { method: 'PUT', credentials: 'same-origin', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' },
+      const r = await fetch('/api/theme/me', { method: 'PUT', credentials: 'same-origin', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({ s: choGui, md: md.t }) });
-    } catch (e) { /* mất kết nối: lần chỉnh sau sẽ gửi lại */ }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status);
+    } catch (e) { thongBao('Giao diện vừa chọn chưa lưu được vào tài khoản.\n' + e.message, 'loi', 'Giao diện'); }
     finally { dangGui--; }
   }
   kiemTraMacDinh();
@@ -610,7 +611,6 @@ else if (!location.pathname.startsWith('/khung/')) {
     cheDo(d); apply(nhap); sync(); d.showModal();
   }
 
-  // taiLai(): gọi sau khi đăng nhập / đăng xuất; luuNgay(): gọi trước khi đăng xuất (gửi nốt thay đổi chưa lưu)
   // Không hiện đường dẫn ở góc dưới trình duyệt khi rê chuột hoặc Tab tới liên kết: tạm cất href lúc rê vào / Tab tới
   // (giữ tabindex + role để vẫn Tab được, trình đọc màn hình vẫn đọc là liên kết). Đang giữ chuột trái/phải vẫn ẩn;
   // trả lại đúng lúc bấm / mở menu chuột phải / nhấn Enter (trình duyệt đọc href sau khi các sự kiện này chạy xong,
@@ -742,6 +742,7 @@ else if (!location.pathname.startsWith('/khung/')) {
   window.addEventListener('scroll', veCuon, { passive: true });
   window.addEventListener('resize', veCuon, { passive: true });
 
+  // taiLai(): gọi sau khi đăng nhập / đăng xuất; luuNgay(): gọi trước khi đăng xuất (gửi nốt thay đổi chưa lưu)
   window.VbdTheme = { menuKhac: MENU_KHAC, get: () => Object.assign({}, cur), set, apply: () => apply(cur), suaMacDinh: moSuaMacDinh,
     taiLai: kiemTraMacDinh, luuNgay: guiNgay };
 })();

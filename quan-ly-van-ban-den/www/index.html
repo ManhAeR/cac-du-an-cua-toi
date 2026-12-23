@@ -1003,7 +1003,7 @@ let PAGE = PAGE_SIZES.includes(+localStorage.getItem('vbd_page_size')) ? +localS
 let me = null, data = [], names = [], logData = [];
 let sortKey = 'soDen', sortDir = -1, page = 1, editing = null, newFiles = [];
 // Giống DUOI_CAM trong Server.cs
-const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll)$/i;
+const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll)[. ]*$/i;
 const $ = s => document.querySelector(s);
 
 /* ---------- Tiện ích ---------- */
@@ -1316,8 +1316,14 @@ function refreshLists(){
   fl.innerHTML = '<option value="">— Loại văn bản —</option>' + uniq('loai').map(v => `<option>${esc(v)}</option>`).join('');
   fl.value = cl;
 }
+// Chữ để tìm của một văn bản (không dấu, chữ thường); tính một lần cho mỗi dòng dữ liệu, tải lại sổ thì tính lại
+const nhoChuTim = new WeakMap();
+const chuTim = r => {
+  if (!nhoChuTim.has(r)) nhoChuTim.set(r, boDau(['soDen','soKyHieu','trichYeu','coQuan','nguoiXL','nguoiKy','loai','ghiChu','yKien','ketQua'].map(f => r[f] ?? '').join('\n')));
+  return nhoChuTim.get(r);
+};
 function filtered(){
-  const q = $('#q').value.trim().toLowerCase();
+  const q = boDau($('#q').value);
   const y = $('#fYear').value, l = $('#fLoai').value, t = $('#fTT').value, k = $('#fKhan').value;
   const from = $('#fFrom').value, to = $('#fTo').value, mine = $('#fMine').checked && me.fullname.trim().toLowerCase();
   const rows = data.filter(r =>
@@ -1325,7 +1331,7 @@ function filtered(){
     (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
     (!from || r.ngayDen >= from) && (!to || r.ngayDen <= to) &&
     (!mine || xlList(r.nguoiXL).some(p => p.toLowerCase() === mine)) &&
-    (!q || ['soDen','soKyHieu','trichYeu','coQuan','nguoiXL','nguoiKy','loai','ghiChu','yKien','ketQua'].some(f => String(r[f]??'').toLowerCase().includes(q))
+    (!q || chuTim(r).includes(q)
         || (timTepQ === q && timTep.has(r.id))));
   rows.sort((a,b) => {
     let x = a[sortKey] ?? '', z = b[sortKey] ?? '';
@@ -1345,11 +1351,11 @@ function timTrongTep(){
     let ds; try { ds = await api('GET', '/api/docs/tim-tep?q=' + encodeURIComponent(q)); } catch(e) { return; }
     if ($('#q').value.trim() !== q) return;
     timTep = new Map(); ds.forEach(x => { if (!timTep.has(x.docId)) timTep.set(x.docId, []); timTep.get(x.docId).push(x); });
-    timTepQ = q.toLowerCase(); render();
+    timTepQ = boDau(q); render();
   }, 400);
 }
 const khopTep = r => {
-  const ds = timTepQ === $('#q').value.trim().toLowerCase() && timTep.get(r.id);
+  const ds = timTepQ === boDau($('#q').value) && timTep.get(r.id);
   if (!ds) return '';
   const x = ds[0], [a, n] = x.khop;
   return `<button type="button" class="khop-tep" data-view="${r.id}" title="Chữ cần tìm có trong tệp đính kèm: ${esc(ds.map(f => f.name).join(', '))}">${iconHtml('search')}<span>Trong tệp <b>${esc(x.name)}</b>${ds.length > 1 ? ` (+${ds.length - 1} tệp)` : ''}: ${esc(x.trich.slice(0, a))}<mark>${esc(x.trich.slice(a, a + n))}</mark>${esc(x.trich.slice(a + n))}</span></button>`;
@@ -1808,7 +1814,9 @@ function veGiaHan(r){
 }
 function moGiaHan(r){
   const f = $('#fGH');
-  f.reset(); f.han.value = ''; f.han.min = r.ngayVB || '';
+  f.han.dataset.min = r.ngayVB || '';   // ô ngày đã thay bằng DatePick: giới hạn đọc từ data-min
+  f.han.dataset.minMsg = 'Hạn xử lý không được trước Ngày ban hành văn bản (' + fmt(r.ngayVB) + ').';
+  f.reset(); f.han.value = '';
   $('#ghCu').textContent = `Văn bản đến số ${r.soDen}/${r.nam} – hạn xử lý hiện tại: ${fmt(r.hanXL)}.`;
   f.onsubmit = async e => {
     e.preventDefault();
@@ -2141,6 +2149,7 @@ $('#fProfile').addEventListener('submit', async e => {
     const dup = users.find(u => u.id !== pfUser.id && u.username.toLowerCase() === body.username);
     if (dup) { f.username.classList.add('field-err'); await thongBao(`Không thể lưu thông tin.\nTên đăng nhập "${body.username}" đã có tài khoản sử dụng (${dup.fullname}). Vui lòng chọn tên khác.`, 'loi'); return f.username.focus(); }
   }
+  if (body.fullname.includes(',') && body.fullname !== pfUser.fullname) { f.fullname.classList.add('field-err'); await thongBao('Không thể lưu thông tin.\nHọ tên không được có dấu phẩy.', 'loi'); return f.fullname.focus(); }
   const ns = f.ngaySinh.closest('.dp') ? f.ngaySinh.closest('.dp').querySelector('.dp-text') : f.ngaySinh;
   if (!ns.checkValidity()) { ns.classList.add('field-err'); await thongBao('Không thể lưu thông tin.\nNgày tháng năm sinh không hợp lệ – nhập theo dạng dd/mm/yyyy hoặc 8 chữ số liền (Ví dụ: 29091989).', 'loi'); return ns.focus(); }
   if (body.email && !f.email.checkValidity()) { f.email.classList.add('field-err'); await thongBao('Không thể lưu thông tin.\nThư điện tử không hợp lệ (Ví dụ: tencanhan@donvi.gov.vn).', 'loi'); return f.email.focus(); }
@@ -2194,6 +2203,7 @@ $('#fNewUser').addEventListener('submit', async e => {
   if (!USERNAME_RULE.test(b.username)) return bad(f.username, 'Tên đăng nhập phải theo cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: mnt_manh_123), số hiệu từ 1 đến 6 chữ số.');
   const dup = users.find(u => u.username.toLowerCase() === b.username);
   if (dup) return bad(f.username, `Tên đăng nhập "${b.username}" đã có tài khoản sử dụng (${dup.fullname}). Vui lòng chọn tên khác.`);
+  if (b.fullname.includes(',')) return bad(f.fullname, 'Họ tên không được có dấu phẩy.');
   if (b.password.length < 6) return bad(f.password, 'Mật khẩu ban đầu phải có ít nhất 6 ký tự.');
   try {
     await api('POST', '/api/users', b);
@@ -2463,7 +2473,7 @@ async function xacNhanTrung(){
     + '\n\nVẫn lưu văn bản này?', 'Vẫn lưu', 'Xem lại');
 }
 
-/* ---------- Nhắc hạn sau khi đăng nhập (mỗi ngày một lần trên mỗi trình duyệt) ---------- */
+/* ---------- Nhắc hạn sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm) ---------- */
 async function nhacHan(){
   const key = 'qlvb-nhac-han:' + me.username + ':' + today();
   try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch {}
@@ -2945,6 +2955,7 @@ function phanTichNhapTk(hang){
     else if (trongTep.has(v.username)) loi.push('Tên đăng nhập bị lặp trong tệp');
     if (!v.fullname) loi.push('Thiếu họ tên');
     else if (v.fullname.length > 100) loi.push('Họ tên quá dài (tối đa 100 ký tự)');
+    else if (v.fullname.includes(',')) loi.push('Họ tên không được có dấu phẩy');
     else {
       const k = khoaTen(v.fullname);
       if (tenDaCo.has(k)) loi.push('Họ tên trùng tài khoản đã có: thêm ký hiệu (A), (B)… sau họ tên');

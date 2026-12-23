@@ -106,7 +106,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Tài khoản đã tạo trước khi có quy định này (VD: quantri) vẫn đăng nhập bình thường.
    - Không có hai tài khoản trùng họ tên. Khi tạo tài khoản hoặc sửa họ tên mà trùng với người
      khác, hệ thống yêu cầu thêm ký hiệu phân biệt (A), (B), (C)… và gợi ý ký hiệu còn trống,
-     ví dụ: Nguyễn Mạnh (A), Nguyễn Mạnh (B).
+     ví dụ: Nguyễn Mạnh (A), Nguyễn Mạnh (B). Họ tên không được có dấu phẩy (dấu phẩy dùng để ngăn
+     cách nhiều người trong ô "Đơn vị/người xử lý").
    - NHẬP DANH SÁCH TỪ EXCEL: nút "Nhập danh sách từ Excel" bên phải khung "Thêm tài khoản".
      Bấm "Tải tệp mẫu" (tệp mau-nhap-tai-khoan.xlsx): dòng 2 là dòng ví dụ (chữ nghiêng, bị khóa,
      không sửa/xóa được, khi nhập tự bỏ qua) – NHẬP TỪ DÒNG 3. Bấm vào ô nào sẽ hiện hướng dẫn nhập
@@ -264,16 +265,18 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Các dòng cao bằng nhau, nội dung căn giữa ô. Chữ dài bị cắt có "…" và "Xem thêm" để mở rộng.
    - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn, khoảng ngày,
      "Chỉ hiện văn bản có tên bạn".
+   - Ô TÌM KIẾM không phân biệt dấu và chữ hoa/thường: gõ "bao cao" vẫn ra "Báo cáo".
    - TÌM TRONG TỆP PDF: ô tìm kiếm tìm cả chữ trong tệp PDF đính kèm (không phân biệt dấu, VD gõ
      "hoang liet" vẫn ra "Hoàng Liệt"; từ 2 ký tự). Văn bản khớp hiện thêm đoạn chữ trong tệp, phần
      khớp tô vàng. Chỉ tìm được PDF có lớp chữ (xuất từ Word, in ra PDF…); bản scan ảnh, PDF có mật
      khẩu thì không. Tệp PDF tải lên trước đây được phần mềm tự đọc lại khi khởi động máy chủ.
    - CHUÔNG THÔNG BÁO (thanh tiêu đề, cạnh nút Khác): số đỏ là số thông báo mới trong 30 ngày:
-     văn bản mới giao cho bạn (chưa mở), ý kiến mới và gia hạn của người khác trên văn bản của bạn,
-     người phối hợp báo xong (gửi người chủ trì). Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
+     văn bản mới giao cho bạn (chưa mở từ lúc được giao; tính riêng từng người: người khác đã mở, hay
+     văn bản được giao thêm người, không ảnh hưởng thông báo của bạn), ý kiến mới và gia hạn
+     của người khác trên văn bản của bạn, người phối hợp báo xong (gửi người chủ trì). Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
      xóa số. Chuông tự kiểm tra mỗi 60 giây. Thông báo đã đọc / đã xem không mất: bấm "Xem lại
      thông báo cũ" ở cuối bảng chuông để xem lại (30 ngày gần nhất), bấm một dòng để mở văn bản.
-   - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần), nếu có văn bản giao cho bạn đã quá hạn hoặc
+   - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm), nếu có văn bản giao cho bạn đã quá hạn hoặc
      đến hạn trong 24 giờ thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
      chủ, biểu tượng khay hệ thống cũng hiện thông báo "Văn bản cần xử lý gấp" (mỗi ngày một lần,
      sau 7 giờ sáng, khi có văn bản quá hạn/đến hạn); bấm vào thông báo để mở phần mềm.

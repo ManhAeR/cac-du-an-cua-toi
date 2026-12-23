@@ -399,6 +399,94 @@ try {
   Check (@((Api $kg GET "/api/docs/tim-tep?q=dong%20tam").json).Count -eq 0) 'cán bộ không được giao: không thấy tệp của văn bản đó'
   Check ((Api $an GET "/api/docs/tim-tep?q=dong%20tam").code -eq 401) 'chưa đăng nhập tìm trong tệp -> 401'
 
+  Nhom 'Sửa tài khoản: báo lỗi thì không ghi gì'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_ghimot_1'; fullname = 'Ghi Một Phần'; password = $pw; role = 'canbo' })
+  $gm = Phien; [void](Api $gm POST '/api/login' @{ username = 'tst_ghimot_1'; password = $pw })
+  $gmId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_ghimot_1' }).id
+  $idg = (Api $vt POST '/api/docs' @{ soDen = 910; ngayDen = $nay; soKyHieu = '910/T'; coQuan = 'Đơn vị Thử'; trichYeu = 'Thử sửa tài khoản'; nguoiXL = 'Ghi Một Phần'; hanXL = $han1 }).json.id
+  $ykg = @((Api $gm POST "/api/docs/$idg/y-kien" @{ noiDung = 'của tôi' }).json)[-1].id
+  Check ((Api $ad PUT "/api/users/$gmId" @{ username = 'tst_ghimot_2'; soDienThoai = 'abc' }).code -eq 400) 'đổi tên đăng nhập kèm số điện thoại sai -> 400'
+  Check ((Api $gm DELETE "/api/y-kien/$ykg").code -eq 200) 'lần lưu bị lỗi không chuyển ý kiến sang tên đăng nhập mới (vẫn xóa được ý kiến của mình)'
+  Check ((Api $ad PUT "/api/users/$gmId" @{ chucDanh = 'Không được ghi'; password = '12' }).code -eq 400) 'sửa chức danh kèm mật khẩu quá ngắn -> 400'
+  Check (-not (Api $ad GET "/api/users/$gmId").json.chucDanh) 'lần lưu bị lỗi không ghi chức danh'
+
+  Nhom 'Họ tên có dấu phẩy, tên trong lịch sử gia hạn'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_dauphay_1'; fullname = 'Nguyễn A, Trần B'; password = $pw; role = 'canbo' }).code -eq 400) 'tạo tài khoản có họ tên chứa dấu phẩy -> 400'
+  Check ((Api $gm PUT '/api/profile' @{ fullname = 'Ghi Một Phần, Không Được Giao' }).code -eq 400) 'tự đổi họ tên thêm dấu phẩy (kèm tên người khác) -> 400'
+  Check ((Api $ad PUT "/api/users/$gmId" @{ fullname = 'Ghi, Một' }).code -eq 400) 'quản trị viên đổi họ tên có dấu phẩy -> 400'
+  Check ((Api $ad GET "/api/docs/$idg").json.nguoiXL -eq 'Ghi Một Phần') 'người xử lý không bị chèn thêm tên'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_giahan_1'; fullname = 'Người Gia Hạn'; password = $pw; role = 'vanthu' })
+  $gh = Phien; [void](Api $gh POST '/api/login' @{ username = 'tst_giahan_1'; password = $pw })
+  $ghId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_giahan_1' }).id
+  [void](Api $gh PUT "/api/docs/$idg" @{ hanXL = $han2; lyDoGiaHan = 'thử' })
+  [void](Api $ad PUT "/api/users/$ghId" @{ username = 'tst_giahan_2' })
+  Check (@((Api $ad GET "/api/docs/$idg").json.giaHan)[0].fullname -eq 'Người Gia Hạn') 'đổi tên đăng nhập: lịch sử gia hạn vẫn hiện họ tên'
+  [void](Api $ad DELETE "/api/users/$ghId")
+  Check (@((Api $ad GET "/api/docs/$idg").json.giaHan)[0].fullname -eq 'Người Gia Hạn (đã xóa tài khoản)') 'xóa tài khoản: lịch sử gia hạn ghi "(đã xóa tài khoản)"'
+
+  Nhom 'Đuôi tệp cấm có dấu chấm / khoảng trắng ở cuối'
+  foreach ($t in 'virus.exe.', 'virus.exe .', 'virus.exe. .') { Check ((Tai $vt $t).code -eq 400) "tệp ""$t"" -> 400 (Windows bỏ dấu chấm cuối nên vẫn là .exe)" }
+  $r = Tai $vt 'bao cao.pdf.'
+  Check ($r.code -eq 200 -and $r.json.name -eq 'bao cao.pdf') 'tệp hợp lệ có dấu chấm thừa ở cuối: nhận, bỏ dấu chấm'
+  if ($r.json.id) { [void](Api $vt DELETE "/api/files/$($r.json.id)") }
+
+  Nhom 'Chuông: chỉ báo "văn bản mới giao" khi được giao'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_chuong_1'; fullname = 'Người Nghe Chuông'; password = $pw; role = 'canbo' })
+  $nc = Phien; [void](Api $nc POST '/api/login' @{ username = 'tst_chuong_1'; password = $pw })
+  $idc = (Api $vt POST '/api/docs' @{ soDen = 911; ngayDen = $nay; soKyHieu = '911/T'; coQuan = 'Đơn vị Thử'; trichYeu = 'Thử chuông'; nguoiXL = 'Người Nghe Chuông' }).json.id
+  Start-Sleep -Milliseconds 1100
+  [void](Api $nc POST '/api/thong-bao/da-doc'); Start-Sleep -Milliseconds 1100
+  [void](Api $vt PUT "/api/docs/$idc" @{ ghiChu = 'chỉ sửa ghi chú' })
+  Check (@((Api $nc GET '/api/thong-bao').json.ds | Where-Object { $_.docId -eq $idc }).Count -eq 0) 'đã đánh dấu đã đọc, người khác chỉ sửa ghi chú: không báo giao lại'
+  [void](Api $vt PUT "/api/docs/$idc" @{ nguoiXL = 'Không Được Giao' }); [void](Api $vt PUT "/api/docs/$idc" @{ nguoiXL = 'Không Được Giao, Người Nghe Chuông' })
+  Check (@((Api $nc GET '/api/thong-bao').json.ds | Where-Object { $_.docId -eq $idc -and $_.loai -eq 'giao' }).Count -eq 1) 'bỏ ra rồi giao lại: có báo'
+
+  Nhom 'Chuông, Đã xem: tính riêng từng người'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_chuong_2'; fullname = 'Người Thứ Hai'; password = $pw; role = 'canbo' })
+  $n2 = Phien; [void](Api $n2 POST '/api/login' @{ username = 'tst_chuong_2'; password = $pw })
+  function SoGiao($sess, $docId) { @((Api $sess GET '/api/thong-bao').json.ds | Where-Object { $_.docId -eq $docId -and $_.loai -eq 'giao' }).Count }
+  $idr = (Api $vt POST '/api/docs' @{ soDen = 912; ngayDen = $nay; soKyHieu = '912/T'; coQuan = 'Đơn vị Thử'; trichYeu = 'Thử từng người'; nguoiXL = 'Người Nghe Chuông, Người Thứ Hai' }).json.id
+  Start-Sleep -Milliseconds 1100
+  [void](Api $nc GET "/api/docs/$idr")
+  $xem = @((Api $ad GET "/api/docs/$idr").json.xem)
+  Check (($xem | Where-Object { $_.fullname -eq 'Người Nghe Chuông' }).at -and -not ($xem | Where-Object { $_.fullname -eq 'Người Thứ Hai' }).at) 'một người mở văn bản: chỉ người đó tính đã xem, người kia vẫn chưa xem'
+  Check ((SoGiao $nc $idr) -eq 0 -and (SoGiao $n2 $idr) -eq 1) 'chuông: người đã mở hết báo, người chưa mở vẫn báo'
+  [void](Api $n2 POST '/api/thong-bao/da-doc'); Start-Sleep -Milliseconds 1100
+  [void](Api $vt PUT "/api/docs/$idr" @{ nguoiXL = 'Người Nghe Chuông, Người Thứ Hai, Không Được Giao' })
+  Check ((SoGiao $kg $idr) -eq 1) 'giao thêm người: người mới được báo'
+  Check ((SoGiao $n2 $idr) -eq 0 -and (SoGiao $nc $idr) -eq 0) 'giao thêm người: người cũ không bị báo lại'
+  [void](Api $vt PUT "/api/docs/$idr" @{ nguoiXL = 'Người Thứ Hai, Không Được Giao' })
+  [void](Api $nc POST '/api/thong-bao/da-doc'); Start-Sleep -Milliseconds 1100
+  [void](Api $vt PUT "/api/docs/$idr" @{ nguoiXL = 'Người Thứ Hai, Không Được Giao, Người Nghe Chuông' })
+  Check ((SoGiao $nc $idr) -eq 1 -and (SoGiao $n2 $idr) -eq 0) 'đã xem, bị bỏ ra rồi giao lại: chỉ người đó được báo lại'
+  $ncId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_chuong_1' }).id
+  [void](Api $ad PUT "/api/users/$ncId" @{ fullname = 'Người Nghe Chuông Mới' })
+  Check ((SoGiao $nc $idr) -eq 1) 'đổi họ tên: thông báo giao chưa xem vẫn còn'
+  Start-Sleep -Milliseconds 1100; [void](Api $nc GET "/api/docs/$idr")
+  Check ((SoGiao $nc $idr) -eq 0 -and (SoGiao $kg $idr) -eq 1) 'mở văn bản: người đó hết báo, người khác chưa mở vẫn báo'
+
+  Nhom 'Tệp tĩnh: trình duyệt giữ lại, chỉ tải khi có thay đổi'
+  $st = Phien; $r = Api $st GET '/assets/theme.css'; $et = $r.headers['ETag']
+  Check ($et -and $r.headers['Cache-Control'] -like '*no-cache*') 'tệp tĩnh có ETag, Cache-Control no-cache'
+  $h304 = @{ 'If-None-Match' = $(if ($et) { $et } else { '"x"' }) }
+  Check ((Api $st GET '/assets/theme.css' $null $h304).code -eq 304) 'tệp không đổi -> 304'
+  Add-Content (Join-Path $tmp 'www\assets\theme.css') '/* đổi */' -Encoding UTF8
+  Check ((Api $st GET '/assets/theme.css' $null $h304).code -eq 200) 'tệp vừa sửa -> 200, tải bản mới'
+
+  Nhom 'Địa chỉ máy chủ nhập trên máy trạm'
+  $nu = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('Launcher').GetMethod('NormalizeUrl')   # nạp từ bộ nhớ: không khóa tệp exe
+  Check ($nu.Invoke($null, @('192.168.1.10')) -ceq 'http://192.168.1.10:8080') 'thiếu http và cổng: tự thêm'
+  Check ($nu.Invoke($null, @('HTTP://192.168.1.10')) -ceq 'http://192.168.1.10:8080') 'HTTP:// viết hoa: vẫn giữ địa chỉ'
+  Check ($nu.Invoke($null, @('Http://may-chu:9000/')) -ceq 'http://may-chu:9000') 'Http://tên máy:cổng: giữ nguyên cổng'
+
+  Nhom 'PDF có dãy chữ số rất dài'
+  $l1 = [Text.Encoding]::GetEncoding(28591)
+  $xau = [byte[]]($l1.GetBytes("%PDF-1.4`n" + ('1' * 60000) + "`n") + (TaoPdf 'Chuỗi chữ số bất thường'))
+  [void](TaiPdf $vt $idp 'chu-so-dai.pdf' $xau)
+  $kq = @()
+  for ($i = 0; $i -lt 32 -and -not $kq.Count; $i++) { $kq = @((Api $vt GET "/api/docs/tim-tep?q=$([uri]::EscapeDataString('chữ số bất thường'))").json); Start-Sleep -Milliseconds 250 }
+  Check ($kq.Count -eq 1) 'đọc xong trong vài giây, không treo phần đọc chữ'
+
   Nhom 'Đăng xuất'
   Check ((Api $cb POST '/api/logout').code -eq 200) 'đăng xuất'
   Check ((Api $cb GET '/api/docs').code -eq 401) 'sau đăng xuất -> 401'

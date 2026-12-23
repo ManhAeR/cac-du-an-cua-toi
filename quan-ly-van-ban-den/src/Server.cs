@@ -2197,7 +2197,7 @@ static class App
         n = (n ?? "").Replace('/', '\\');
         n = n.Substring(n.LastIndexOf('\\') + 1);
         foreach (char c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
-        n = n.Trim().TrimEnd('.', ' ');   // Windows tự bỏ dấu chấm / khoảng trắng cuối: "virus.exe." mở ra vẫn là virus.exe
+        n = Regex.Replace(n.Trim(), @"[\s.]+$", "");   // Windows tự bỏ dấu chấm / khoảng trắng cuối: "virus.exe." mở ra vẫn là virus.exe. Bỏ mọi loại khoảng trắng cùng lúc: gọi lại lần nữa không ra tên khác
         if (n.Length == 0) n = "tep-dinh-kem";
         return n.Length > 150 ? n.Substring(n.Length - 150) : n;
     }

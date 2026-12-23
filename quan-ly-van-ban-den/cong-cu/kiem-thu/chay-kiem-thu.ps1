@@ -426,6 +426,7 @@ try {
 
   Nhom 'Đuôi tệp cấm có dấu chấm / khoảng trắng ở cuối'
   foreach ($t in 'virus.exe.', 'virus.exe .', 'virus.exe. .') { Check ((Tai $vt $t).code -eq 400) "tệp ""$t"" -> 400 (Windows bỏ dấu chấm cuối nên vẫn là .exe)" }
+  foreach ($m in 0x00A0, 0x3000, 0x2003) { Check ((Tai $vt ('virus.exe' + [char]$m + '.')).code -eq 400) ('tệp "virus.exe" + khoảng trắng U+{0:X4} + dấu chấm -> 400' -f $m) }
   $r = Tai $vt 'bao cao.pdf.'
   Check ($r.code -eq 200 -and $r.json.name -eq 'bao cao.pdf') 'tệp hợp lệ có dấu chấm thừa ở cuối: nhận, bỏ dấu chấm'
   if ($r.json.id) { [void](Api $vt DELETE "/api/files/$($r.json.id)") }

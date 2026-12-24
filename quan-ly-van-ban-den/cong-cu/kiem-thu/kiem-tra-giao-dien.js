@@ -1,10 +1,14 @@
-// Kiểm tra phần xử lý của giao diện (www/index.html): ngày, đọc / ghi Excel, lọc, sắp xếp, người xử lý, nhập từ Excel.
+// Kiểm tra phần xử lý của giao diện (www/index.html): ngày, đọc / ghi Excel, lọc, sắp xếp, người xử lý, nhập từ Excel, ô Loại văn bản;
+// và phần lưu giao diện vào tài khoản của www/assets/theme.js.
 // Chạy: node cong-cu/kiem-thu/kiem-tra-giao-dien.js   (cần Microsoft Edge, có sẵn trong Windows; không cần máy chủ)
 // Cách làm: lấy nguyên các hàm trong index.html đặt vào một trang tạm, mở bằng Edge không cửa sổ rồi đọc kết quả.
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
 const goc = path.join(__dirname, '..', '..', 'www', 'index.html');
 const html = fs.readFileSync(goc, 'utf8').replace(/\r\n/g, '\n');
 const ma = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+
+const theme = fs.readFileSync(path.join(__dirname, '..', '..', 'www', 'assets', 'theme.js'), 'utf8').replace(/\r\n/g, '\n');
+const maLuu = theme.slice(theme.indexOf('  let hen = 0'), theme.indexOf('  kiemTraMacDinh();\n'));
 
 // Lấy một khai báo cấp ngoài cùng (bắt đầu ở đầu dòng): "function ten(…){…}" hoặc "const ten = …;"
 function lay(ten) {
@@ -81,6 +85,22 @@ async function chay(){
   kt('Người xử lý: gõ không dấu / tên đăng nhập ra đúng cán bộ', bang([tn('nguyen van an'), tn('MNT_AN_1')], [['Nguyễn Văn An'], ['Nguyễn Văn An']]), [tn('nguyen van an'), tn('MNT_AN_1')]);
   kt('Người xử lý: gõ không dấu trùng 2 người thì giữ chữ đã gõ, gõ đúng dấu thì ra đúng người', bang([tn('tran binh'), tn('trần bính')], [['tran binh'], ['Trần Bính']]), [tn('tran binh'), tn('trần bính')]);
   kt('Người xử lý: dán "A, B" thành 2 người', bang(tn(' Trần Bình ,  Phòng   Tổ chức,'), ['Trần Bình', 'Phòng Tổ chức']), tn(' Trần Bình ,  Phòng   Tổ chức,'));
+
+  // --- Ô Loại văn bản: chọn bằng phím mũi tên ---
+  data = []; document.body.insertAdjacentHTML('beforeend', '<input id="oLoai"><span id="loaiList" hidden></span>');
+  const oL = $('#oLoai'); oL.scrollIntoView(); new Function('frm', MA_LOAI + '; return loaiCombo')({ elements: { loai: oL } });
+  const phimL = k => { oL.dispatchEvent(new KeyboardEvent('keydown', { key: k, cancelable: true })); return [$('#loaiList').childElementCount, $('#loaiList .on')?.textContent]; };
+  const tatCaL = dsLoaiVb(), iL = tatCaL.indexOf('Công văn');
+  oL.value = 'Công văn'; oL.dispatchEvent(new Event('focus')); const xuong = phimL('ArrowDown'); phimL('ArrowUp'); const len = phimL('ArrowUp');
+  kt('Loại văn bản: đang có sẵn giá trị, bấm ↓ / ↑ sang được loại khác', bang([xuong, len], [[tatCaL.length, tatCaL[iL + 1]], [tatCaL.length, tatCaL[iL - 1]]]), [xuong, len]);
+  oL.value = 'quyet'; oL.dispatchEvent(new Event('input')); const soKhop = $('#loaiList').childElementCount;
+  kt('Loại văn bản: đang gõ để lọc, bấm ↓ vẫn giữ danh sách đã lọc', soKhop > 0 && soKhop < tatCaL.length && phimL('ArrowDown')[0] === soKhop, soKhop);
+
+  // --- Đăng xuất lúc giao diện vừa chọn đang gửi: phải chờ gửi xong, không thì máy chủ từ chối vì đã hết phiên ---
+  let soGui = 0, soXong = 0; const choMs = ms => new Promise(r => setTimeout(r, ms));
+  const luuGd = new Function('fetch', 'cur', 'md', 'dn', 'thongBao', MA_LUU + '; return { guiLen, guiNgay }')(async () => { soGui++; await choMs(300); soXong++; return { ok: true }; }, {}, {}, true, () => {});
+  luuGd.guiLen({}); await choMs(700); await luuGd.guiNgay();
+  kt('Đăng xuất chờ giao diện đang gửi dở', soGui === 1 && soXong === 1, [soGui, soXong]);
 
   // --- Đọc tệp Excel ---
   const h1 = await xlsx({ 'xl/worksheets/sheet1.xml': '<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData><x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c><x:c r="B1"><x:v>5</x:v></x:c></x:row></x:sheetData></x:worksheet>',
@@ -180,7 +200,7 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <select id="fKhan"><option value=""></option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
 <div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="date" id="oNgay">
 <form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b></dialog><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
-<script>${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\nasync function chay(){')}</script></body></html>`;
+<script>const MA_LUU = ${JSON.stringify(maLuu)}, MA_LOAI = ${JSON.stringify(lay('loaiCombo')).replace(/</g, '\\u003c')};${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\nasync function chay(){')}</script></body></html>`;
 
 const tam = fs.mkdtempSync(path.join(os.tmpdir(), 'vbd-giao-dien-')), tep = path.join(tam, 'thu.html');
 let loi = 0;

@@ -521,6 +521,7 @@ static class App
     const int SESSION_HOURS = 12;
     static readonly Dictionary<string, Fail> fails = new Dictionary<string, Fail>();
     const int MAX_LOGIN_FAIL = 5;               // sai bấy nhiêu lần liên tiếp (cùng tài khoản, cùng máy) thì khóa đăng nhập 5 phút
+    const int MAX_LOGIN_FAIL_MAY = 20;          // một máy sai bấy nhiêu lần, với bất kỳ tên nào (dò tên đăng nhập): khóa máy đó 5 phút
 
     static readonly string[] FIELDS = { "soDen", "ngayDen", "hinhThuc", "soKyHieu", "ngayVB", "loai", "bcThang", "bcQuy", "bc6Thang", "bcNam",
         "coQuan", "nguoiKy", "trichYeu", "doMat", "doKhan", "soTo", "nguoiXL", "hanXL", "yKien", "trangThai", "ngayXong", "ketQua", "hoSo", "ghiChu" };
@@ -672,20 +673,14 @@ static class App
         string dataDir = Path.Combine(root, "data");
         filesDir = Path.Combine(dataDir, "files");
         backupDir = Path.Combine(dataDir, "backup");
-        Directory.CreateDirectory(filesDir);
-        Directory.CreateDirectory(backupDir);
-        LogWriter.FilePath = Path.Combine(dataDir, "nhat-ky-may-chu.txt");
-        Console.WriteLine("[" + LogNow() + "] ---------- Khởi động máy chủ (cổng " + port + ") ----------");
-
-        db = new Db(Path.Combine(dataDir, "vanban.db"));
-        InitSchema();
-        MigrateFileLayout();
-
         congDangMo = port;
         if (!localOnly && !args.Contains("--khong-giao-dien") && !args.Contains("--sau-cap-nhat")) Tray.KiemTraTuongLua(port);   // trước khi mở cổng: tránh bảng hỏi tường lửa của Windows
         var listener = new TcpListener(localOnly ? IPAddress.Loopback : IPAddress.Any, port);
         try { listener.Start(); }
-        catch (SocketException) { return false; }
+        catch (SocketException) { return false; }   // cổng bận: chưa đụng gì tới dữ liệu, nhật ký của máy chủ đang chạy
+        Directory.CreateDirectory(filesDir);
+        Directory.CreateDirectory(backupDir);
+        LogWriter.FilePath = Path.Combine(dataDir, "nhat-ky-may-chu.txt");
         // Hai máy chủ (khác cổng) cùng ghi một thư mục data: máy trạm thấy dữ liệu cũ, tệp ghi đè nhau -> chỉ cho một
         bool dauTien;
         khoaDuLieu = new Mutex(true, "Global\\QLVB-" + Sha(Path.GetFullPath(dataDir).ToLowerInvariant()), out dauTien);
@@ -694,6 +689,14 @@ static class App
             listener.Stop();
             throw new Exception("Dữ liệu trong thư mục này đang được một máy chủ Quản lý văn bản khác sử dụng (chạy ở cổng khác).\nHãy tắt máy chủ đó trước: chuột phải biểu tượng ở khay hệ thống > Tắt máy chủ.");
         }
+        Console.WriteLine("[" + LogNow() + "] ---------- Khởi động máy chủ (cổng " + port + ") ----------");
+        try
+        {
+            db = new Db(Path.Combine(dataDir, "vanban.db"));
+            InitSchema();
+            MigrateFileLayout();
+        }
+        catch { listener.Stop(); throw; }
 
         var t = new Thread(BackupLoop); t.IsBackground = true; t.Start();
         ThreadPool.QueueUserWorkItem(_ => DocChuTep());
@@ -852,8 +855,8 @@ static class App
                     res = Route(req);
                 }
                 catch (HttpError e) { res = Err(e.Status, e.Message); }
-                catch (DbError e) { Console.WriteLine("[CSDL] " + e.Message); res = Err(500, "Lỗi cơ sở dữ liệu: " + e.Message); }
-                catch (Exception e) { Console.WriteLine("[LỖI] " + e); res = Err(500, "Lỗi máy chủ: " + e.Message); }
+                catch (DbError e) { Console.WriteLine("[CSDL] " + e.Message); res = Err(500, LoiRo(e) ?? "Lỗi cơ sở dữ liệu: " + e.Message); }
+                catch (Exception e) { Console.WriteLine("[LỖI] " + e); res = Err(500, LoiRo(e) ?? "Lỗi máy chủ: " + e.Message); }
                 if (req != null && res.Body.Length > 1024 && (req.H("Accept-Encoding") ?? "").Contains("gzip")
                     && (res.Type.StartsWith("application/json") || res.Type.StartsWith("text/") || res.Type.Contains("javascript")))
                 {
@@ -973,6 +976,16 @@ static class App
     // ---------- Tiện ích ----------
     static Resp J(object o) { var r = new Resp(); r.Body = Encoding.UTF8.GetBytes(Json.Serialize(o)); return r; }
     static Resp Ok() { return J(new Dictionary<string, object> { { "ok", true } }); }
+    // Lỗi hay gặp của ổ đĩa, tệp: nói bằng tiếng Việt, không lộ đường dẫn trên máy chủ (chi tiết có trong nhật ký máy chủ); lỗi khác -> null
+    public static string LoiRo(Exception e)
+    {
+        var d = e as DbError;
+        int ma = e is IOException ? e.HResult & 0xFFFF : 0;
+        if ((d != null && d.Code == 13) || ma == 112 || ma == 39) return "Ổ đĩa đã đầy nên không lưu được. Quản trị viên cần xóa bớt tệp để có chỗ trống rồi làm lại.";
+        if (ma == 32 || ma == 33) return "Tệp đang bị phần mềm khác giữ (ví dụ phần mềm diệt virus). Vui lòng thử lại sau ít phút.";
+        if (e is UnauthorizedAccessException) return "Máy chủ không có quyền đọc hoặc ghi tệp này. Quản trị viên xem chi tiết trong nhật ký máy chủ.";
+        return null;
+    }
     static Resp Err(int st, string msg) { var r = J(new Dictionary<string, object> { { "error", msg } }); r.Status = st; return r; }
     static string S(object o) { return o == null ? "" : Convert.ToString(o, System.Globalization.CultureInfo.InvariantCulture); }
     static string S(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) ? S(v) : ""; }
@@ -1001,10 +1014,22 @@ static class App
 
     // ---------- Mật khẩu & phiên đăng nhập ----------
     static string NewSalt() { var b = new byte[16]; using (var g = RandomNumberGenerator.Create()) g.GetBytes(b); return Convert.ToBase64String(b); }
+    // PBKDF2-SHA1 của Windows: kết quả giống hệt Rfc2898DeriveBytes, nhanh hơn khoảng 6 lần (đăng nhập không phải chờ gần 1 giây)
+    [DllImport("bcrypt.dll", CharSet = CharSet.Unicode)] static extern int BCryptOpenAlgorithmProvider(out IntPtr h, string alg, string impl, int flags);
+    [DllImport("bcrypt.dll")] static extern int BCryptDeriveKeyPBKDF2(IntPtr h, byte[] pw, int nPw, byte[] salt, int nSalt, ulong lap, byte[] ra, int nRa, int flags);
+    static readonly IntPtr hmacSha1 = MoHmac();   // mở một lần, dùng chung mọi luồng
+    static IntPtr MoHmac()
+    {
+        IntPtr h; int rc = BCryptOpenAlgorithmProvider(out h, "SHA1", null, 8 /* HMAC */);
+        if (rc != 0) throw new CryptographicException("Không mở được hàm băm của Windows (mã " + rc + ")");
+        return h;
+    }
     static string HashPw(string pw, string salt)
     {
-        using (var k = new Rfc2898DeriveBytes(pw, Convert.FromBase64String(salt), 100000))
-            return Convert.ToBase64String(k.GetBytes(32));
+        byte[] p = Encoding.UTF8.GetBytes(pw), s = Convert.FromBase64String(salt), ra = new byte[32];
+        int rc = BCryptDeriveKeyPBKDF2(hmacSha1, p, p.Length, s, s.Length, 100000, ra, ra.Length, 0);
+        if (rc != 0) throw new CryptographicException("Không băm được mật khẩu (mã " + rc + ")");
+        return Convert.ToBase64String(ra);
     }
     static bool VerifyPw(string pw, string salt, string hash)
     {
@@ -1118,7 +1143,10 @@ static class App
         if (a == "thong-bao" && seg.Length == 1 && m == "GET") return J(ThongBao(u));
         if (a == "thong-bao" && seg.Length == 2 && seg[1] == "da-doc" && m == "POST")
         {
-            db.ExecPhu("UPDATE users SET tbDaDoc=? WHERE id=?", Now(), u["id"]);
+            // luc: lúc lập danh sách mà người bấm đang thấy; thông báo đến sau đó vẫn là mới. Không gửi (trang bản cũ còn mở): tính tới lúc này
+            string luc = S(r.Json(), "luc"), nay = Now(); DateTime t;
+            if (luc.Length > 0 && !DateTime.TryParseExact(luc, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out t)) throw new HttpError(400, "Mốc thời gian không hợp lệ");
+            db.ExecPhu("UPDATE users SET tbDaDoc=MAX(IFNULL(tbDaDoc,''),?) WHERE id=?", luc.Length == 0 || string.CompareOrdinal(luc, nay) > 0 ? nay : luc, u["id"]);
             return Ok();
         }
         if (a == "names" && m == "GET")
@@ -1433,40 +1461,55 @@ static class App
         return StartSession(u, r.Ip);
     }
 
+    static bool DangKhoaDn(string khoa, out Fail f) { return fails.TryGetValue(khoa, out f) && f.Until > DateTime.Now; }
+    // Thêm một lần thử; hết hạn khóa hoặc 15 phút không sai thì đếm lại từ đầu
+    static int DemSai(string khoa, int max)
+    {
+        Fail f;
+        if (!fails.TryGetValue(khoa, out f) || f.Until != DateTime.MinValue || f.Last < DateTime.Now.AddMinutes(-15)) fails[khoa] = f = new Fail();
+        f.Last = DateTime.Now;
+        if (++f.Count >= max) f.Until = DateTime.Now.AddMinutes(5);
+        return f.Count;
+    }
+    static readonly string muoiGia = NewSalt();
+
     static Resp Login(Req r)
     {
         var b = r.Json();
         // Khóa theo cặp (tài khoản, máy gửi): máy khác cố ý nhập sai không khóa được người dùng thật ở máy của họ
         string un = Regex.Replace(S(b, "username"), @"[\x00-\x1F]", " ").Trim();   // ghi vào nhật ký: không cho xuống dòng giả dòng nhật ký
         if (un.Length > 100) un = un.Substring(0, 100);
-        string pw = S(b, "password"), key = un.ToLowerInvariant() + "|" + r.Ip;
-        int lan;
+        string pw = S(b, "password"), key = un.ToLowerInvariant() + "|" + r.Ip, may = r.Ip;
+        int lan, lanMay;
         // Đếm (và khóa) TRƯỚC khi thử mật khẩu, nhập đúng thì xóa bộ đếm: gửi nhiều mật khẩu cùng lúc cũng chỉ được thử MAX_LOGIN_FAIL lần
         lock (fails)
         {
             Fail f;
-            if (fails.TryGetValue(key, out f) && f.Until > DateTime.Now)
+            if (DangKhoaDn(key, out f) || DangKhoaDn(may, out f))
                 throw new HttpError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
             // Dọn các mục cũ (sai lần cuối quá 15 phút, không còn bị khóa) để bộ đếm không phình mãi khi bị dò nhiều tên
             if (fails.Count > 200)
                 foreach (var k in fails.Where(x => x.Value.Until <= DateTime.Now && x.Value.Last < DateTime.Now.AddMinutes(-15)).Select(x => x.Key).ToList())
                     fails.Remove(k);
-            if (!fails.TryGetValue(key, out f) || f.Until != DateTime.MinValue) { f = new Fail(); fails[key] = f; }
-            f.Count++; f.Last = DateTime.Now;
-            if (f.Count >= MAX_LOGIN_FAIL) f.Until = DateTime.Now.AddMinutes(5);
-            lan = f.Count;
+            lan = DemSai(key, MAX_LOGIN_FAIL); lanMay = DemSai(may, MAX_LOGIN_FAIL_MAY);
         }
         var rows = db.Query("SELECT * FROM users WHERE username=? AND active=1", un);
-        if (rows.Count == 0 || !VerifyPw(pw, (string)rows[0]["salt"], (string)rows[0]["pwhash"]))
+        // Tên không có vẫn băm mật khẩu: thời gian trả lời như nhau, không dò được tên nào có thật
+        if (!VerifyPw(pw, rows.Count > 0 ? (string)rows[0]["salt"] : muoiGia, rows.Count > 0 ? (string)rows[0]["pwhash"] : ""))
         {
             Console.WriteLine("[" + LogNow() + "] Đăng nhập sai: " + un + " từ " + r.Ip + " (lần " + lan + ")");
             Log(new Dictionary<string, object> { { "username", Short(un) } }, "Đăng nhập sai", null,
-                "Từ máy " + r.Ip + " (lần " + lan + "/" + MAX_LOGIN_FAIL + (lan >= MAX_LOGIN_FAIL ? ", tạm khóa 5 phút" : "") + ")");
+                "Từ máy " + r.Ip + " (lần " + lan + "/" + MAX_LOGIN_FAIL + (lan >= MAX_LOGIN_FAIL ? ", tạm khóa 5 phút" : "") + ")" + (lanMay >= MAX_LOGIN_FAIL_MAY ? "; máy này đã sai " + lanMay + " lần: tạm khóa đăng nhập từ máy này 5 phút" : ""));
             throw new HttpError(401, "Sai tên đăng nhập hoặc mật khẩu (sai lần " + lan + "/" + MAX_LOGIN_FAIL + "). " +
                 (lan >= MAX_LOGIN_FAIL ? "Đăng nhập tạm khóa 5 phút."
                     : "Còn " + (MAX_LOGIN_FAIL - lan) + " lần thử, sai " + MAX_LOGIN_FAIL + " lần sẽ tạm khóa đăng nhập 5 phút."));
         }
-        lock (fails) fails.Remove(key);
+        lock (fails)
+        {
+            fails.Remove(key);
+            Fail f;   // bộ đếm của máy chỉ bỏ lần này: đăng nhập đúng xen giữa không xóa được các lần dò sai
+            if (fails.TryGetValue(may, out f) && --f.Count < MAX_LOGIN_FAIL_MAY) f.Until = DateTime.MinValue;
+        }
         return StartSession(rows[0], r.Ip);
     }
 
@@ -1828,7 +1871,7 @@ static class App
     static Dictionary<string, object> ThongBao(Dictionary<string, object> u)
     {
         string ten = (string)u["fullname"], tk = (string)u["username"];
-        string daDoc = S(db.Scalar("SELECT tbDaDoc FROM users WHERE id=?", u["id"])), tu = DateTime.Now.AddDays(-30).ToString("yyyy-MM-dd HH:mm:ss");
+        string lucDs = DateTime.Now.AddSeconds(-1).ToString("yyyy-MM-dd HH:mm:ss"), daDoc = S(db.Scalar("SELECT tbDaDoc FROM users WHERE id=?", u["id"])), tu = DateTime.Now.AddDays(-30).ToString("yyyy-MM-dd HH:mm:ss");
         Func<string, string> moiHon = x => string.CompareOrdinal(x, daDoc) > 0 ? x : daDoc;
         var docs = new Dictionary<long, Dictionary<string, object>>();
         var moc = new Dictionary<long, string>();   // mốc đã biết của từng văn bản
@@ -1876,7 +1919,9 @@ static class App
         }
         ds = ds.OrderByDescending(x => S(x["at"]), StringComparer.Ordinal).ToList();
         cu = cu.OrderByDescending(x => S(x["at"]), StringComparer.Ordinal).ToList();
-        return new Dictionary<string, object> { { "soMoi", ds.Count }, { "ds", ds.Take(50).ToList() }, { "cu", cu.Take(50).ToList() } };
+        // Giờ lưu tới giây: lùi 1 giây để thông báo đến ngay sau danh sách này, trong cùng giây, không bị tính là đã đọc
+        if (ds.Count > 0 && string.CompareOrdinal(S(ds[0]["at"]), lucDs) > 0) lucDs = S(ds[0]["at"]);
+        return new Dictionary<string, object> { { "luc", lucDs }, { "soMoi", ds.Count }, { "ds", ds.Take(50).ToList() }, { "cu", cu.Take(50).ToList() } };
     }
     static Dictionary<string, object> TB(string loai, Dictionary<string, object> d, string at, string ai, string noiDung)
     {
@@ -1886,6 +1931,8 @@ static class App
 
     // ---- Chữ trong tệp PDF đính kèm ----
     static readonly object khoaDocChu = new object();
+    // Dấu "đang đọc" ghi vào noiDung trước khi đọc. Lúc khởi động còn dấu 1 (máy chủ tắt giữa chừng): đọc lại một lần; còn dấu 2: tệp có thể làm sập máy chủ, thôi
+    const string DANG_DOC_1 = "\x01", DANG_DOC_2 = "\x02";
     // Đọc chữ của mọi tệp PDF chưa đọc (chạy nền: lúc khởi động, sau khôi phục, sau mỗi lần tải PDF lên)
     static void DocChuTep()
     {
@@ -1893,11 +1940,11 @@ static class App
         {
             try
             {
-                foreach (var f in db.Query("SELECT id FROM files WHERE noiDung IS NULL AND lower(name) LIKE '%.pdf'"))
+                foreach (var f in db.Query("SELECT id, noiDung FROM files WHERE (noiDung IS NULL OR noiDung=?) AND lower(name) LIKE '%.pdf'", DANG_DOC_1))
                 {
                     long id = (long)f["id"];
                     string chu = "";
-                    db.ExecPhu("UPDATE files SET noiDung='' WHERE id=?", id);   // đánh dấu trước: tệp làm sập máy chủ thì lần khởi động sau không đọc lại
+                    db.ExecPhu("UPDATE files SET noiDung=? WHERE id=?", f["noiDung"] == null ? DANG_DOC_1 : DANG_DOC_2, id);
                     try
                     {
                         string p = FilePath(id);
@@ -1937,6 +1984,7 @@ static class App
         return sb.ToString();
     }
 
+    // Lấy chữ từng tệp một: không nạp chữ của mọi tệp vào bộ nhớ, không giữ CSDL suốt lúc tìm.
     // shortcut: quét chữ của mọi tệp mỗi lần tìm (đủ nhanh với vài nghìn tệp); nhiều hơn thì lưu sẵn bản "phẳng" vào CSDL
     static List<Dictionary<string, object>> TimTrongTep(Dictionary<string, object> u, string q)
     {
@@ -1944,13 +1992,13 @@ static class App
         string pq = Phang(q ?? "", null);
         if (pq.Length < 2) return kq;
         bool canbo = (string)u["role"] == "canbo";
-        foreach (var f in db.Query("SELECT f.id, f.docId, f.name, f.noiDung, d.nguoiXL FROM files f JOIN docs d ON d.id=f.docId WHERE d.xoaLuc IS NULL AND IFNULL(f.noiDung,'')<>''"))
+        foreach (var f in db.Query("SELECT f.id, f.docId, f.name, d.nguoiXL FROM files f JOIN docs d ON d.id=f.docId WHERE d.xoaLuc IS NULL AND IFNULL(f.noiDung,'')<>''"))
         {
             if (canbo && !IsAssigned(S(f["nguoiXL"]), (string)u["fullname"])) continue;
-            string chu = S(f["noiDung"]);
-            var vt = new List<int>();
-            int k = Phang(chu, vt).IndexOf(pq, StringComparison.Ordinal);
+            string chu = S(db.Scalar("SELECT noiDung FROM files WHERE id=?", f["id"]));
+            int k = Phang(chu, null).IndexOf(pq, StringComparison.Ordinal);
             if (k < 0) continue;
+            var vt = new List<int>(chu.Length); Phang(chu, vt);   // vị trí chỉ cần cho tệp có kết quả
             int dau = Math.Max(0, vt[k] - 40), cuoi = Math.Min(chu.Length, vt[k + pq.Length - 1] + 1 + 60);
             kq.Add(new Dictionary<string, object> { { "docId", f["docId"] }, { "fileId", f["id"] }, { "name", f["name"] },
                 { "trich", (dau > 0 ? "…" : "") + chu.Substring(dau, cuoi - dau) + (cuoi < chu.Length ? "…" : "") },
@@ -2400,7 +2448,7 @@ static class App
     static readonly string[] DUOI_CAM = { ".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".pif", ".vbs", ".vbe", ".js", ".jse",
         ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp",
         ".url", ".appref-ms", ".xll", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".scf", ".wsc", ".sct", ".mst", ".inf", ".settingcontent-ms", ".library-ms" };
-    static long SaveFile(Dictionary<string, object> u, long docId, string name, byte[] data)
+    static long SaveFile(Dictionary<string, object> u, long docId, string soDen, string name, byte[] data)
     {
         if (DUOI_CAM.Contains(Path.GetExtension(name).ToLowerInvariant()))
             throw new HttpError(400, "Không nhận tệp \"" + name + "\": tệp chương trình (" + Path.GetExtension(name).ToLowerInvariant() +
@@ -2416,15 +2464,16 @@ static class App
         {
             Directory.CreateDirectory(Path.GetDirectoryName(full));   // thư mục ngày có thể vừa bị dọn (xóa tệp cuối cùng trong ngày)
             File.WriteAllBytes(full, data);
-            lock (db.Lock)
+            return db.Tran(() =>   // dòng tệp và nhật ký cùng có hoặc cùng không
             {
                 if (db.Scalar("SELECT 1 FROM docs WHERE id=? AND xoaLuc IS NULL", docId) == null)
                     throw new HttpError(404, "Không tìm thấy văn bản (có thể vừa bị xóa)");
                 long id = MaMoi("files");
                 db.Exec("INSERT INTO files(id,docId,name,size,uploadedBy,uploadedAt,path) VALUES(?,?,?,?,?,?,?)",
                         id, docId, name, data.Length, u["username"], now.ToString("yyyy-MM-dd HH:mm:ss"), rel);
+                Log(u, "Đính kèm", docId, "Số đến " + soDen + ": " + name);
                 return id;
-            }
+            });
         }
         catch
         {
@@ -2440,16 +2489,16 @@ static class App
         if (d.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
         if (r.Body.Length == 0) throw new HttpError(400, "Tệp rỗng");
         string name = CleanName(r.Q("name"));
-        long fid = SaveFile(u, docId, name, r.Body);
+        long fid = SaveFile(u, docId, d[0]["soDen"] + "/" + d[0]["nam"], name, r.Body);
         if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) ThreadPool.QueueUserWorkItem(_ => DocChuTep());
-        Log(u, "Đính kèm", docId, "Số đến " + d[0]["soDen"] + "/" + d[0]["nam"] + ": " + name);
         return J(new Dictionary<string, object> { { "id", fid }, { "name", name } });
     }
 
     static Resp Download(long id)
     {
         var rows = db.Query("SELECT * FROM files WHERE id=?", id);
-        if (rows.Count == 0 || !File.Exists(FilePath(id))) throw new HttpError(404, "Không tìm thấy tệp");
+        if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy tệp");
+        if (!File.Exists(FilePath(id))) throw new HttpError(404, "Tệp không còn trên máy chủ (có thể đã bị phần mềm diệt virus xóa). Hãy báo quản trị viên lấy lại từ bản sao lưu.");
         string name = (string)rows[0]["name"];
         string type = Mime(name);
         bool inline = type == "application/pdf" || type.StartsWith("image/") || type.StartsWith("text/plain");
@@ -2641,8 +2690,17 @@ static class App
         return n;
     }
 
-    // giu: tệp không được dọn khi giữ 30 bản gần nhất (bản sao lưu đang dùng để khôi phục)
+    // Sao lưu CSDL rồi tệp đính kèm, nơi sao lưu thêm (ngoài backupLock: chép sang USB có thể mất nhiều phút)
     public static string Backup(string giu = null)
+    {
+        string name = SaoLuuCsdl(giu);
+        try { DongBoTep(); } catch (Exception e) { Log("Lỗi sao lưu tệp đính kèm: " + e.Message); }
+        try { DongBoNoiThem(name); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
+        return name;
+    }
+
+    // giu: tệp không được dọn khi giữ 30 bản gần nhất (bản sao lưu đang dùng để khôi phục)
+    public static string SaoLuuCsdl(string giu = null)
     {
         lock (backupLock)
         {
@@ -2666,8 +2724,6 @@ static class App
                 .OrderByDescending(f => File.GetLastWriteTime(f)).Skip(29);
             foreach (var f in old) try { File.Delete(f); } catch { }
             saoLuuLoi = null;   // vừa có bản sao lưu đạt (tự động hoặc bấm tay): bỏ cảnh báo lỗi sao lưu tự động cũ
-            try { DongBoTep(); } catch (Exception e) { Log("Lỗi sao lưu tệp đính kèm: " + e.Message); }
-            try { DongBoNoiThem(name); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
             return name;
         }
     }
@@ -2722,7 +2778,7 @@ static class App
     const string TEP_BACKUP = "Tep_dinh_kem";
     const string NOI_THEM_THU_MUC = "QLVB_Sao_luu";
     static readonly object tepLock = new object();
-    static DateTime tepLuc = DateTime.MinValue; static int tepChep, tepLoi;
+    static DateTime tepLuc = DateTime.MinValue; static int tepChep, tepLoi, tepThieu;
     static DateTime themLuc = DateTime.MinValue; static string themLoi; static bool themDangChep;
 
     // Chép các tệp mới / đã đổi từ nguon sang dich; trả về {số tệp đã chép, số tệp lỗi}
@@ -2761,7 +2817,18 @@ static class App
             var k = ChepMoi(filesDir, Path.Combine(backupDir, TEP_BACKUP));
             tepLuc = DateTime.Now; tepChep = k[0]; tepLoi = k[1];
             if (k[0] > 0) Log("Đã sao lưu " + k[0] + " tệp đính kèm mới" + (k[1] > 0 ? " (" + k[1] + " tệp lỗi)" : ""));
+            DemTepThieu();
         }
+    }
+
+    // Tệp còn ghi trong CSDL nhưng không còn trên đĩa (phần mềm diệt virus hoặc ai đó xóa trong data\files). Có thêm tệp thiếu thì ghi tên vào nhật ký
+    static int DemTepThieu()
+    {
+        var ds = db.Query("SELECT f.id, f.path, f.name, d.soDen, d.nam FROM files f JOIN docs d ON d.id=f.docId ORDER BY f.id")
+            .Where(f => !(S(f["path"]) != "" && File.Exists(Path.Combine(filesDir, S(f["path"])))) && !File.Exists(OldFilePath((long)f["id"]))).ToList();
+        if (ds.Count > tepThieu) Log("Có " + ds.Count + " tệp đính kèm không còn trong data\\files: " +
+            string.Join("; ", ds.Take(20).Select(f => "số đến " + f["soDen"] + "/" + f["nam"] + " \"" + f["name"] + "\" (" + f["path"] + ")")) + (ds.Count > 20 ? "; …" : ""));
+        return tepThieu = ds.Count;
     }
 
     static Dictionary<string, object> TinhTrangTep()
@@ -2772,7 +2839,7 @@ static class App
         int goc = dsGoc.Length;
         int soTep = dsGoc.Count(f => { var b = new FileInfo(Path.Combine(d, f.Substring(filesDir.Length).TrimStart('\\'))); return b.Exists && b.Length == new FileInfo(f).Length; });
         return new Dictionary<string, object> { { "dir", d }, { "soTep", soTep }, { "goc", goc },
-            { "luc", tepLuc == DateTime.MinValue ? null : tepLuc.ToString("dd/MM/yyyy HH:mm:ss") }, { "chep", tepChep }, { "loi", tepLoi } };
+            { "luc", tepLuc == DateTime.MinValue ? null : tepLuc.ToString("dd/MM/yyyy HH:mm:ss") }, { "chep", tepChep }, { "loi", tepLoi }, { "thieu", DemTepThieu() } };
     }
 
     // Sau khi khôi phục CSDL: tệp đính kèm mà bản sao lưu còn ghi nhưng đã bị xóa khỏi data\files thì lấy lại từ
@@ -2883,7 +2950,7 @@ static class App
                 themLoi = k[1] > 0 ? k[1] + " tệp đính kèm không chép được (xem nhật ký máy chủ)" : null;
                 if (k[0] > 0) Log("Đã chép " + k[0] + " tệp đính kèm sang nơi sao lưu thêm " + dich);
             }
-            catch (Exception e) { themLoi = e.Message; throw; }
+            catch (Exception e) { themLoi = LoiRo(e) ?? e.Message; throw; }
             finally { themLuc = DateTime.Now; themDangChep = false; }
         }
     }
@@ -2902,6 +2969,7 @@ static class App
         catch (Exception e) { ds.Add("Không đọc được thư mục sao lưu: " + e.Message); }
         if (saoLuuLoi != null) ds.Add("Sao lưu tự động bị lỗi: " + saoLuuLoi);
         if (NoiThem() != null && themLoi != null) ds.Add("Nơi sao lưu thêm bị lỗi: " + themLoi);
+        if (tepThieu > 0) ds.Add(tepThieu + " tệp đính kèm không còn trên máy chủ (có thể đã bị phần mềm diệt virus xóa). Tên tệp ghi trong nhật ký máy chủ; cách lấy lại: HUONG-DAN.txt, mục 7.");
         return ds;
     }
 
@@ -3220,7 +3288,6 @@ static class App
                 if ((DateTime.Now - last).TotalHours >= 24)
                 {
                     string f = Backup();
-                    saoLuuLoi = null;
                     Console.WriteLine("[" + LogNow() + "] Đã tự động sao lưu: " + f);
                 }
                 else
@@ -3229,7 +3296,7 @@ static class App
                     try { DongBoNoiThem(null); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
                 }
             }
-            catch (Exception e) { saoLuuLoi = e.Message + " (lúc " + DateTime.Now.ToString("HH:mm dd/MM/yyyy") + ")"; Console.WriteLine("[" + LogNow() + "] Lỗi sao lưu tự động: " + e.Message); }
+            catch (Exception e) { saoLuuLoi = (LoiRo(e) ?? e.Message) + " (lúc " + DateTime.Now.ToString("HH:mm dd/MM/yyyy") + ")"; Console.WriteLine("[" + LogNow() + "] Lỗi sao lưu tự động: " + e.Message); }
             try { DonThungRac(); } catch (Exception e) { Console.WriteLine("[" + LogNow() + "] Lỗi dọn thùng rác: " + e.Message); }
             Thread.Sleep(TimeSpan.FromHours(1));
         }
@@ -3974,7 +4041,7 @@ static class Tray
                 var t0 = DateTime.Now;
                 string file = null; string err = null;
                 try { file = App.Backup(); App.Log("Đã tự động sao lưu trước khi tắt máy chủ: " + file); }
-                catch (Exception ex) { err = ex.Message; App.Log("Lỗi sao lưu trước khi tắt: " + err); }
+                catch (Exception ex) { err = App.LoiRo(ex) ?? ex.Message; App.Log("Lỗi sao lưu trước khi tắt: " + ex.Message); }
                 var wait = TimeSpan.FromSeconds(1.5) - (DateTime.Now - t0);   // để người dùng kịp thấy bảng
                 if (wait > TimeSpan.Zero) Thread.Sleep(wait);
                 f.BeginInvoke((Action)(() =>
@@ -4265,6 +4332,7 @@ static class Tray
             exiting = true;
             try { App.Log("Windows đang tắt: đã tự động sao lưu " + App.Backup()); }
             catch (Exception ex) { App.Log("Windows đang tắt, sao lưu không thành công: " + ex.Message); }
+            exiting = false;   // việc tắt máy có thể bị hủy: "Tắt máy chủ" và lần tắt máy sau vẫn phải chạy
         };
         ni.ContextMenuStrip = menu;
         ni.MouseDoubleClick += (s, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Launcher.Launch(url); };
@@ -4366,7 +4434,7 @@ static class PdfText
     [ThreadStatic] static DateTime hetGio;
     static void KiemGio() { if (DateTime.UtcNow > hetGio) throw new TimeoutException("đọc quá " + MAX_GIAY + " giây, bỏ qua tệp"); }
 
-    class Obj { public string Dict; public byte[] Data; }
+    class Obj { public string Dict; public byte[] Data; public int Vt; }   // Vt: vị trí trong tệp, sau thay trước
     class Font { public int N = 1; public Dictionary<int, string> Map; public bool BoQua; }
 
     public static string Extract(byte[] pdf)
@@ -4410,7 +4478,7 @@ static class PdfText
             int start = m.Index + m.Length, eo = s.IndexOf("endobj", start, StringComparison.Ordinal);
             if (eo < 0) break;
             int st = s.IndexOf("stream", start, eo - start, StringComparison.Ordinal);
-            var o = new Obj();
+            var o = new Obj { Vt = m.Index };
             if (st >= 0 && st < eo)
             {
                 o.Dict = s.Substring(start, st - start);
@@ -4432,7 +4500,7 @@ static class PdfText
             objs[int.Parse(m.Groups[1].Value)] = o;   // cập nhật nối tiếp (incremental update): bản sau thay bản trước
             pos = eo + 6;
         }
-        foreach (var o in objs.Values.Where(x => x.Data != null && Regex.IsMatch(x.Dict, @"/Type\s*/ObjStm")).ToList())
+        foreach (var o in objs.Values.Where(x => x.Data != null && Regex.IsMatch(x.Dict, @"/Type\s*/ObjStm")).OrderBy(x => x.Vt).ToList())
         {
             int first = So(o.Dict, "First");
             Tieu(o.Data.Length);
@@ -4444,8 +4512,9 @@ static class PdfText
                 if (h[i + 1] <= truoc) break;   // vị trí phải tăng dần: không cho các đối tượng chồng lên nhau (nhân bộ nhớ)
                 truoc = h[i + 1];
                 int a = first + h[i + 1], b = i + 3 < h.Length ? first + h[i + 3] : t.Length;
-                if (a < t.Length && b > a && !objs.ContainsKey(h[i]))
-                { int dai = Math.Min(b, t.Length) - a; Tieu(dai); objs[h[i]] = new Obj { Dict = t.Substring(a, dai) }; }
+                Obj cu;   // cũng vậy: bản nằm sau trong tệp thay bản trước
+                if (a < t.Length && b > a && !(objs.TryGetValue(h[i], out cu) && cu.Vt > o.Vt))
+                { int dai = Math.Min(b, t.Length) - a; Tieu(dai); objs[h[i]] = new Obj { Vt = o.Vt, Dict = t.Substring(a, dai) }; }
             }
         }
         return objs;
@@ -4623,6 +4692,7 @@ static class PdfText
         while (i < n && sb.Length <= MAX_CHU)
         {
             if (++dem % 20000 == 0) KiemGio();
+            if (st.Count > 20000) break;   // trang thật không có lệnh nào nhiều tham số như vậy: tệp cố ý làm chậm / tràn bộ nhớ
             char c = t[i];
             if (char.IsWhiteSpace(c)) { i++; continue; }
             if (c == '%') { while (i < n && t[i] != '\n' && t[i] != '\r') i++; continue; }

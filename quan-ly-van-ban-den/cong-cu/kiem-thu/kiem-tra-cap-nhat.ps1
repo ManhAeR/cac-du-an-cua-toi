@@ -37,7 +37,7 @@ function Dung([string]$pb, [string]$ra, [string]$them = '') {
   $s = "$TAM\src-" + [guid]::NewGuid().ToString('N'); New-Item -ItemType Directory $s | Out-Null
   $u = [Text.Encoding]::UTF8
   $sv = [IO.File]::ReadAllText("$goc\src\Server.cs", $u).Replace("Launcher.Launch(args[1]);", '').Replace("if (Launcher.FindAppBrowser() != null) AppWindowIcon.RunUntilClosed();", '')
-  if ($them) { $k = "        InitSchema();`n        MigrateFileLayout();"; $sv = $sv.Replace("`r`n", "`n"); if (-not $sv.Contains($k)) { throw 'Không chèn được mã hỏng' }; $sv = $sv.Replace($k, "$k $them") }
+  if ($them) { $k = ' MigrateFileLayout();'; if (-not $sv.Contains($k)) { throw 'Không chèn được mã hỏng' }; $sv = $sv.Replace($k, "$k $them") }
   [IO.File]::WriteAllText("$s\Server.cs", $sv, $u)
   [IO.File]::WriteAllText("$s\PhienBan.cs", "[assembly: System.Reflection.AssemblyVersion(`"$pb`")]", $u)
   $kc = [IO.File]::ReadAllText("$goc\src\KhoaCapNhat.cs", $u)
@@ -183,6 +183,10 @@ try {
     Nguyen $m '1.0.1' 'dữ liệu và phiên đăng nhập còn nguyên, lệnh lúc khóa không ghi gì'
     $f = (Api $m.ad $m GET "/api/docs/$($m.doc)").json.files[0].id
     $x = Invoke-WebRequest "$($m.B)/api/files/$f" -WebSession $m.ad -UseBasicParsing; Check ([Convert]::ToBase64String($x.RawContentStream.ToArray()) -eq [Convert]::ToBase64String($nd)) 'tệp đính kèm đúng từng byte'
+    # Chép tệp đính kèm / USB có thể mất nhiều phút: không làm trong lúc khóa mọi người, máy chủ bản mới chép ngay sau đó
+    $nk = Join-Path $m.dir 'data\nhat-ky-may-chu.txt'; [void](ChoToi { (Get-Content $nk -Raw -Encoding UTF8) -like '*tệp đính kèm mới*' } 10)
+    $n = Get-Content $nk -Raw -Encoding UTF8; $tat = $n.IndexOf('máy chủ tạm tắt'); $chep = $n.IndexOf('tệp đính kèm mới')
+    Check ($tat -gt 0 -and $chep -gt $tat) "không chép tệp đính kèm trong lúc khóa, chép sau khi mở lại (tắt: $tat, chép: $chep)"
     $k = (TT $m).ketQua; Check ($k.ok -and $k.tu -eq '1.0.0' -and $k.den -eq '1.0.1') 'ghi kết quả'
     Check ([bool](@((Api $m.ad $m GET '/api/log').json) | Where-Object { $_.action -eq 'Cập nhật phần mềm' })) 'ghi nhật ký thao tác'
     Start-Sleep 1; Set-Content "$TAM\het-hoi" ''; $h = @(Receive-Job (Wait-Job $hoi)); Remove-Job $hoi

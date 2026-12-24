@@ -299,7 +299,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      văn bản mới giao cho bạn (chưa mở từ lúc được giao; tính riêng từng người: người khác đã mở, hay
      văn bản được giao thêm người, không ảnh hưởng thông báo của bạn), ý kiến mới và gia hạn
      của người khác trên văn bản của bạn, người phối hợp báo xong (gửi người chủ trì). Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
-     xóa số. Chuông tự kiểm tra mỗi 60 giây. Thông báo đã đọc / đã xem không mất: bấm "Xem lại
+     xóa số (thông báo đến sau khi bảng đã hiện vẫn được báo là mới). Chuông tự kiểm tra mỗi 60 giây. Thông báo đã đọc / đã xem không mất: bấm "Xem lại
      thông báo cũ" ở cuối bảng chuông để xem lại (30 ngày gần nhất), bấm một dòng để mở văn bản.
    - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm), nếu có văn bản giao cho bạn đã quá hạn hoặc
      đến hạn trong 24 giờ thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
@@ -318,8 +318,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      (cán bộ) hoặc "Có N văn bản mới vào sổ" (quản trị viên, văn thư). Màu hạn xử lý cũng tự tính lại
      mỗi giờ: máy mở qua đêm vẫn hiện đúng văn bản đến hạn, quá hạn.
    - CẢNH BÁO SAO LƯU (quản trị viên): khi đăng nhập, nếu quá 2 ngày chưa có bản sao lưu mới,
-     sao lưu tự động bị lỗi hoặc nơi sao lưu thêm bị lỗi (USB chưa cắm…) thì trang chính hiện
-     dòng cảnh báo đỏ, bấm "Mở Sao lưu và Khôi phục" để xử lý.
+     sao lưu tự động bị lỗi, nơi sao lưu thêm bị lỗi (USB chưa cắm…) hoặc có tệp đính kèm không còn
+     trên máy chủ (VD bị phần mềm diệt virus xóa) thì trang chính hiện dòng cảnh báo đỏ, bấm
+     "Mở Sao lưu và Khôi phục" để xử lý. Cách lấy lại tệp bị mất: xem mục 7.
    - NHẬT KÝ HỆ THỐNG (Khác → Nhật ký hệ thống; quản trị viên): ô "Từ" / "Đến" lấy nhật ký theo
      khoảng ngày (xem được cả nhật ký cũ; mỗi lần tối đa 2000 dòng mới nhất). Đăng nhập sai cũng
      được ghi (tài khoản, máy, lần thứ mấy) để biết có ai dò mật khẩu.
@@ -346,6 +347,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    Mỗi lần nhập sai, thông báo cho biết đã sai mấy lần và còn mấy lần thử, VD:
    "Sai tên đăng nhập hoặc mật khẩu (sai lần 2/5). Còn 3 lần thử, sai 5 lần sẽ tạm khóa đăng nhập
    5 phút." Đăng nhập đúng thì bộ đếm trở về 0.
+   Một máy nhập sai 20 lần (dù thử nhiều tên khác nhau) thì không đăng nhập được từ máy đó trong 5 phút;
+   các máy khác không ảnh hưởng.
    Mỗi lần đăng nhập có hiệu lực 12 giờ.
 
 7. DỮ LIỆU & SAO LƯU
@@ -370,7 +373,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Ngoài ra máy chủ TỰ ĐỘNG SAO LƯU mỗi khi tắt:
        + Chọn "Tắt máy chủ" ở khay hệ thống: hiện bảng "Đang tự động sao lưu dữ liệu trước khi
          tắt máy chủ...", sao lưu xong mới tắt. Nếu sao lưu lỗi sẽ hỏi có vẫn tắt không.
-       + Tắt / khởi động lại máy tính khi máy chủ đang chạy: tự sao lưu trước khi Windows tắt.
+       + Tắt / khởi động lại máy tính khi máy chủ đang chạy: tự sao lưu trước khi Windows tắt
+         (nếu hủy việc tắt máy thì máy chủ vẫn chạy bình thường).
    - "☰ Khác" → "Sao lưu và Khôi phục" (chỉ quản trị viên): 2 phần, Sao lưu ở trên, Khôi phục ở dưới.
      CHỈ THỰC HIỆN ĐƯỢC TRÊN CHÍNH MÁY CHỦ. Mở từ máy trạm: chỉ xem thông tin, mọi nút bị khóa
      (máy chủ cũng từ chối lệnh sao lưu / khôi phục gửi từ máy trạm).
@@ -382,6 +386,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                        kèm"). Bản vừa tạo mà không đạt thì bị bỏ và báo lỗi, các bản cũ còn tốt vẫn giữ nguyên.
                        Nếu hiện "KHÔNG ĐẠT" (tệp bị hỏng sau đó) thì bấm "Sao lưu dữ liệu" để tạo bản mới.
                        "Tệp đính kèm": số tệp đang có đã được sao lưu / số tệp đang có (VD 120/120).
+                       Báo "… tệp không còn trên máy chủ": tệp bị xóa khỏi data\files ngoài phần mềm (VD phần mềm
+                       diệt virus). Tên tệp ghi trong nhật ký máy chủ; cách lấy lại: xem "Lấy lại tệp đính kèm bị mất".
                        "Sao lưu thêm": bấm "Chọn" → cửa sổ chọn thư mục của Windows → chọn ổ đĩa khác
                        hoặc ổ USB (VD D:\ hay E:\). Phần mềm tạo thư mục QLVB_Sao_luu ở đó và từ nay mỗi
                        lần sao lưu đều chép thêm bản CSDL (giữ 30 bản) + tệp đính kèm mới sang đó. "Đổi" để
@@ -405,6 +411,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Lấy lại tệp đính kèm bị mất: tắt máy chủ, chép nội dung thư mục Tep_dinh_kem (trong data\backup
      hoặc trong QLVB_Sao_luu ở nơi sao lưu thêm) vào data\files, chọn "bỏ qua" các tệp đã có, rồi chạy
      lại máy chủ. Khôi phục CSDL từ nơi sao lưu thêm: "Chọn tệp sao lưu" rồi trỏ tới thư mục QLVB_Sao_luu.
+   - Báo "Ổ đĩa đã đầy": xóa bớt tệp trên ổ chứa phần mềm (hoặc ổ sao lưu thêm) rồi làm lại. Lần lưu bị báo lỗi
+     không để lại dữ liệu dở dang.
    - Khôi phục thủ công (khi không vào được phần mềm): tắt máy chủ, chép bản sao lưu đè vào
      data\vanban.db (đổi tên cho đúng), xóa các tệp vanban.db-wal và vanban.db-shm nếu có, rồi
      chạy lại máy chủ.
@@ -424,7 +432,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        + Trong lúc cập nhật (khoảng 1 phút), mọi máy hiện "Máy chủ đang cập nhật, vui lòng chờ ít phút" và không
          thao tác được. Xong thì tự mở lại, không phải đăng nhập lại; nội dung đang nhập dở vẫn còn để lưu tiếp.
          Có người đang tải tệp lên thì phần mềm chờ tải xong; quá 1 phút thì hủy cập nhật và báo quản trị viên.
-       + Phần mềm tự sao lưu trước, và chỉ cài gói có chữ ký đúng của phần mềm. Bản mới không chạy được, hoặc mất
+       + Phần mềm tự sao lưu cơ sở dữ liệu trước (tệp đính kèm mới và nơi sao lưu thêm được chép ngay sau khi mở lại,
+         để mọi người không phải chờ), và chỉ cài gói có chữ ký đúng của phần mềm. Bản mới không chạy được, hoặc mất
          điện giữa chừng: tự quay về bản cũ hoặc làm nốt ở lần chạy sau, dữ liệu giữ nguyên.
        + Máy trạm tự lấy "Quản lý văn bản đến.exe" mới từ máy chủ khi mở phần mềm, dùng từ lần mở sau.
        + Bản trước 1.0.1 chưa có chức năng này: chép tay một lần cho máy chủ (tắt máy chủ, giải nén tệp .zip đè vào
@@ -518,8 +527,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      quầng sáng chạy theo con trỏ chuột, ô thống kê nghiêng nhẹ khi rê chuột; nền tối sâu có lưới kỹ thuật mờ và
      dải sáng xanh dương / chàm / ngọc lục bảo (chế độ Sáng: nền trắng ngà); thanh tiêu đề dạng viên kính nổi,
      thanh tiến trình cuộn trang siêu mảnh ở mép trên; phông chữ Plus Jakarta Sans cho nội dung và JetBrains Mono
-     cho nhãn (đi kèm phần mềm trong www\assets\fonts, giấy phép SIL OFL, không cần Internet). Ở kiểu này lựa chọn
-     "Nền tiêu đề và chân trang" không áp dụng (luôn là kính).
+     cho nhãn (đi kèm phần mềm trong www\assets\fonts, giấy phép SIL OFL, không cần Internet). Ở kiểu này bảng
+     "Giao diện" không có mục "Nền tiêu đề và chân trang" (luôn là kính).
      THỬ HIỆU ỨNG KHI MỞ APP: mỗi lần mở cửa sổ phần mềm, khoảng 1 giây sau khi trang tải xong, phần
      mềm thử nhanh (người dùng không thấy) xem máy có vẽ kịp hiệu ứng làm mờ hay không. Máy đáp ứng: dùng
      bình thường, không báo gì. Máy không đáp ứng (vẽ dưới khoảng 30 hình/giây, hoặc trình duyệt không có

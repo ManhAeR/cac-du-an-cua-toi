@@ -528,16 +528,8 @@
 </head>
 <body>
 
-<!-- ============ Đăng nhập ============ -->
-<div class="auth" id="vLogin" hidden>
-  <form id="fLogin" class="stack">
-    <div class="auth-brand"><img src="/assets/logo.png?v=2" alt="Biểu trưng"><h2>Quản lý văn bản</h2><p>Đăng nhập để tiếp tục</p></div>
-    <label><span class="req">Tên đăng nhập</span><input placeholder="Ví dụ: mnt_manh_123" name="username" autocomplete="username" required autofocus></label>
-    <label><span class="req">Mật khẩu</span><input name="password" type="password" autocomplete="current-password" required></label>
-    <div class="msg" id="loginMsg"></div>
-    <button class="pri">Đăng nhập</button>
-  </form>
-</div>
+<!-- Chưa đăng nhập: để trống, cửa sổ đăng nhập nằm ở khung ngoài (/khung/, #dlgLogin) và hiện theo trạng thái của ô này -->
+<div id="vLogin" hidden></div>
 
 <!-- ============ Thiết lập lần đầu ============ -->
 <div class="auth" id="vSetup" hidden>
@@ -882,7 +874,7 @@
     </dl>
     <p><label><input type="checkbox" id="cnTuKiem"> Tự kiểm tra bản mới (máy chủ cần có Internet)</label></p>
     <p><label><input type="checkbox" id="cnTuCai"> Tự cài bản mới trong khoảng 0 giờ đến 5 giờ sáng</label></p>
-    <p class="muted">Nếu máy chủ không có Internet thì không thể tự cập nhật được. Quản trị viên tải gói cập nhật mới tại: <a id="cnTai" href="https://manh.info.vn/update-qlvb" target="_blank" rel="noopener"><b>https://manh.info.vn/update-qlvb</b></a> bằng một máy tính có mạng Internet, chép vào USB rồi cắm vào máy chủ. Sau đó bấm "Cài từ tệp" và chọn đúng tệp mới chép vào trên USB là xong nhé.</p>
+    <p class="muted">Nếu máy chủ không có Internet thì không thể tự cập nhật được. Quản trị viên tải gói cập nhật mới tại: <a href="https://manh.info.vn/update-qlvb" target="_blank" rel="noopener"><b>https://manh.info.vn/update-qlvb</b></a> bằng một máy tính có mạng Internet, chép vào USB rồi cắm vào máy chủ. Sau đó bấm "Cài từ tệp" và chọn đúng tệp mới chép vào trên USB là xong nhé.</p>
   </div>
   <div class="dlg-f"><button type="button" data-close>Đóng</button><button type="button" id="cnTep" data-ico="folder-open">Cài từ tệp</button><button type="button" id="cnKiem" data-ico="search">Kiểm tra ngay</button><button type="button" class="pri" id="cnCai" data-ico="download">Cập nhật ngay</button></div>
   <input type="file" id="cnChon" accept=".zip" hidden>
@@ -1260,13 +1252,8 @@ async function boot(){
     const r = await api('GET', '/api/me');
     if (r.user) return enter(r.user);
     showView(r.setup ? 'vSetup' : 'vLogin');
-  } catch(e) { showView('vLogin'); $('#loginMsg').textContent = e.message; }
+  } catch(e) { showView('vLogin'); toast(e.message, true); }
 }
-$('#fLogin').addEventListener('submit', async e => {
-  e.preventDefault(); $('#loginMsg').textContent = '';
-  try { const r = await api('POST', '/api/login', Object.fromEntries(new FormData(e.target))); e.target.reset(); enter(r.user); }
-  catch(err) { $('#loginMsg').textContent = err.message; }
-});
 $('#fSetup').addEventListener('submit', async e => {
   e.preventDefault(); const b = Object.fromEntries(new FormData(e.target));
   if (b.password !== b.password2) return $('#setupMsg').textContent = 'Hai mật khẩu không khớp.';
@@ -1786,8 +1773,10 @@ const loaiCombo = (() => {
   function render(loc){
     const q = boDau(inp.value), all = tatCa();
     items = loc && q ? [...all.filter(x => boDau(x).startsWith(q)), ...all.filter(x => !boDau(x).startsWith(q) && boDau(x).includes(q))] : all;
-    if (!loc) active = Math.max(0, items.findIndex(x => boDau(x) === q));
-    active = Math.max(0, Math.min(active, items.length - 1));
+    active = loc ? 0 : Math.max(0, items.findIndex(x => boDau(x) === q));
+    ve();
+  }
+  function ve(){   // vẽ lại danh sách đang có (phím mũi tên chỉ đổi dòng chọn, không lọc lại)
     list.innerHTML = items.map((x, i) => `<span class="popt${i === active ? ' on' : ''}" role="option" data-i="${i}">${esc(x)}</span>`).join('')
       || '<span class="pempty">Không có trong danh sách: giữ nguyên tên vừa gõ.</span>';
     list.hidden = false; inp.setAttribute('aria-expanded', 'true');
@@ -1797,13 +1786,13 @@ const loaiCombo = (() => {
   function chon(v){ inp.value = v; close(); inp.dispatchEvent(new Event('change', { bubbles: true })); }
   inp.addEventListener('focus', () => render(false));
   inp.addEventListener('mousedown', () => { if (list.hidden && document.activeElement === inp) render(false); });
-  inp.addEventListener('input', () => { active = 0; render(true); });
+  inp.addEventListener('input', () => render(true));
   function commit(){ close(); const v = chuan(inp.value); if (v !== inp.value) chon(v); }
   inp.addEventListener('blur', () => setTimeout(commit, 120));
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); if (list.hidden) return render(false);
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); render(true);
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); ve();
     } else if (e.key === 'Enter' && !list.hidden && items[active]) { e.preventDefault(); chon(items[active]); }   // không gửi form khi đang chọn
     else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
   });
@@ -2513,8 +2502,8 @@ async function loadBackups(){
   }
   // Tệp đính kèm: số tệp đã có trong bản sao / số tệp đang có
   const t = r.tep || {}, tg = s => { const [n, g] = String(s).split(' '); return g ? `[${g} - ${n}]` : ''; };
-  $('#bkTep').textContent = `Đã sao lưu ${t.soTep ?? 0}/${t.goc ?? 0} tệp` + (t.loi ? ` – ${t.loi} tệp lỗi` : '') + (t.luc ? ' ' + tg(t.luc) : '');
-  $('#bkTep').className = t.loi || (t.soTep ?? 0) < (t.goc ?? 0) ? 'bk-warn' : '';
+  $('#bkTep').textContent = `Đã sao lưu ${t.soTep ?? 0}/${t.goc ?? 0} tệp` + (t.loi ? ` – ${t.loi} tệp lỗi` : '') + (t.thieu ? ` – ${t.thieu} tệp không còn trên máy chủ, tên ghi trong nhật ký máy chủ` : '') + (t.luc ? ' ' + tg(t.luc) : '');
+  $('#bkTep').className = t.loi || t.thieu || (t.soTep ?? 0) < (t.goc ?? 0) ? 'bk-warn' : '';
   $('#bkTep').title = t.dir || '';
   // Nơi sao lưu thêm (ổ khác / USB)
   const th = r.them || {}, co = !!th.path;
@@ -3498,7 +3487,7 @@ const lblIco = t => LBL_ICO.find(([k]) => t.trim().startsWith(k)) || [];
 // Icon nhỏ trước nhãn (dùng trong Chi tiết văn bản)
 const iconLbl = t => { const [, n, c] = lblIco(t); return n ? iconHtml(n, c).replace('class="ico"', 'class="ico lbl-ico"') : ''; };
 function ganIconNhan(){
-  document.querySelectorAll('#fLogin label, #fSetup label, #frm .grid > label, #frm .grid > .lbl, #bcRow > label, #fPw label, #fNewUser > label, #pfGrid > label, .bk-info dt').forEach(l => {
+  document.querySelectorAll('#fSetup label, #frm .grid > label, #frm .grid > .lbl, #bcRow > label, #fPw label, #fNewUser > label, #pfGrid > label, .bk-info dt').forEach(l => {
     if (l.dataset.lico) return;
     const first = [...l.childNodes].find(n => n.nodeType === 1 ? n.matches('span') : n.textContent.trim());
     if (!first) return;

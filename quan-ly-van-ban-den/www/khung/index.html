@@ -134,7 +134,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   const TB_LOAI = { giao: ['file-text', '#2563eb'], yKien: ['forum', '#0d9488'], giaHan: ['alarm-clock', '#d97706'], phoiHop: ['handshake', '#7c3aed'] };
   const tbEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tbLuc = at => { const s = String(at || ''); return s.length >= 16 ? s.slice(11, 16) + ' ' + s.slice(8, 10) + '/' + s.slice(5, 7) : s; };
-  let tbHen = null, tbXemCu = false;   // tbXemCu: đang mở phần "Thông báo cũ"
+  let tbHen = null, tbXemCu = false, tbLucDs = '';   // tbXemCu: đang mở phần "Thông báo cũ"; tbLucDs: lúc máy chủ lập danh sách đang hiện
   const tbMuc = (x, cu) => `<button type="button" class="tb-muc${cu ? ' tb-cu' : ''}" data-doc="${x.docId}">${iconHtml(...TB_LOAI[x.loai])}<span>`
     + `<b>${tbEsc(x.ai ? x.ai + ': ' : '')}${tbEsc(x.noiDung)}</b>`
     + `<small>Số đến ${x.soDen}/${x.nam} · ${tbEsc(x.soKyHieu)} · ${tbEsc(x.trichYeu)}</small><small>${tbLuc(x.at)}</small></span></button>`;
@@ -145,6 +145,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     let tb, hetPhien = false;
     try { const r = await fetch('/api/thong-bao'); hetPhien = r.status === 401; if (!r.ok) return; tb = await r.json(); } catch (e) { return; }
     finally { if (!hetPhien) tbHen = setTimeout(taiChuong, 60000); }   // hết phiên: thôi hỏi, đăng nhập lại thì dungMenu chạy lại
+    tbLucDs = tb.luc || '';
     so.hidden = !tb.soMoi; so.textContent = tb.soMoi > 99 ? '99+' : tb.soMoi;
     document.getElementById('btnChuong').title = tb.soMoi ? `Có ${tb.soMoi} thông báo mới` : 'Không có thông báo mới';
     list.innerHTML = `<div class="tb-dau"><b>Thông báo</b>${tb.soMoi ? '<button type="button" id="tbDaDoc">Đánh dấu đã đọc</button>' : ''}</div>`
@@ -164,7 +165,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       if (e.target.closest('#tbXemCu')) { tbXemCu = !tbXemCu; return taiChuong(); }
       if (e.target.closest('#tbDaDoc')) {
         list.hidden = true;
-        try { const r = await fetch('/api/thong-bao/da-doc', { method: 'POST', headers: { 'X-VBD': '1' } }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status); }
+        try { const r = await fetch('/api/thong-bao/da-doc', { method: 'POST', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ luc: tbLucDs }) }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status); }
         catch (err) { return thongBao('Chưa đánh dấu đã đọc được.\n' + err.message, 'loi', 'Thông báo'); }
         return taiChuong();
       }
@@ -224,8 +225,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       + K + '[open]>form{display:flex;flex-direction:column;flex:1;min-height:0}'
       + K + ' .dlg-b{flex:1;max-height:none;overflow:auto}'
       + K + ' .dlg-h{flex:none}' + K + ' .dlg-f{flex:none;border-radius:0}';
-    st.textContent = '#vLogin{display:none!important}'   // tiêu đề / chân trang riêng đã ẩn bằng .trong-khung (theme.css)
-      + phuKin(TRONG_KHUNG) + phuKin(NOI_HEP)
+    st.textContent = phuKin(TRONG_KHUNG) + phuKin(NOI_HEP)   // tiêu đề / chân trang riêng đã ẩn bằng .trong-khung (theme.css)
       + MENU_KHAC_BO_X + '{display:none!important}';
     d.head.append(st);
     // Trang của menu Khác: bấm Đóng / Hủy (hoặc Esc) -> về Trang chính (đang ở Trang chính thì chỉ đóng)

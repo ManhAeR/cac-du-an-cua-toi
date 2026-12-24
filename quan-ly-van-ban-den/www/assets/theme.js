@@ -368,14 +368,15 @@ else if (!location.pathname.startsWith('/khung/')) {
     catch (e) { /* mất kết nối: giữ giao diện hiện tại */ }
   }
   // Gửi giao diện cá nhân lên máy chủ (gom các lần bấm liên tiếp); s = null: về giao diện mặc định
-  let hen = 0, dangGui = 0, choGui = null;
+  let hen = 0, dangGui = 0, choGui = null, lanGui;
   function guiLen(s) {
     if (dn === false) return;
     choGui = s === null ? null : Object.assign({}, cur);
     clearTimeout(hen); hen = setTimeout(guiNgay, 600);
   }
-  async function guiNgay() {
-    if (!hen) return;
+  // Không còn gì chờ gửi thì trả về lần đang gửi dở: đăng xuất phải đợi nó xong
+  function guiNgay() { return hen ? (lanGui = gui()) : lanGui; }
+  async function gui() {
     clearTimeout(hen); hen = 0; dangGui++;
     try {
       const r = await fetch('/api/theme/me', { method: 'PUT', credentials: 'same-origin', headers: { 'X-VBD': '1', 'Content-Type': 'application/json' },
@@ -482,6 +483,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     const s = suaMacDinh ? nhap : cur;
     d.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b.dataset.color.toLowerCase() === s.pri.toLowerCase()));
     d.querySelector('[data-color-custom]').value = s.pri;
+    d.querySelector('[data-opt=header]').parentElement.hidden = s.style === 'bento';   // Bento: tiêu đề, chân trang luôn là kính
     d.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === s[seg.dataset.opt])));
   }
 

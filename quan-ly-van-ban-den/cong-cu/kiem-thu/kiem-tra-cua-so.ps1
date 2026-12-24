@@ -36,6 +36,8 @@ public static class W {
   public static string Cls(IntPtr h) { var s = new StringBuilder(200); GetClassName(h, s, 200); return s.ToString(); }
   public static IntPtr[] Top(uint pid) { var a = new List<IntPtr>(); EnumWindows((h,l)=>{ uint p; GetWindowThreadProcessId(h, out p); if (p==pid && IsWindowVisible(h)) a.Add(h); return true; }, IntPtr.Zero); return a.ToArray(); }
   public static IntPtr[] Kids(IntPtr w) { var a = new List<IntPtr>(); EnumChildWindows(w, (h,l)=>{ a.Add(h); return true; }, IntPtr.Zero); return a.ToArray(); }
+  // Như Windows hỏi tắt máy rồi người dùng hủy: gửi tới cửa sổ ẩn nhận sự kiện hệ thống của .NET
+  public static bool HuyTatMay(uint pid) { bool co = false; EnumWindows((h,l)=>{ uint p; GetWindowThreadProcessId(h, out p); if (p==pid && Cls(h).StartsWith(".NET-BroadcastEventWindow")) { IntPtr r; co = true; SendMessageTimeout(h, 0x11, IntPtr.Zero, null, 2, 15000, out r); SendMessageTimeout(h, 0x16, IntPtr.Zero, null, 2, 5000, out r); } return true; }, IntPtr.Zero); return co; }
   public static void Click(IntPtr h) { PostMessage(h, 0xF5, IntPtr.Zero, IntPtr.Zero); }
 }
 '@
@@ -87,7 +89,8 @@ try {
   Remove-Item "$d\data\backup"; Rename-Item "$d\data\cat" 'backup'
   $q = Mo (@("$($cong + 1)") + $ts[1..3]); $h = ChoCua $q 'Quản lý văn bản' 15000; Check ((Chu $h) -like '*đang được một máy chủ*khác sử dụng*') 'hai máy chủ cùng dữ liệu: báo lỗi'; Bam $h '^OK$'; [void]$q.WaitForExit(5000)
   $n = @(Get-ChildItem "$d\data\backup" -Filter *.db).Count
-  Chon $p $d 'Tắt máy chủ'; $h = ChoCua $p $tat; Bam $h '^Có$'; Check ($p.WaitForExit(12000)) 'Tắt > Có: máy chủ thoát'
+  Check ([W]::HuyTatMay($p.Id) -and @(Get-ChildItem "$d\data\backup" -Filter *.db).Count -eq $n + 1) 'Windows sắp tắt: sao lưu trước'; $n++
+  Chon $p $d 'Tắt máy chủ'; $h = ChoCua $p $tat; Bam $h '^Có$'; Check ($p.WaitForExit(12000)) 'Tắt > Có: máy chủ thoát (kể cả khi trước đó đã hủy một lần tắt máy tính)'
   Check (@(Get-ChildItem "$d\data\backup" -Filter *.db).Count -eq $n + 1) 'trước khi thoát có sao lưu'
 }
 finally {

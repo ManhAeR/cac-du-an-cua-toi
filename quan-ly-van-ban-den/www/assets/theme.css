@@ -180,7 +180,6 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 :root[data-header=light] .footer-links a:hover,:root[data-header=light] .footer-links button:hover{color:var(--pri)}
 :root[data-footer=fixed] .site-footer{position:fixed;left:0;right:0;bottom:0;z-index:50}
 :root[data-footer=fixed] body{padding-bottom:var(--footer-h)}
-:root[data-footer=hidden] .site-footer{display:none}
 
 /* ---------- Thông báo nhanh ---------- */
 #toast{position:fixed;inset:auto auto 20px 50%;margin:0;border:0;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:var(--radius-lg);z-index:100;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.25)}

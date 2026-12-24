@@ -216,7 +216,7 @@ static class CapNhat
             string f = Path.Combine(Dir, "goi.zip"); File.WriteAllBytes(f, goi);
             try { b = GiaiNen(f, Path.Combine(Dir, "moi")); } finally { File.Delete(f); }
         }
-        catch (Exception e) { dangCai = 0; throw new HttpError(400, e.Message); }
+        catch (Exception e) { dangCai = 0; throw new HttpError(400, App.LoiRo(e) ?? e.Message); }
         BatDau(u, b, true);
         return b.PhienBan;
     }
@@ -230,7 +230,7 @@ static class CapNhat
             catch (Exception e)
             {
                 try { File.Delete(TepDo); } catch (Exception) { }
-                loiCai = e.Message; buoc = null; App.dangKhoa = false; dangCai = 0;
+                loiCai = App.LoiRo(e) ?? e.Message; buoc = null; App.dangKhoa = false; dangCai = 0;
                 App.Log("Cập nhật lên " + b.PhienBan + " không thực hiện được: " + e);
             }
         });
@@ -262,7 +262,7 @@ static class CapNhat
         }
         buoc = "Đang sao lưu dữ liệu";
         App.Log(u, "Cập nhật phần mềm", null, "Từ " + App.PhienBan + " lên " + b.PhienBan + (u == null ? " (tự động)" : ""));
-        string ban = App.Backup();
+        string ban = App.SaoLuuCsdl();   // chỉ CSDL: chép tệp đính kèm sang USB có thể mất nhiều phút mà mọi người đang bị khóa; máy chủ mở lại sẽ chép ngay
         // để mọi máy trạm kịp hỏi trạng thái và hiện hộp chờ trước khi máy chủ tắt
         var con = TimeSpan.FromSeconds(KhoaCapNhat.CHO_TRAM) - (DateTime.UtcNow - dau);
         if (con > TimeSpan.Zero) Thread.Sleep(con);

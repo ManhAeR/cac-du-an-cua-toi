@@ -1,16 +1,16 @@
 ﻿# =====================================================================================
 #  BỘ KIỂM THỬ API – Quản lý văn bản
 #  Chạy:  powershell -ExecutionPolicy Bypass -File cong-cu\kiem-thu\chay-kiem-thu.ps1
-#  Tùy chọn: -Exe <đường dẫn VanBanDen.exe>  (mặc định: VanBanDen.exe của thư mục phần mềm)
+#  Tùy chọn: -Exe <đường dẫn tệp exe>  (mặc định: "Quản lý văn bản đến.exe" của thư mục phần mềm)
 #
-#  An toàn với dữ liệu thật: bộ test chép VanBanDen.exe + www\ sang một thư mục TẠM trong %TEMP%,
+#  An toàn với dữ liệu thật: bộ test chép tệp exe + www\ sang một thư mục TẠM trong %TEMP%,
 #  chạy máy chủ ở đó với dữ liệu TRỐNG trên một cổng riêng, kiểm thử, rồi tắt máy chủ đó và xóa thư mục tạm.
 #  Thư mục data\ thật và máy chủ đang chạy (cổng 8080) KHÔNG bị đụng tới.
 #  Kết quả: mỗi mục ĐẠT / SAI; cuối cùng "TẤT CẢ ĐẠT" (mã thoát 0) hoặc số mục sai (mã thoát 1).
 # =====================================================================================
-param([string]$Exe = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'VanBanDen.exe'))
+param([string]$Exe = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'Quản lý văn bản đến.exe'))
 $ErrorActionPreference = 'Stop'
-$goc = Split-Path $Exe
+$goc = Split-Path $Exe; $tenExe = Split-Path $Exe -Leaf
 if (-not (Test-Path $Exe)) { throw "Không thấy $Exe" }
 
 # ---------- Dựng máy chủ tạm ----------
@@ -20,7 +20,7 @@ Copy-Item $Exe $tmp
 Copy-Item (Join-Path $goc 'www') $tmp -Recurse
 $usb = $tmp + '-o-khac'; New-Item -ItemType Directory $usb | Out-Null   # giả làm ổ USB cho "Sao lưu thêm" (ngoài thư mục phần mềm)
 $port = Get-Random -Minimum 18100 -Maximum 18900
-$p = Start-Process -FilePath (Join-Path $tmp 'VanBanDen.exe') -ArgumentList $port, 'local', '--khong-giao-dien', '--khong-mo-app', '--khong-bieu-tuong' `
+$p = Start-Process -FilePath (Join-Path $tmp $tenExe) -ArgumentList $port, 'local', '--khong-giao-dien', '--khong-mo-app', '--khong-bieu-tuong' `
   -WorkingDirectory $tmp -WindowStyle Hidden -PassThru
 $B = "http://localhost:$port"
 
@@ -197,6 +197,7 @@ try {
   }
   $r = Tai $vt 'hoa-don.pdf.exe'
   Check ($r.code -eq 400 -and $r.text -like '*mã độc*') 'tệp chương trình (.exe) -> 400'
+  foreach ($t in 'msc', 'chm', 'application', 'msp') { Check ((Tai $vt "tai-lieu.$t").code -eq 400) "tệp chạy được khi bấm đúp (.$t) -> 400" }
   Check ((Tai $vt 'macro.VBS').code -eq 400) 'đuôi viết hoa (.VBS) cũng bị chặn'
   $r = Tai $vt 'cong van.pdf'
   Check ($r.code -eq 200 -and $r.json.id -gt 0) 'tệp PDF tải lên được'
@@ -263,6 +264,8 @@ try {
   $et = $r.headers['ETag']
   Check ($r.code -eq 200 -and $et) 'GET /api/docs có ETag'
   Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 304) 'không đổi gì -> 304'
+  [void](Api $cb GET "/api/docs/$id1"); [void](Api (Phien) POST '/api/login' @{ username = 'tst_canbo_1'; password = $pw }); [void](Api $cb POST '/api/thong-bao/da-doc')
+  Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 304) 'người khác chỉ mở xem, đăng nhập, đánh dấu đã đọc: sổ không đổi -> vẫn 304'
   [void](Api $vt PUT "/api/docs/$id1" @{ ghiChu = 'đổi để ETag đổi' })
   Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 200) 'có thay đổi -> 200 dữ liệu mới'
   Check ((Api $cb GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 200) 'ETag riêng từng tài khoản'
@@ -442,6 +445,17 @@ try {
   [void](Api $vt PUT "/api/docs/$idc" @{ nguoiXL = 'Không Được Giao' }); [void](Api $vt PUT "/api/docs/$idc" @{ nguoiXL = 'Không Được Giao, Người Nghe Chuông' })
   Check (@((Api $nc GET '/api/thong-bao').json.ds | Where-Object { $_.docId -eq $idc -and $_.loai -eq 'giao' }).Count -eq 1) 'bỏ ra rồi giao lại: có báo'
 
+  Nhom 'Chuông: văn thư chuyển thành cán bộ xử lý'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_vtcu_1'; fullname = 'Văn Thư Cũ'; password = $pw; role = 'vanthu' })
+  $vc = Phien; [void](Api $vc POST '/api/login' @{ username = 'tst_vtcu_1'; password = $pw })
+  $idv = (Api $vc POST '/api/docs' @{ soDen = 913; ngayDen = $nay; soKyHieu = '913/T'; coQuan = 'Đơn vị Thử'; trichYeu = 'Thử đổi vai trò'; nguoiXL = 'Người Nghe Chuông' }).json.id
+  Start-Sleep -Milliseconds 1100; [void](Api $nc POST "/api/docs/$idv/y-kien" @{ noiDung = 'Ý kiến nội bộ' })
+  function CoBao($sess, $docId) { $x = (Api $sess GET '/api/thong-bao').json; @(@($x.ds) + @($x.cu) | Where-Object { $_.docId -eq $docId }).Count }
+  Check ((CoBao $vc $idv) -eq 1) 'văn thư: được báo ý kiến mới trên văn bản mình vào sổ'
+  $vcId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_vtcu_1' }).id
+  [void](Api $ad PUT "/api/users/$vcId" @{ role = 'canbo' })
+  Check ((Api $vc GET "/api/docs/$idv").code -eq 403 -and (CoBao $vc $idv) -eq 0) 'đổi thành cán bộ xử lý: không xem được văn bản thì chuông cũng không báo'
+
   Nhom 'Chuông, Đã xem: tính riêng từng người'
   [void](Api $ad POST '/api/users' @{ username = 'tst_chuong_2'; fullname = 'Người Thứ Hai'; password = $pw; role = 'canbo' })
   $n2 = Phien; [void](Api $n2 POST '/api/login' @{ username = 'tst_chuong_2'; password = $pw })
@@ -480,13 +494,123 @@ try {
   Check ($nu.Invoke($null, @('HTTP://192.168.1.10')) -ceq 'http://192.168.1.10:8080') 'HTTP:// viết hoa: vẫn giữ địa chỉ'
   Check ($nu.Invoke($null, @('Http://may-chu:9000/')) -ceq 'http://may-chu:9000') 'Http://tên máy:cổng: giữ nguyên cổng'
 
+  Check ($nu.Invoke($null, @('http://may-chu:8080/khung/?p=/lien-he/')) -ceq 'http://may-chu:8080') 'dán cả địa chỉ trang: chỉ lấy máy chủ và cổng'
+  Check ($nu.Invoke($null, @('192.168.1.10 : 8080')) -ceq 'http://192.168.1.10:8080') 'thừa khoảng trắng: vẫn nhận đúng'
+  $ts = $nu.DeclaringType.GetMethod('TestServer')
+  Check ($ts.Invoke($null, @($B))) 'nhận ra máy chủ Quản lý văn bản'
+  $hl = New-Object Net.HttpListener; $hl.Prefixes.Add("http://localhost:$($port + 1)/"); $hl.Start()
+  $ps = [PowerShell]::Create().AddScript({ param($h) $c = $h.GetContext(); $c.Response.StatusCode = 404; $c.Response.Close() }).AddArgument($hl); [void]$ps.BeginInvoke()
+  Check (-not $ts.Invoke($null, @("http://localhost:$($port + 1)"))) 'phần mềm khác trả lời ở cổng đó: không nhận là máy chủ của mình'
+  $hl.Stop(); $ps.Dispose()
+
+  Nhom 'Thư mục phần mềm có dấu, hai máy chủ chung dữ liệu'
+  $lt = Join-Path $tmp 'Lối tắt thử'
+  $cd = Join-Path $tmp 'Phần mềm văn bản'; New-Item -ItemType Directory $cd | Out-Null; Copy-Item $Exe $cd; New-Item -ItemType Directory (Join-Path $cd 'www') | Out-Null
+  $p2 = Start-Process (Join-Path $cd $tenExe) -ArgumentList ($port + 2), 'local', '--khong-giao-dien', '--khong-mo-app', "`"--thu-muc=$lt`"" -WorkingDirectory $cd -WindowStyle Hidden -PassThru
+  $l = Join-Path $lt 'Quản lý văn bản.lnk'; for ($i = 0; $i -lt 50 -and -not (Test-Path -LiteralPath $l); $i++) { Start-Sleep -Milliseconds 200 }
+  Check ((Test-Path -LiteralPath $l) -and (New-Object -ComObject Shell.Application).Namespace($lt).ParseName('Quản lý văn bản.lnk').GetLink.Path -eq (Join-Path $cd $tenExe)) 'thư mục có dấu tiếng Việt: tạo được biểu tượng trỏ đúng phần mềm'
+  $p3 = Start-Process (Join-Path $cd $tenExe) -ArgumentList ($port + 3), 'local', '--khong-giao-dien', '--khong-mo-app', '--khong-bieu-tuong' -WorkingDirectory $cd -WindowStyle Hidden -PassThru
+  Check ($p3.WaitForExit(8000)) 'máy chủ thứ hai (cổng khác) trên cùng thư mục dữ liệu: không chạy'
+  $p2, $p3 | ForEach-Object { try { Stop-Process -Id $_.Id -Force -ErrorAction Stop } catch {} }
+  $mt = Join-Path $tmp 'Máy trạm thử'; New-Item -ItemType Directory $mt | Out-Null; Copy-Item $Exe $mt
+  Set-Content (Join-Path $lt 'Quản lý văn bản.url') 'x'   # lối tắt Internet của bản cũ
+  $p4 = Start-Process (Join-Path $mt $tenExe) -ArgumentList 'may-tram', "localhost:$port", '--khong-giao-dien', '--khong-mo', "`"--thu-muc=$lt`"" -WorkingDirectory $mt -WindowStyle Hidden -PassThru
+  $xong = $p4.WaitForExit(20000); if (-not $xong) { Stop-Process -Id $p4.Id -Force }
+  $k = (New-Object -ComObject Shell.Application).Namespace($lt).ParseName('Quản lý văn bản.lnk').GetLink
+  Check ($xong -and $k.Path -eq (Join-Path $mt $tenExe) -and $k.Arguments -like 'mo-app http://*') 'máy trạm: biểu tượng trỏ đúng phần mềm, kèm địa chỉ máy chủ'
+  Check (-not (Test-Path (Join-Path $lt '*.url'))) 'máy trạm: dọn lối tắt Internet của bản cũ'
+
   Nhom 'PDF có dãy chữ số rất dài'
   $l1 = [Text.Encoding]::GetEncoding(28591)
   $xau = [byte[]]($l1.GetBytes("%PDF-1.4`n" + ('1' * 60000) + "`n") + (TaoPdf 'Chuỗi chữ số bất thường'))
+  [void](TaiPdf $vt $idp 'contents-dai.pdf' ([byte[]]$l1.GetBytes("%PDF-1.4`n3 0 obj << /Type /Page /Contents [" + ('1' * 400000) + "] >> endobj")))   # đọc trước, không được chặn tệp sau
   [void](TaiPdf $vt $idp 'chu-so-dai.pdf' $xau)
   $kq = @()
   for ($i = 0; $i -lt 32 -and -not $kq.Count; $i++) { $kq = @((Api $vt GET "/api/docs/tim-tep?q=$([uri]::EscapeDataString('chữ số bất thường'))").json); Start-Sleep -Milliseconds 250 }
   Check ($kq.Count -eq 1) 'đọc xong trong vài giây, không treo phần đọc chữ'
+
+  Nhom 'PDF kiểu LibreOffice, Ghostscript'
+  # Độ dài stream ghi ở đối tượng khác ("/Length 12 0 R"); Contents trỏ tới một đối tượng là mảng
+  function DoiPdf([byte[]]$b, $tu, $den, $them) { return [byte[]]$l1.GetBytes(([regex]$tu).Replace($l1.GetString($b), $den, 1).Replace('trailer', "$them`ntrailer")) }
+  [void](TaiPdf $vt $idp 'do-dai-gian-tiep.pdf' (DoiPdf (TaoPdf 'Độ dài gián tiếp') '/Length \d+ /Filter' '/Length 12 0 R /Filter' '12 0 obj 999 endobj'))
+  [void](TaiPdf $vt $idp 'noi-dung-mang.pdf' (DoiPdf (TaoPdf 'Nội dung dạng mảng') '/Contents 5 0 R' '/Contents 17 0 R' '17 0 obj [5 0 R] endobj'))
+  foreach ($c in 'Độ dài gián tiếp', 'Nội dung dạng mảng') {
+    $kq = @(); for ($i = 0; $i -lt 20 -and -not $kq.Count; $i++) { $kq = @((Api $vt GET "/api/docs/tim-tep?q=$([uri]::EscapeDataString($c))").json); Start-Sleep -Milliseconds 150 }
+    Check ($kq.Count -eq 1) "tìm thấy chữ ""$c"""
+  }
+
+  Nhom 'Máy chủ: nhiều kết nối, yêu cầu quá lớn, khóa đăng nhập'
+  $treo = 1..60 | ForEach-Object { New-Object Net.Sockets.TcpClient('127.0.0.1', $port) }   # trình duyệt hay mở sẵn kết nối rồi để không
+  Start-Sleep -Milliseconds 300
+  $dh = [Diagnostics.Stopwatch]::StartNew(); [void](Api $vt GET '/api/me'); $ms = $dh.ElapsedMilliseconds
+  $treo | ForEach-Object { $_.Close() }
+  Check ($ms -lt 3000) "60 kết nối để không: máy chủ vẫn trả lời ngay ($ms ms)"
+  # Tệp quá lớn: máy chủ từ chối khi chưa nhận hết dữ liệu nhưng trình duyệt vẫn đọc được lý do
+  $doc = 0
+  foreach ($lan in 1..3) {
+    $k = New-Object Net.Sockets.TcpClient('127.0.0.1', $port); $k.ReceiveTimeout = 8000; $s = $k.GetStream()
+    $h = [Text.Encoding]::ASCII.GetBytes("POST /api/docs/1/files?name=to.pdf HTTP/1.1`r`nX-VBD: 1`r`nContent-Length: 200000000`r`n`r`n")
+    $khoi = New-Object byte[] 1048576
+    try { $s.Write($h, 0, $h.Length); foreach ($i in 1..8) { $s.Write($khoi, 0, $khoi.Length) }; Start-Sleep -Milliseconds 200
+      $rd = New-Object IO.StreamReader($s); if ($rd.ReadLine() -like '*413*') { $doc++ } } catch {}
+    $k.Close()
+  }
+  Check ($doc -eq 3) "tệp quá lớn: đọc được trả lời 413, không bị ngắt kết nối ($doc/3 lần)"
+  $kh = Phien; $ma = @(1..6 | ForEach-Object { (Api $kh POST '/api/login' @{ username = 'tst_khoa_1'; password = "sai$_" }).code })
+  Check (($ma -join ',') -eq '401,401,401,401,401,429') "sai 5 lần thì khóa đăng nhập ($($ma -join ','))"
+  Check ((Api $vt GET '/api/me').json.user.username -eq 'tst_vanthu_1') 'tài khoản khác không bị ảnh hưởng'
+  # Gửi nhiều mật khẩu sai CÙNG LÚC: vẫn chỉ được thử 5 lần
+  [void](Api $ad POST '/api/users' @{ username = 'tst_khoa_2'; fullname = 'Người Thử Khóa'; password = $pw; role = 'canbo' })
+  Add-Type -AssemblyName System.Net.Http; [Net.ServicePointManager]::DefaultConnectionLimit = 50
+  $hc = New-Object Net.Http.HttpClient; $hc.DefaultRequestHeaders.Add('X-VBD', '1')
+  $viec = @(1..30 | ForEach-Object { $hc.PostAsync("$B/api/login", (New-Object Net.Http.StringContent("{""username"":""tst_khoa_2"",""password"":""sai$_""}", [Text.Encoding]::UTF8, 'application/json'))) })
+  [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$viec); $thu = @($viec | Where-Object { [int]$_.Result.StatusCode -eq 401 }).Count; $hc.Dispose()
+  Check ($thu -eq 5) "30 mật khẩu sai gửi cùng lúc: chỉ 5 lần được thử, còn lại bị khóa ($thu lần)"
+  [void](Api $ad POST '/api/users' @{ username = 'tst_khoa_3'; fullname = 'Người Nhớ Muộn'; password = $pw; role = 'canbo' })
+  foreach ($i in 1..4) { [void](Api $kh POST '/api/login' @{ username = 'tst_khoa_3'; password = "sai$i" }) }
+  Check ((Api $kh POST '/api/login' @{ username = 'tst_khoa_3'; password = $pw }).code -eq 200 -and (Api $kh POST '/api/login' @{ username = 'tst_khoa_3'; password = 'sai' }).code -eq 401) 'sai 4 lần rồi nhập đúng: vào được, đếm lại từ đầu'
+
+  Nhom 'Mã số văn bản, tài khoản đã xóa không dùng lại'
+  $idx = (Api $vt POST '/api/docs' @{ soDen = 920; ngayDen = $nay; soKyHieu = '920/MẬT'; coQuan = 'X'; trichYeu = 'Nội dung mật đã xóa' }).json.id
+  [void](Api $ad DELETE "/api/docs/$idx"); [void](Api $ad DELETE "/api/docs/$($idx)?tep=xoa")
+  $r = Api $vt POST '/api/docs' @{ soDen = 921; ngayDen = $nay; soKyHieu = '921/T'; coQuan = 'X'; trichYeu = 'Văn bản mới'; nguoiXL = 'Người Nghe Chuông Mới, người nghe chuông mới ,, Không Được Giao' }
+  $idm = $r.json.id
+  Check (-not (@((Api $nc GET "/api/docs/$idm/lich-su").json) | Where-Object { $_.detail -like '*920/MẬT*' })) 'văn bản mới không hiện lịch sử của văn bản đã xóa vĩnh viễn'
+  Check ($r.json.nguoiXL -ceq 'Người Nghe Chuông Mới, Không Được Giao') "tên người xử lý lặp lại / để trống được bỏ ($($r.json.nguoiXL))"
+  [void](Api $ad POST '/api/users' @{ username = 'tst_dunglai_1'; fullname = 'Người Cũ'; password = $pw; role = 'canbo' })
+  $dl = Phien; [void](Api $dl POST '/api/login' @{ username = 'tst_dunglai_1'; password = $pw })
+  [void](Api $vt PUT "/api/docs/$idm" @{ nguoiXL = 'Người Cũ' })
+  $tepCu = (Invoke-WebRequest "$B/api/docs/$idm/files?name=cua-nguoi-cu.txt" -Method POST -WebSession $dl -Headers @{ 'X-VBD' = '1' } -Body 'abc' -UseBasicParsing).Content | ConvertFrom-Json
+  [void](Api $ad DELETE "/api/users/$((@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_dunglai_1' }).id)")
+  Start-Sleep -Milliseconds 1100
+  [void](Api $ad POST '/api/users' @{ username = 'tst_dunglai_1'; fullname = 'Người Mới Vào'; password = $pw; role = 'canbo' })
+  [void](Api $vt PUT "/api/docs/$idm" @{ nguoiXL = 'Người Mới Vào' })
+  $dl = Phien; [void](Api $dl POST '/api/login' @{ username = 'tst_dunglai_1'; password = $pw })
+  Check ((Api $dl DELETE "/api/files/$($tepCu.id)").code -eq 403) 'tài khoản mới trùng tên đăng nhập không xóa được tệp của người cũ'
+  $ls = @((Api $vt GET "/api/docs/$idm/lich-su").json) | Where-Object { $_.action -eq 'Đính kèm' }
+  Check ($ls.fullname -ne 'Người Mới Vào') "lịch sử không ghi việc của người cũ cho người mới ($($ls.fullname))"
+
+  Nhom 'Tệp đính kèm: tên dài, tệp đang bị khóa'
+  $ten = ('Báo cáo kết quả thực hiện ' * 6) + '.pdf'
+  $r = (Invoke-WebRequest "$B/api/docs/$idm/files?name=$([uri]::EscapeDataString($ten))" -Method POST -WebSession $vt -Headers @{ 'X-VBD' = '1' } -Body 'abc' -UseBasicParsing).Content | ConvertFrom-Json
+  $td = Get-ChildItem (Join-Path $tmp 'data\files') -Recurse -File | Sort-Object LastWriteTime | Select-Object -Last 1
+  Check ($td.Name.Length -le 104 -and $td.Name -like '*.pdf') "tên tệp dài: tên lưu trên đĩa ngắn lại, giữ phần mở rộng ($($td.Name.Length) ký tự)"
+  $khoa = [IO.File]::Open($td.FullName, 'Open', 'Read', 'None')
+  $fid = $r.id; $r = $null; try { $r = Api $vt GET "/api/files/$fid" } catch {} finally { $khoa.Close() }
+  Check ($r.code -eq 500 -and $r.json.error) 'không đọc được tệp trên máy chủ: báo lỗi, không ngắt kết nối im lặng'
+
+  Nhom 'Dữ liệu lạ: ký tự hỏng, số và ngày vô lý'
+  $r = Api $vt POST '/api/docs' @{ soDen = 922; ngayDen = $nay; soKyHieu = '922/T'; coQuan = 'X'; trichYeu = 'T'; nguoiXL = ('Tên hỏng' + [char]0xFFFF) }
+  Check ($r.code -eq 200 -and (Api $nc GET '/api/docs').code -eq 200 -and (Api $nc GET '/api/thong-bao').code -eq 200) 'ký tự hỏng trong ô người xử lý: cán bộ vẫn mở được danh sách và chuông'
+  foreach ($q in ([char]::ConvertFromUtf32(0x1F600) + 'ab'), ('ab' + [char]0xFFFF)) { Check ((Api $vt GET "/api/docs/tim-tep?q=$([uri]::EscapeDataString($q))").code -eq 200) 'tìm trong tệp với ký tự đặc biệt -> không lỗi' }
+  [void](TaiPdf $vt $idp 'bang-ma-hong.pdf' (TaoPdf ('Dòng chữ cạnh ký tự hỏng ' + [char]0xFFFF)))
+  $kq = @(); for ($i = 0; $i -lt 20 -and -not $kq.Count; $i++) { $kq = @((Api $vt GET "/api/docs/tim-tep?q=$([uri]::EscapeDataString('cạnh ký tự hỏng'))").json); Start-Sleep -Milliseconds 250 }
+  Check ($kq.Count -eq 1) 'PDF có một ký tự hỏng trong bảng mã: vẫn đọc được phần chữ còn lại'
+  Check ((Api $vt POST '/api/docs' @{ soDen = '9223372036854775807'; ngayDen = $nay; soKyHieu = 'a'; coQuan = 'X'; trichYeu = 'T' }).code -eq 400) 'số đến quá lớn -> 400'
+  Check ((Api $vt GET "/api/docs/next?nam=$($nay.Substring(0,4))").code -eq 200) 'vẫn lấy được số đến tiếp theo'
+  Check ((Api $cb GET '/api/docs/next?nam=2026').code -eq 403) 'cán bộ lấy số đến tiếp theo -> 403 (không vào sổ được)'
+  foreach ($n in '0202-12-01', '9999-12-31') { Check ((Api $vt POST '/api/docs' @{ soDen = 923; ngayDen = $n; soKyHieu = 'a'; coQuan = 'X'; trichYeu = 'T' }).code -eq 400) "ngày nhận $n -> 400" }
+  Check ((Api $vt PUT "/api/docs/$idm" @{ hanXL = '0026-12-31' }).code -eq 400) 'hạn xử lý năm 0026 -> 400'
 
   Nhom 'Đăng xuất'
   Check ((Api $cb POST '/api/logout').code -eq 200) 'đăng xuất'
@@ -504,6 +628,51 @@ try {
   [void](Api $ad POST '/api/login' @{ username = 'quantri'; password = $pw })
   Check ((Api $ad GET "/api/files/$fk").code -eq 200) 'tệp đính kèm của văn bản khôi phục tải về được'
   Check ((@((Api $ad GET '/api/log').json | Where-Object { $_.action -eq 'Khôi phục dữ liệu' -and $_.detail -like '*lấy lại 1 tệp*' })).Count -ge 1) 'nhật ký ghi lần khôi phục, kèm số tệp lấy lại'
+
+  Nhom 'Khôi phục bản sao lưu rất cũ (chưa ghi đường dẫn tệp)'
+  Add-Type -Namespace Thu -Name Sq -MemberDefinition '[DllImport("winsqlite3.dll")] public static extern int sqlite3_open(byte[] f, out System.IntPtr db); [DllImport("winsqlite3.dll")] public static extern int sqlite3_exec(System.IntPtr db, byte[] sql, System.IntPtr a, System.IntPtr b, System.IntPtr c); [DllImport("winsqlite3.dll")] public static extern int sqlite3_close(System.IntPtr db);'
+  $vbc = (Api $ad POST '/api/docs' @{ soDen = 940; ngayDen = $nay; soKyHieu = '940/T'; coQuan = 'X'; trichYeu = 'Thử sao lưu cũ' }).json.id
+  $gui = { param($ten, $nd) (Invoke-RestMethod "$B/api/docs/$vbc/files?name=$([uri]::EscapeDataString($ten))" -Method Post -WebSession $ad -Headers @{ 'X-VBD' = '1' } -Body ([Text.Encoding]::UTF8.GetBytes($nd))).id }
+  $c1 = & $gui 'bản cũ.txt' 'AAA'; $c2 = & $gui 'bản cũ.txt' 'BBB'; $c3 = & $gui 'đã xóa.txt' 'CCC'; $c4 = & $gui 'lẫn.txt' 'DDD'
+  $bk = (Api $ad POST '/api/backup').json.file
+  $dbh = [IntPtr]::Zero; $z = [IntPtr]::Zero
+  [void][Thu.Sq]::sqlite3_open([Text.Encoding]::UTF8.GetBytes((Join-Path $bkd $bk) + [char]0), [ref]$dbh)
+  $kqSql = [Thu.Sq]::sqlite3_exec($dbh, [Text.Encoding]::UTF8.GetBytes('ALTER TABLE files DROP COLUMN path; DROP TABLE file_seq;' + [char]0), $z, $z, $z); [void][Thu.Sq]::sqlite3_close($dbh)
+  [void](Api $ad DELETE "/api/files/$c3")          # đã xóa khỏi data\files, chỉ còn trong data\backup
+  [void](& $gui 'lẫn.txt' 'EEE')                    # cùng ngày, cùng tên, cùng dung lượng: không biết tệp nào là của bản sao lưu
+  $r = Api $ad POST '/api/restore' @{ name = $bk }
+  Check ($kqSql -eq 0 -and $r.code -eq 200) 'khôi phục bản sao lưu chưa có cột đường dẫn tệp'
+  [void](Api $ad POST '/api/login' @{ username = 'quantri'; password = $pw })
+  $doc = { param($id) try { [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "$B/api/files/$id" -WebSession $ad -UseBasicParsing).RawContentStream.ToArray()) } catch { [int]$_.Exception.Response.StatusCode } }
+  Check ((& $doc $c1) -eq 'AAA' -and (& $doc $c2) -eq 'BBB') 'tìm lại đúng tệp đính kèm, hai tệp trùng tên không bị lẫn'
+  Check ((& $doc $c3) -eq 'CCC') 'tệp đã xóa sau đó: lấy lại từ thư mục sao lưu'
+  Check ((& $doc $c4) -eq 404 -and $r.json.tepThieu -ge 1) 'không chắc tệp nào thì báo thiếu, không gắn nhầm'
+
+  Nhom 'Khởi động lại: tự sao lưu, tự dọn Thùng rác'
+  $t31, $t29 = 931, 929 | ForEach-Object { (Api $ad POST '/api/docs' @{ soDen = $_; ngayDen = $nay; soKyHieu = "$_/T"; coQuan = 'X'; trichYeu = 'Thử dọn thùng rác' }).json.id }
+  $t31, $t29 | ForEach-Object { [void](Api $ad DELETE "/api/docs/$_") }
+  # Đồng hồ máy từng chạy nhanh: có bản sao lưu ghi giờ ở tương lai, các bản khác đã cũ 5 ngày
+  Get-ChildItem $bkd -Filter '*.db' | ForEach-Object { $_.LastWriteTime = (Get-Date).AddDays(-5) }
+  (Get-ChildItem $bkd -Filter '*.db')[0].LastWriteTime = (Get-Date).AddDays(10)
+  Check ("$((Api $ad GET '/api/me').json.canhBao)" -like '*5 ngày chưa có bản sao lưu*') 'bản sao lưu ghi giờ ở tương lai: vẫn cảnh báo lâu chưa sao lưu'
+  Stop-Process -Id $p.Id -Force; $p.WaitForExit()
+  $tDb = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('Db'); $db = [Activator]::CreateInstance($tDb, [object[]]@([string](Join-Path $tmp 'data\vanban.db')))
+  foreach ($x in @($t31, -31), @($t29, -29)) { [void]$tDb.GetMethod('Exec').Invoke($db, @('UPDATE docs SET xoaLuc=? WHERE id=?', [object[]]@((Get-Date).AddDays($x[1]).ToString('yyyy-MM-dd HH:mm:ss'), $x[0]))) }
+  # Như CSDL của bản trước: tệp PDF nhiều trang chỉ đọc được trang đầu
+  [void]$tDb.GetMethod('Exec').Invoke($db, @("UPDATE files SET noiDung='trang 1' WHERE name='ke-hoach.pdf'", [object[]]@()))
+  [void]$tDb.GetMethod('Exec').Invoke($db, @("DELETE FROM settings WHERE key='docLaiPdf'", [object[]]@()))
+  $tDb.GetMethod('Close').Invoke($db, @())
+  Set-Content (Join-Path $bkd '999_Ban_sao_luu_do.db.dang-chep') 'x'   # như khi mất điện giữa lúc sao lưu
+  $truoc = @(Get-ChildItem $bkd -Filter '*.db').Count
+  $p = Start-Process -FilePath (Join-Path $tmp $tenExe) -ArgumentList $port, 'local', '--khong-giao-dien', '--khong-mo-app', '--khong-bieu-tuong' -WorkingDirectory $tmp -WindowStyle Hidden -PassThru
+  for ($i = 0; $i -lt 50; $i++) { try { Invoke-WebRequest "$B/api/me" -UseBasicParsing | Out-Null; break } catch { Start-Sleep -Milliseconds 200 } }
+  Check ((Api $ad GET '/api/docs').code -eq 200) 'khởi động lại: phiên đăng nhập vẫn còn'
+  $kq = @(); for ($i = 0; $i -lt 20 -and -not $kq.Count; $i++) { $kq = @((Api $ad GET '/api/docs/tim-tep?q=dien%20tap').json); Start-Sleep -Milliseconds 150 }
+  Check ($kq.Count -ge 1) 'nâng cấp từ bản trước: đọc lại các tệp PDF đọc sót chữ'
+  $tr = @(); for ($i = 0; $i -lt 25; $i++) { $tr = @((Api $ad GET '/api/thung-rac').json.ds | ForEach-Object { $_.id }); if ($tr -notcontains $t31) { break }; Start-Sleep -Milliseconds 200 }
+  Check ($tr -notcontains $t31 -and $tr -contains $t29) 'Thùng rác: quá 30 ngày thì tự xóa, 29 ngày vẫn giữ'
+  Check (@(Get-ChildItem $bkd -Filter '*.db').Count -eq $truoc + 1) 'bản sao lưu ghi giờ ở tương lai: vẫn tự sao lưu mới'
+  Check (-not (Test-Path (Join-Path $bkd '*.dang-chep'))) 'bản sao lưu dở của lần mất điện được dọn'
 }
 finally {
   try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch {}

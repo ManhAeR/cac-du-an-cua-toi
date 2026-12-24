@@ -10,7 +10,8 @@
 <style>
 /* Giao diện "cửa sổ trong cửa sổ": thanh tiêu đề trên + chân trang dưới đứng yên, nội dung các trang hiện trong khung giữa */
 html,body{height:100%}
-body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
+/* 100% chứ không 100vh: màn hình nhỏ thu phóng 90% thì 100vh chỉ còn 90% cửa sổ, thừa một dải trống dưới chân trang */
+body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 .site-header{position:static!important;flex:none}
 .site-footer{position:static!important;flex:none;margin-top:0!important}
 #khung{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg);transition:opacity .16s ease}
@@ -70,10 +71,13 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
   const MENU = VbdTheme.menuKhac;   // [mục, chữ, icon, màu, chỉ quản trị viên] – khai báo trong /assets/theme.js
 
   // Đi tới một trang: chỉ đổi nội dung khung giữa, thanh tiêu đề và chân trang không tải lại
-  function diToi(url) {
+  async function diToi(url) {
     try { if (cuaSoCon().location.pathname + cuaSoCon().location.search === url) return; } catch (e) {}
+    if (!await roiForm()) return;
     moDi(); fr.src = url;
   }
+  // Trang chính đang mở form nhập dở thì hỏi trước khi rời; false = ở lại
+  async function roiForm() { try { const w = cuaSoCon(); return !w.hoiBoForm || await w.hoiBoForm(); } catch (e) { return true; } }
   // Khung giữa mờ đi trước khi đổi trang (1,5 giây chưa có trang mới thì hiện lại, vd. bấm tải tệp)
   function moDi() {
     fr.classList.add('chuyen');
@@ -172,6 +176,7 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
     if (m === 'theme') return VbdTheme.suaMacDinh();
     if (m === 'contact') return diToi('/lien-he/?sua=1');
     if (m === 'logout') {
+      if (!await roiForm()) return;
       try { await VbdTheme.luuNgay(); await fetch('/api/logout', { method: 'POST', headers: { 'X-VBD': '1' } }); } catch (e) {}
       moDi(); fr.src = '/'; return;
     }
@@ -254,8 +259,11 @@ body{height:100vh;min-height:0;overflow:hidden;padding-bottom:0!important}
         body: JSON.stringify(Object.fromEntries(new FormData(fLogin))) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Lỗi ' + res.status);
-      fLogin.reset(); vuaDangNhap = true; dlgLogin.close();
+      // mở lại nút ngay: w.enter() còn chờ các hộp hỏi sau đăng nhập (nhắc hạn, đổi mật khẩu…), người dùng có thể bấm
+      // Đăng xuất ở menu Khác khi chưa trả lời, lúc đó nút Đăng nhập không được kẹt ở trạng thái khóa
+      fLogin.reset(); nut.disabled = false; vuaDangNhap = true; dlgLogin.close();
       const w = cuaSoCon();
+      if (j.user && j.user.doiMk) dungMenu();   // lần đầu còn các bước bắt buộc trong khung giữa: thanh tiêu đề vẫn phải đổi từ 'Đăng nhập' sang menu có Đăng xuất
       if (w.location.pathname === '/' && typeof w.enter === 'function') await w.enter(j.user);   // vào thẳng Trang chính, không tải lại
       else { w.location.reload(); dungMenu(); VbdTheme.taiLai(); }
     } catch (err) { msg.textContent = err.message; }

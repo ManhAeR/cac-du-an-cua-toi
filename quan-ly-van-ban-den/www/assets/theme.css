@@ -270,7 +270,7 @@ details.faq p{margin:8px 0 0;color:var(--muted)}
 /* ---------- In ấn ---------- */
 @media print{
   html{zoom:1!important}   /* bản in giữ cỡ thật, không theo thu phóng 90% của màn hình nhỏ */
-  :root[data-mode]{--bg:#fff;--card:#fff;--text:#000;--muted:#333;--line:#000;--thead:#fff;color-scheme:light}
+  :root:root:root[data-mode]{--bg:#fff;--card:#fff;--text:#000;--muted:#333;--line:#000;--thead:#fff;color-scheme:light}
   .site-header,.site-footer,#toast{display:none!important}
   body{padding:0!important;background:#fff}
 }
@@ -608,7 +608,7 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 /* Máy yếu (thuHieuUng): bỏ làm mờ phía sau các ô, dùng nền đặc */
 :root[data-hieu-ung=tat][data-bento] :is(.hero,.card,.tablewrap,.stat,.filters,.tk-card,.yk-box,.ls-box,.ubox,.auth form,details.faq,.steps li,.detail .vf,dialog){
   backdrop-filter:none;-webkit-backdrop-filter:none;--o-kinh:var(--card)}
-:root[data-hieu-ung=tat][data-bento] :is(.site-header,.site-footer){--glass:var(--card)}
+:root[data-hieu-ung=tat][data-bento][data-style=modern][data-header=light] :is(.site-header,.site-footer){--glass:var(--card)}
 
 /* Màn hình hẹp (điện thoại, cửa sổ nhỏ): thanh tiêu đề vẫn 1 hàng nhưng chỉ còn logo và biểu tượng
    (chữ ẩn bằng font-size:0 nên trình đọc màn hình vẫn đọc được, rê chuột thấy title); bảng chuông trải ngang màn hình */

@@ -649,7 +649,7 @@
     <div class="dlg-b">
       <div class="note" id="frmNote" hidden style="margin-bottom:12px">Bạn là <b>cán bộ xử lý</b>: sửa được văn bản được giao cho bạn, trừ mục Đơn vị/người xử lý (do văn thư / quản trị viên giao).</div>
       <div class="grid">
-        <label><span class="req">Số thứ tự đến:</span><input placeholder="Ví dụ: 10 (tự điền số tiếp theo)" name="soDen" type="number" min="1" required></label>
+        <label><span class="req">Số thứ tự đến:</span><input placeholder="Ví dụ: 10 (tự điền số tiếp theo)" name="soDen" type="number" min="1" max="999999999" required></label>
         <label><span class="req">Ngày nhận:</span><input placeholder="Ví dụ: 15/12/2026" name="ngayDen" type="date" required></label>
         <label>Hình thức nhận:<select name="hinhThuc"><option>Trực tiếp</option><option>Phần mềm QLVB</option><option>Qua Email</option></select></label>
         <label><span class="req">Số, ký hiệu:</span><input placeholder="Ví dụ: 123/QĐ-MNT" name="soKyHieu" required></label>
@@ -987,7 +987,7 @@ const LOAI_MAC_DINH = ['Báo cáo','Bản ghi nhớ','Bản thỏa thuận','Bi�
 // Danh sách Loại văn bản (ô Loại văn bản ở trang Vào sổ và danh sách chọn trong tệp Excel mẫu): loại mặc định + loại đã dùng trong sổ
 const dsLoaiVb = () => [...new Set([...LOAI_MAC_DINH, ...[...new Set(data.map(r => (r.loai || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'))])];
 // bỏ dấu, chữ thường: "bao cao" khớp "Báo cáo"
-const boDau = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+const boDau = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^\S\n]+/g, ' ').trim();
 // Văn bản loại "Báo cáo" có thêm 4 ô hạn báo cáo nhập chữ tự do (giữ giống BAO_CAO_FIELDS trong src\Server.cs)
 const BAO_CAO = [['bcThang', 'Báo cáo tháng'], ['bcQuy', 'Báo cáo quý'], ['bc6Thang', 'Báo cáo 6 tháng'], ['bcNam', 'Báo cáo 1 năm']];
 const laBaoCao = r => boDau(r.loai) === 'bao cao';
@@ -1003,7 +1003,7 @@ let PAGE = PAGE_SIZES.includes(+localStorage.getItem('vbd_page_size')) ? +localS
 let me = null, data = [], names = [], logData = [];
 let sortKey = 'soDen', sortDir = -1, page = 1, editing = null, newFiles = [];
 // Giống DUOI_CAM trong Server.cs
-const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll)[.\s]*$/i;
+const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp)[.\s]*$/i;
 const $ = s => document.querySelector(s);
 
 /* ---------- Tiện ích ---------- */
@@ -1028,7 +1028,7 @@ const DatePick = (() => {
   const nativeVal = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   const p2 = n => String(n).padStart(2, '0');
   const iso = (y, m, d) => `${y}-${p2(m)}-${p2(d)}`;
-  const valid = (y, m, d) => { const t = new Date(y, m - 1, d); return y >= 1900 && y <= 2100 && t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d; };
+  const valid = (y, m, d) => { const t = new Date(y, m - 1, d); return y >= 1900 && y <= 2099 && t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d; };
   const toDmy = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v.split('-').reverse().join('/') : '';
   function parseDmy(s){
     s = String(s).trim();
@@ -1215,9 +1215,9 @@ async function api(method, url, body, raw){
   try { res = await fetch(url, opt); }
   catch { throw new Error('Không kết nối được máy chủ. Kiểm tra máy chủ còn chạy và mạng nội bộ.'); }
   let j = null; try { j = await res.json(); } catch {}
-  // Hết phiên: đóng các hộp thoại đang mở (không để biểu mẫu cũ đè lên màn hình đăng nhập), bỏ bộ lọc của phiên trước
-  if (res.status === 401 && me) { me = null; data = []; document.querySelectorAll('dialog[open]').forEach(d => d.close()); xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true); }
-  if (!res.ok) throw new Error(j?.error || ('Lỗi ' + res.status));
+  // Hết phiên: đóng các hộp thoại đang mở, bỏ bộ lọc của phiên trước; form đang nhập dở thì để nguyên phía sau cửa sổ đăng nhập (xem enter)
+  if (res.status === 401 && me) { chuForm = formDoDang() ? me.username : ''; me = null; data = []; document.querySelectorAll('dialog[open]').forEach(d => { if (!chuForm || d.id !== 'dlgForm') d.close(); }); xoaLoc(); showView('vLogin'); toast('Phiên làm việc đã hết hạn, vui lòng đăng nhập lại.', true); }
+  if (!res.ok) throw Object.assign(new Error(j?.error || ('Lỗi ' + res.status)), { status: res.status });
   return j;
 }
 function showView(id){
@@ -1225,6 +1225,13 @@ function showView(id){
   if (window.capNhatTieuDe) capNhatTieuDe();   // tiêu đề cửa sổ theo tài khoản (đăng nhập / đăng xuất)
   if (window.VbdTheme) VbdTheme.taiLai();        // giao diện cá nhân của tài khoản vừa vào / về giao diện chung khi thoát
 }
+
+// Bấm đúp nút gửi: lần thứ hai trong 0,6 giây bị bỏ qua (không gửi 2 lần rồi báo lỗi "đã có" cho việc vừa làm xong)
+document.addEventListener('submit', e => {
+  const f = e.target, luc = Date.now();
+  if (luc - (f._guiLuc || 0) < 600) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  f._guiLuc = luc;
+}, true);
 
 /* ---------- Đăng nhập ---------- */
 async function boot(){
@@ -1245,7 +1252,10 @@ $('#fSetup').addEventListener('submit', async e => {
   try { const r = await api('POST', '/api/setup', b); enter(r.user); }
   catch(err) { $('#setupMsg').textContent = err.message; }
 });
+let chuForm = '';   // tài khoản đang nhập dở form lúc hết phiên
 async function enter(user){
+  if ($('#dlgForm').open && user.username !== chuForm) $('#dlgForm').close();   // người khác đăng nhập: không thấy nội dung của người trước
+  pwBatBuoc = pfBatBuoc = null; $('#dlgPw').classList.remove('bat-buoc');   // hết phiên lúc đang bắt đổi mật khẩu: không giữ sang lần đăng nhập này
   me = user;
   // Tài khoản nhập theo danh sách Excel (mật khẩu mặc định): phải cập nhật thông tin và đổi mật khẩu trước khi vào phần mềm (máy chủ cũng chặn)
   // Lần đăng nhập đầu: cập nhật thông tin cá nhân rồi đặt mật khẩu mới (bắt buộc cả hai)
@@ -1277,11 +1287,13 @@ async function canhBaoSaoLuu(){
   $('#bkCanhBaoMo').onclick = () => chayMenu('backup');
 }
 // Tự làm mới danh sách mỗi 60 giây (máy chủ trả "không đổi" nếu chưa có gì mới nên rất nhẹ); có văn bản mới thì báo.
+// Sang giờ khác thì vẽ lại dù sổ không đổi: để máy mở qua đêm vẫn thấy đúng văn bản đến hạn / quá hạn.
 // Bỏ qua khi cửa sổ đang ẩn hoặc đang mở hộp thoại (không làm xáo trộn việc đang làm).
+let gioVe = -1;
 setInterval(async () => {
   if (!me || document.hidden || document.querySelector('dialog[open]')) return;
   let moi; try { moi = await api('GET', '/api/docs'); } catch { return; }
-  if (!me || document.querySelector('dialog[open]') || JSON.stringify(moi) === JSON.stringify(data)) return;
+  if (!me || document.querySelector('dialog[open]') || (gioVe === new Date().getHours() && JSON.stringify(moi) === JSON.stringify(data))) return;
   const cu = new Set(data.map(r => r.id)), toi = me.username.toLowerCase();
   const them = moi.filter(r => !cu.has(r.id) && String(r.taoBoi || '').toLowerCase() !== toi);
   data = moi; render();
@@ -1300,7 +1312,8 @@ async function reload(){
   try {
     [data] = await Promise.all([api('GET','/api/docs'), loadNames()]);
     render();
-  } catch(e) { toast(e.message, true); }
+    return true;
+  } catch(e) { toast(e.message, true); return false; }
 }
 
 /* ---------- Danh sách ---------- */
@@ -1309,12 +1322,12 @@ function refreshLists(){
   const years = [...new Set([today().slice(0,4), ...data.map(year)])].filter(Boolean).sort().reverse();
   const fy = $('#fYear'), cur = fy.value;
   fy.innerHTML = '<option value="">— Theo năm —</option>' + years.map(y => `<option>${y}</option>`).join('');
-  fy.value = cur;
+  fy.value = cur; if (fy.selectedIndex < 0) fy.value = '';   // năm / loại đang lọc không còn trong sổ: bỏ lọc
   const uniq = k => [...new Set(data.map(r => r[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
   $('#dsCoQuan').innerHTML = uniq('coQuan').map(v => `<option value="${esc(v)}">`).join('');
   const fl = $('#fLoai'), cl = fl.value;
-  fl.innerHTML = '<option value="">— Loại văn bản —</option>' + uniq('loai').map(v => `<option>${esc(v)}</option>`).join('');
-  fl.value = cl;
+  fl.innerHTML = '<option value="">— Loại văn bản —</option>' + uniq('loai').map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  fl.value = cl; if (fl.selectedIndex < 0) fl.value = '';
 }
 // Chữ để tìm của một văn bản (không dấu, chữ thường); tính một lần cho mỗi dòng dữ liệu, tải lại sổ thì tính lại
 const nhoChuTim = new WeakMap();
@@ -1322,23 +1335,27 @@ const chuTim = r => {
   if (!nhoChuTim.has(r)) nhoChuTim.set(r, boDau(['soDen','soKyHieu','trichYeu','coQuan','nguoiXL','nguoiKy','loai','ghiChu','yKien','ketQua'].map(f => r[f] ?? '').join('\n')));
   return nhoChuTim.get(r);
 };
+// Sắp xếp: chữ theo thứ tự tiếng Việt, số trong chữ theo giá trị (2/CV trước 10/CV); Độ khẩn, Độ mật, Trạng thái theo mức
+const soChu = new Intl.Collator('vi', { numeric: true }).compare;
+const MUC = { doKhan: ['Thường', 'Khẩn', 'Thượng khẩn', 'Hỏa tốc'], doMat: ['Thường', 'Mật', 'Tối mật', 'Tuyệt mật'], trangThai: ['Chờ xử lý', 'Đang xử lý', 'Đã xử lý', 'Lưu hồ sơ'] };
+function soSanh(a, b, k){
+  if (k === 'soDen') return (a.nam - b.nam) || (a.soDen - b.soDen);
+  if (k === 'fileCount') return (a[k] || 0) - (b[k] || 0);
+  if (MUC[k]) { const m = r => MUC[k].indexOf(r[k] || MUC[k][0]); return m(a) - m(b); }
+  return soChu(a[k] ?? '', b[k] ?? '');
+}
 function filtered(){
   const q = boDau($('#q').value);
   const y = $('#fYear').value, l = $('#fLoai').value, t = $('#fTT').value, k = $('#fKhan').value;
   const from = $('#fFrom').value, to = $('#fTo').value, mine = $('#fMine').checked && me.fullname.trim().toLowerCase();
   const rows = data.filter(r =>
-    (!y || year(r) === y) && (!l || r.loai === l) && (!k || r.doKhan === k) &&
+    (!y || year(r) === y) && (!l || r.loai === l) && (!k || (r.doKhan || 'Thường') === k) &&
     (!t || (t === '__done' ? done(r) : t === '__chuaGiao' ? chuaGiao(r) : t.startsWith('__') ? deadlineState(r) === t.slice(2) : r.trangThai === t)) &&
     (!from || r.ngayDen >= from) && (!to || r.ngayDen <= to) &&
     (!mine || xlList(r.nguoiXL).some(p => p.toLowerCase() === mine)) &&
     (!q || chuTim(r).includes(q)
         || (timTepQ === q && timTep.has(r.id))));
-  rows.sort((a,b) => {
-    let x = a[sortKey] ?? '', z = b[sortKey] ?? '';
-    if (sortKey === 'soDen') { x = a.nam*1e7 + a.soDen; z = b.nam*1e7 + b.soDen; }
-    return (x > z ? 1 : x < z ? -1 : 0) * sortDir;
-  });
-  return rows;
+  return rows.sort((a, b) => soSanh(a, b, sortKey) * sortDir);
 }
 const xlList = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 // Ô tìm kiếm: tìm thêm trong chữ của tệp PDF đính kèm (máy chủ, không phân biệt dấu); docId -> các tệp khớp
@@ -1393,6 +1410,7 @@ function badgeKhan(k){ return k && k !== 'Thường' ? `<span class="badge ${k==
 function badgeMat(k){ return k && k !== 'Thường' ? `<span class="badge k-hoatoc">${esc(k)}</span>` : '<span class="badge k-thuong">Thường</span>'; }
 
 function render(){
+  gioVe = new Date().getHours();
   refreshLists();
   const y = $('#fYear').value, inYear = data.filter(r => !y || year(r) === y);
   const m = today().slice(0,7);
@@ -1451,7 +1469,30 @@ function render(){
 
 /* ---------- Form văn bản ---------- */
 const frm = $('#frm');
+let soGoiY = '';   // số đến phần mềm vừa gợi ý; người dùng đã tự sửa số thì đổi Ngày nhận không ghi đè
+let frmGoc = '';   // nội dung form lúc vừa mở
+const chupForm = () => JSON.stringify([...frm.querySelectorAll('input:not([type=file]), select, textarea')].map(x => x.value));   // gồm cả chữ đang gõ dở trong ô người xử lý, ô ngày
+const formDoDang = () => $('#dlgForm').open && (newFiles.length > 0 || chupForm() !== frmGoc);
+let dangHoiBo = false;
+// Đóng form; đang nhập dở thì hỏi trước. Trả về false = người dùng ở lại. Khung ngoài cũng gọi hàm này trước khi đổi trang / đăng xuất
+async function hoiBoForm(){
+  if (dangHoiBo) return false;   // thanh tiêu đề vẫn bấm được khi đang hỏi: không hỏi chồng
+  if (formDoDang() && !$('#frmSave').disabled) {   // đang lưu thì đóng được luôn: việc lưu vẫn chạy tiếp
+    dangHoiBo = true;
+    try { if (!await hoiXacNhan('Nội dung đang nhập CHƯA LƯU.\nBỏ nội dung này?', 'Bỏ, không lưu', 'Ở lại nhập tiếp')) return false; }
+    finally { dangHoiBo = false; }
+  }
+  if ($('#dlgForm').open) $('#dlgForm').close();
+  return true;
+}
+// Esc: bắt ở cả trang (con trỏ có thể không ở ô nào), không dùng sự kiện 'cancel' vì bấm Esc liên tiếp thì trình duyệt đóng luôn, không báo
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !e.defaultPrevented && $('#dlgForm').open && !$('dialog[open]:not(#dlgForm)')) { e.preventDefault(); hoiBoForm(); }
+});
+// F5, đóng cửa sổ phần mềm: trình duyệt tự hỏi
+window.addEventListener('beforeunload', e => { if (formDoDang()) { e.preventDefault(); e.returnValue = 'Nội dung đang nhập chưa lưu'; } });
 async function openForm(id){
+  if (!await hoiBoForm()) return;
   frm.querySelectorAll('option[data-tam]').forEach(o => o.remove());
   frm.reset(); newFiles = []; editing = null;
   try {
@@ -1460,6 +1501,7 @@ async function openForm(id){
     const init = editing || { ngayDen: today(), trangThai: 'Chờ xử lý',
       soDen: (await api('GET', '/api/docs/next?nam=' + today().slice(0,4))).soDen };
     for (const el of frm.elements) if (el.name && init[el.name] != null) el.value = init[el.name];
+    soGoiY = editing ? '' : String(init.soDen);
     // Văn bản cũ để trống Hình thức nhận / Độ mật / Độ khẩn: hiện "— Chưa nhập —" / "Thường" bằng một lựa chọn tạm có giá trị trống,
     // để không tự điền thông tin chưa từng nhập; không đổi gì thì khi lưu vẫn giữ nguyên giá trị trống (nhật ký không ghi thay đổi giả)
     if (editing) for (const s of frm.querySelectorAll('select[name=hinhThuc], select[name=doMat], select[name=doKhan]'))
@@ -1477,13 +1519,14 @@ async function openForm(id){
   $('#frmNhap').hidden = !!editing || !(me.role === 'admin' || me.role === 'vanthu');
   $('#frmNote').hidden = !canbo;
   for (const el of frm.elements) if (el.name) el.disabled = canbo && el.name === 'nguoiXL';   // cán bộ: sửa được hết, trừ người xử lý
-  picker.set(frm.elements.nguoiXL.value);
+  picker.set(editing ? editing.nguoiXL : '');   // không đọc từ ô nguoiXL: ô ẩn không được frm.reset() xóa, còn giữ người của văn bản mở trước
   picker.disable(canbo);
   loaiCombo.close();
   syncBaoCao();
   syncNgayXong(false);
   syncMinNgayVB();
   renderFileList();
+  frmGoc = chupForm();
   $('#dlgForm').showModal();
   frm.querySelectorAll('textarea').forEach(autoGrow);   // sau khi hiện hộp thoại mới đo được chiều cao nội dung
 }
@@ -1546,6 +1589,15 @@ $('#frmFileList').addEventListener('click', async e => {
   }
 });
 /* ---------- Ô tìm & chọn người xử lý ---------- */
+// Chữ gõ tay / dán vào ô -> danh sách tên: dấu phẩy ngăn cách nhiều người; gõ không dấu hoặc gõ tên đăng nhập
+// mà khớp đúng một tài khoản thì lấy họ tên của tài khoản đó (gõ "nguyen van a" rồi bấm Lưu vẫn giao đúng cán bộ)
+function tenNguoi(chu){
+  return String(chu).split(',').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean).map(s => {
+    const k = s.normalize().toLowerCase(), dung = names.filter(u => u.fullname.toLowerCase() === k);
+    const gan = dung.length ? dung : names.filter(u => boDau(u.fullname) === boDau(s) || u.username.toLowerCase() === k);
+    return gan.length === 1 ? gan[0].fullname : s;
+  });
+}
 const picker = (() => {
   const root = $('#xlPicker'), box = root.querySelector('.picker-box'), chips = root.querySelector('.picker-chips');
   const inp = root.querySelector('.picker-input'), list = root.querySelector('.picker-list'), hidden = frm.elements.nguoiXL;
@@ -1562,9 +1614,8 @@ const picker = (() => {
       return `<span class="pchip ${u ? '' : 'other'}" title="${u ? esc(u.username ? '@' + u.username + ' · ' + ROLE_NAME[u.role] : 'Cán bộ có tài khoản') : 'Đơn vị/Người không có tài khoản'}">${u ? (roleIco(u.role) || '<img class="ico" src="/assets/icons/user.svg" alt="">') : '<img class="ico" src="/assets/icons/building-2.svg" alt="">'}${esc(n)}${sel.length > 1 ? `<em class="pvai">${i ? 'phối hợp' : 'chủ trì'}</em>` : ''}${off || !i ? '' : `<button type="button" class="pct" data-ct="${i}" title="Đặt làm người chủ trì">Chủ trì</button>`}${off ? '' : `<button type="button" data-rm="${i}" title="Bỏ chọn" aria-label="Bỏ chọn">${ICO_BO}</button>`}</span>`;
     }).join('');
   }
-  function add(n){
-    n = n.trim().replace(/,/g, ' ');
-    if (n && !sel.some(s => s.toLowerCase() === n.toLowerCase())) sel.push(n);
+  function add(ds){
+    for (const n of ds) if (!sel.some(s => s.toLowerCase() === n.toLowerCase())) sel.push(n);
     inp.value = ''; active = 0; sync(); render();
   }
   function render(){
@@ -1589,6 +1640,8 @@ const picker = (() => {
     list.querySelector('.popt.on')?.scrollIntoView({ block: 'nearest' });
   }
   function close(){ list.hidden = true; }
+  // chọn "Thêm … (không có tài khoản)": giữ đúng chữ đã gõ, chỉ tách khi có dấu phẩy
+  const chon = it => add(it.name.includes(',') ? tenNguoi(it.name) : [it.name]);
 
   box.addEventListener('mousedown', e => { if (!off && e.target === box) { e.preventDefault(); inp.focus(); } });
   chips.addEventListener('click', e => {
@@ -1610,21 +1663,21 @@ const picker = (() => {
       active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1); render();
     } else if (e.key === 'Enter') {
       e.preventDefault();                       // không gửi form khi đang chọn
-      if (!list.hidden && items[active]) add(items[active].name); else if (inp.value.trim()) add(inp.value);
-    } else if (e.key === ',' ) { e.preventDefault(); if (inp.value.trim()) add(inp.value); }
+      if (!list.hidden && items[active]) chon(items[active]); else if (inp.value.trim()) add(tenNguoi(inp.value));
+    } else if (e.key === ',' ) { e.preventDefault(); if (inp.value.trim()) add(tenNguoi(inp.value)); }
     else if (e.key === 'Backspace' && !inp.value && sel.length) { sel.pop(); sync(); render(); }
     else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); close(); }
   });
   list.addEventListener('mousedown', e => {
     e.preventDefault();                         // giữ con trỏ trong ô nhập
     const o = e.target.closest('.popt');
-    if (o) { add(items[+o.dataset.i].name); inp.focus(); }
+    if (o) { chon(items[+o.dataset.i]); inp.focus(); }
   });
 
   return {
     set(v){ sel = [...new Set(String(v || '').split(',').map(s => s.trim()).filter(Boolean))]; inp.value = ''; close(); sync(); },
     disable(b){ off = b; inp.disabled = b; inp.hidden = b; box.classList.toggle('disabled', b); sync(); },
-    commit(){ if (!off && inp.value.trim()) add(inp.value); close(); },
+    commit(){ if (!off && inp.value.trim()) add(tenNguoi(inp.value)); close(); },
   };
 })();
 
@@ -1651,11 +1704,8 @@ const loaiCombo = (() => {
   inp.addEventListener('focus', () => render(false));
   inp.addEventListener('mousedown', () => { if (list.hidden && document.activeElement === inp) render(false); });
   inp.addEventListener('input', () => { active = 0; render(true); });
-  inp.addEventListener('blur', () => setTimeout(() => {
-    close();
-    const v = chuan(inp.value);
-    if (v !== inp.value) { inp.value = v; inp.dispatchEvent(new Event('change', { bubbles: true })); }
-  }, 120));
+  function commit(){ close(); const v = chuan(inp.value); if (v !== inp.value) chon(v); }
+  inp.addEventListener('blur', () => setTimeout(commit, 120));
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); if (list.hidden) return render(false);
@@ -1668,7 +1718,7 @@ const loaiCombo = (() => {
     const o = e.target.closest('.popt');
     if (o) chon(items[+o.dataset.i]);
   });
-  return { close };
+  return { close, commit };
 })();
 // 4 hạn báo cáo chỉ hiện khi Loại văn bản là "Báo cáo" (đổi sang loại khác: máy chủ bỏ các hạn báo cáo khi lưu)
 function syncBaoCao(){ $('#bcRow').hidden = !laBaoCao({ loai: frm.elements.loai.value }); }
@@ -1677,7 +1727,8 @@ frm.elements.loai.addEventListener('change', syncBaoCao);
 
 frm.addEventListener('change', async e => {
   if (e.target.name === 'ngayDen' && !editing && e.target.value) {
-    try { frm.soDen.value = (await api('GET', '/api/docs/next?nam=' + e.target.value.slice(0,4))).soDen; } catch {}
+    let so; try { so = (await api('GET', '/api/docs/next?nam=' + e.target.value.slice(0,4))).soDen; } catch { return; }
+    if (!editing && (!frm.soDen.value || frm.soDen.value === soGoiY)) frm.soDen.value = soGoiY = String(so);
   }
 });
 // Tên mục của một ô trong form (lấy từ nhãn, bỏ dấu ":" cuối)
@@ -1693,7 +1744,7 @@ frm.addEventListener('change', e => { if (e.target.name === 'soKyHieu') inHoaSKH
 frm.addEventListener('submit', async e => {
   e.preventDefault();
   inHoaSKH();   // bấm Enter ngay trong ô: chưa có sự kiện change
-  picker.commit();   // chữ đang gõ dở trong ô người xử lý cũng được lưu
+  loaiCombo.commit(); picker.commit();   // chữ đang gõ dở trong ô Loại văn bản, ô người xử lý cũng được lưu
   // Kiểm tra trước khi gửi: thiếu trường bắt buộc (*) hoặc giá trị không hợp lệ -> bảng "Không thể lưu thông tin"
   frm.querySelectorAll('.field-err').forEach(x => x.classList.remove('field-err'));
   const o = [...frm.querySelectorAll('input, select, textarea')]
@@ -1710,28 +1761,35 @@ frm.addEventListener('submit', async e => {
       }).join('\n') : ''), 'loi');
     return (thieu[0] || sai[0]).focus();
   }
-  if (!await xacNhanTrung()) return;
-  const btn = $('#frmSave'); btn.disabled = true;
+  // sua, tep: văn bản và các tệp của lần lưu này. Tệp lớn đang tải mà người dùng đóng form, mở văn bản khác
+  // thì tệp vẫn vào đúng văn bản cũ và không đóng / đổi form vừa mở (moiMo)
+  const btn = $('#frmSave'), sua = editing, tep = newFiles, moiMo = () => newFiles !== tep;
+  btn.disabled = true;
   let saved = null;
   try {
+    if (!await xacNhanTrung()) return;
     const body = Object.fromEntries(new FormData(frm));
-    if (editing) body._capNhat = editing.capNhat || '';   // chống ghi đè thay đổi của người khác
-    saved = editing ? await api('PUT', '/api/docs/' + editing.id, body) : await api('POST', '/api/docs', body);
-    while (newFiles.length) {   // tải xong tệp nào thì bỏ khỏi danh sách -> lỗi giữa chừng, bấm Lưu lại không tải trùng
-      const f = newFiles[0];
+    if (sua) body._capNhat = sua.capNhat || '';   // chống ghi đè thay đổi của người khác
+    saved = sua ? await api('PUT', '/api/docs/' + sua.id, body) : await api('POST', '/api/docs', body);
+    while (tep.length) {   // tải xong tệp nào thì bỏ khỏi danh sách -> lỗi giữa chừng, bấm Lưu lại không tải trùng
+      const f = tep[0];
       btn.textContent = `Đang tải tệp ${f.name}…`;
       await api('POST', `/api/docs/${saved.id}/files?name=${encodeURIComponent(f.name)}`, f, true);
-      newFiles.shift();
+      tep.shift();
     }
-    $('#dlgForm').close();
+    if (!moiMo()) $('#dlgForm').close();
     await reload();
-    await thongBao(editing ? `Đã lưu thành công văn bản đến số ${saved.soDen}/${saved.nam}.` : `Đã lưu thành công: vào sổ văn bản đến số ${saved.soDen}/${saved.nam}.`, 'ok');
+    await thongBao(sua ? `Đã lưu thành công văn bản đến số ${saved.soDen}/${saved.nam}.` : `Đã lưu thành công: vào sổ văn bản đến số ${saved.soDen}/${saved.nam}.`, 'ok');
   } catch(err) {
     // Văn bản đã lưu nhưng tải tệp lỗi: báo rõ để người dùng đính kèm lại
     await thongBao('Không thể lưu thông tin.\n' + err.message +
-      (saved && !editing ? `\n(Văn bản số đến ${saved.soDen} đã được vào sổ; hãy mở "Sửa" để đính kèm lại tệp.)` : ''), 'loi');
-    if (saved && !editing) { $('#dlgForm').close(); reload(); }
-    else if (saved) { try { editing = await api('GET', '/api/docs/' + editing.id); } catch {} renderFileList(); reload(); }   // hiện các tệp đã tải lên được
+      (saved && !sua ? `\n(Văn bản số đến ${saved.soDen} đã được vào sổ; hãy mở "Sửa" để đính kèm lại tệp.)` : ''), 'loi');
+    if (saved && !sua && !moiMo()) $('#dlgForm').close();
+    else if (saved && !moiMo()) {   // hiện các tệp đã tải lên được
+      const m = await api('GET', '/api/docs/' + sua.id).catch(() => null);
+      if (m && !moiMo()) { editing = m; frmGoc = chupForm(); renderFileList(); }
+    }
+    if (saved) reload();
   }
   finally { btn.disabled = false; btn.textContent = 'Lưu'; }
 });
@@ -1752,7 +1810,7 @@ async function openView(id){
   $('#viewBody').innerHTML = (dl ? `<div class="full dl-alert dl-alert-${dl.lv}">${iconHtml(dl.st === 'overdue' ? 'alert-triangle' : 'alarm-clock')}<b>${dl.text}</b> · ${dl.ten}: ${fmt(r[dl.k])}</div>` : '')
   + `<div class="vf full files files-top"><dt>${iconLbl("Tệp đính kèm")}Tệp đính kèm:</dt><dd>${(r.files||[]).map(f => `<div class="att">
       <div class="att-name"><img class="ico" src="/assets/icons/paperclip.svg" alt=""><a href="/api/files/${f.id}" target="_blank">${esc(f.name)}</a>
-        <span class="att-meta">· ${size(f.size)} · đính kèm lúc ${fmtTime(f.uploadedAt)}${f.uploadedBy ? ' bởi ' + esc(f.uploadedBy) : ''}</span></div>
+        <span class="att-meta">· ${size(f.size)} · đính kèm lúc ${fmtTime(f.uploadedAt)}${f.uploadedBy ? ' bởi ' + esc(f.uploadedByTen || f.uploadedBy) : ''}</span></div>
       <div class="att-btns"><button type="button" data-fview="${f.id}" data-fname="${esc(f.name)}" data-fsize="${f.size}"><img class="ico" src="/assets/icons/eye.svg" alt="">Xem trực tiếp</button><button type="button" data-ffolder="${f.id}"><img class="ico" src="/assets/icons/folder-open.svg" alt="">Mở đường dẫn</button></div>
     </div>`).join('') || '—'}</dd></div>`
   + Object.entries(LABELS).map(([k,l]) => {
@@ -1793,7 +1851,7 @@ async function openView(id){
       toast(`Đã chuyển văn bản đến số ${r.soDen}/${r.nam} vào Thùng rác.`);
     } catch(err) { toast(err.message, true); }
   };
-  $('#dlgView').showModal();
+  if (!$('#dlgView').open) $('#dlgView').showModal();
   ganXemThem($('#viewBody'));
 }
 // Đơn vị/người xử lý: người đầu là chủ trì, người sau phối hợp (kèm lúc báo xong); mình là người phối hợp thì có nút báo xong
@@ -2236,8 +2294,8 @@ let logPage = 1;
 // Ngày trong nội dung nhật ký (Ví dụ: "1989-09-29") hiển thị theo dd/mm/yyyy
 const logDmy = s => String(s ?? '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
 function renderLog(){
-  const q = $('#logQ').value.trim().toLowerCase();
-  const rows = logData.filter(l => !q || [l.at,fmtDT(l.at),l.username,l.action,logDmy(l.action),l.detail,logDmy(l.detail)].join(' ').toLowerCase().includes(q));
+  const q = boDau($('#logQ').value);
+  const rows = logData.filter(l => !q || [l.at,fmtDT(l.at),l.username,l.action,logDmy(l.action),l.detail,logDmy(l.detail)].map(boDau).join(' ').includes(q));
   const size = +$('#logSize').value || 25, pages = Math.max(1, Math.ceil(rows.length / size));
   logPage = Math.min(Math.max(1, logPage), pages);
   const from = (logPage - 1) * size, slice = rows.slice(from, from + size);
@@ -2501,41 +2559,48 @@ async function nhacCapNhat(){
 }
 
 /* ---------- Ý kiến trao đổi + Lịch sử thay đổi trong chi tiết văn bản ---------- */
-function veYKien(list){
+function veYKien(list, o){
   const toi = me.username.toLowerCase();
-  $('#ykList').classList.toggle('muted', !list.length);
-  $('#ykList').innerHTML = list.map(y => `<div class="yk"><div class="yk-h"><b>${esc(y.fullname)}</b><span class="muted">${esc(fmtTime(y.at))}</span>`
+  o.classList.toggle('muted', !list.length);
+  o.innerHTML = list.map(y => `<div class="yk"><div class="yk-h"><b>${esc(y.fullname)}</b><span class="muted">${esc(fmtTime(y.at))}</span>`
     + (me.role === 'admin' || String(y.username).toLowerCase() === toi ? `<button type="button" class="yk-xoa" data-yk="${y.id}" title="Xóa ý kiến" aria-label="Xóa ý kiến">${iconHtml('trash-2')}</button>` : '')
     + `</div><div class="yk-nd">${esc(y.noiDung)}</div></div>`).join('') || 'Chưa có ý kiến nào.';
 }
-async function ganYKien(id){
-  api('GET', `/api/docs/${id}/y-kien`).then(veYKien).catch(e => { $('#ykList').textContent = e.message; });
-  const gui = async () => {
-    const t = $('#ykText'), nd = t.value.trim();
-    if (!nd) return t.focus();
-    $('#ykGui').disabled = true;
-    try { veYKien(await api('POST', `/api/docs/${id}/y-kien`, { noiDung: nd })); t.value = ''; lsDaTai = false; }
+function ganYKien(id){
+  // giữ đúng các ô của văn bản này: kết quả về trễ, lúc đã mở văn bản khác, không ghi vào văn bản đó
+  const oYk = $('#ykList'), oLs = $('#lsList'), hop = $('#lsBox');
+  let lsDaTai = false;
+  // Ý kiến đang gõ dở: giữ theo tài khoản + văn bản (đóng, mở văn bản khác rồi quay lại vẫn còn); đóng cửa sổ phần mềm thì mất
+  const oGo = $('#ykText'), khoa = `qlvb-yk:${me.username}:${id}`;
+  try { oGo.value = sessionStorage.getItem(khoa) || ''; } catch {}
+  oGo.oninput = () => { try { oGo.value ? sessionStorage.setItem(khoa, oGo.value) : sessionStorage.removeItem(khoa); } catch {} };
+  const ykMoi = ds => { veYKien(ds, oYk); lsDaTai = false; hop.ontoggle(); };   // lịch sử đang mở thì tải lại luôn
+  api('GET', `/api/docs/${id}/y-kien`).then(ds => veYKien(ds, oYk)).catch(e => { oYk.textContent = e.message; });
+  const nut = $('#ykGui'), gui = async () => {
+    const nd = oGo.value.trim();
+    if (!nd) return oGo.focus();
+    if (nut.disabled) return; nut.disabled = true;
+    try { ykMoi(await api('POST', `/api/docs/${id}/y-kien`, { noiDung: nd })); oGo.value = ''; oGo.oninput(); }
     catch (e) { toast(e.message, true); }
-    finally { $('#ykGui').disabled = false; }
+    finally { nut.disabled = false; }
   };
-  $('#ykGui').onclick = gui;
-  $('#ykText').onkeydown = e => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); gui(); } };
-  $('#ykList').onclick = async e => {
+  nut.onclick = gui;
+  oGo.onkeydown = e => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); gui(); } };
+  oYk.onclick = async e => {
     const b = e.target.closest('[data-yk]'); if (!b) return;
     if (!await hoiXacNhan('Xóa ý kiến này?', 'Xóa', 'Không')) return;
-    try { veYKien(await api('DELETE', '/api/y-kien/' + b.dataset.yk)); lsDaTai = false; } catch (err) { toast(err.message, true); }
+    try { ykMoi(await api('DELETE', '/api/y-kien/' + b.dataset.yk)); } catch (err) { toast(err.message, true); }
   };
-  let lsDaTai = false;
-  $('#lsBox').ontoggle = async () => {
-    if (!$('#lsBox').open || lsDaTai) return;
+  hop.ontoggle = async () => {
+    if (!hop.open || lsDaTai) return;
     lsDaTai = true;
     try {
       const ds = await api('GET', `/api/docs/${id}/lich-su`);
-      $('#lsList').classList.toggle('muted', !ds.length);
-      $('#lsList').innerHTML = ds.map(l => `<div class="ls"><span class="ls-t">${esc(fmtDT(l.at))}</span><b>${esc(l.fullname)}</b> – ${esc(l.action)}`
+      oLs.classList.toggle('muted', !ds.length);
+      oLs.innerHTML = ds.map(l => `<div class="ls"><span class="ls-t">${esc(fmtDT(l.at))}</span><b>${esc(l.fullname)}</b> – ${esc(l.action)}`
         + (l.detail ? ':<br>' + esc(logDmy(l.detail)).split('; ').join('<br>') : '') + '</div>').join('') || 'Chưa có thay đổi nào.';
-      ganXemThem($('#lsList'));
-    } catch (e) { $('#lsList').textContent = e.message; lsDaTai = false; }
+      ganXemThem(oLs);
+    } catch (e) { oLs.textContent = e.message; lsDaTai = false; }
   };
 }
 
@@ -2574,17 +2639,19 @@ async function inSo(){
 }
 
 /* ---------- Thống kê ---------- */
-// Đúng hạn: đã xử lý xong, ngày hoàn thành không sau hạn xử lý (không có hạn cũng tính đúng hạn)
+// Đúng hạn: đã xử lý xong, ngày hoàn thành không sau hạn xử lý (không có hạn cũng tính đúng hạn).
+// Có hạn mà thiếu ngày hoàn thành (dữ liệu cũ): không biết đúng hay trễ, để riêng, không tính vào tỷ lệ
 function tkSo(rows){
-  const xong = rows.filter(done), dung = xong.filter(r => !r.hanXL || (r.ngayXong || '') <= r.hanXL).length;
-  return { tong: rows.length, xong: xong.length, dung, tre: xong.length - dung, chua: rows.length - xong.length,
+  const xong = rows.filter(done), thieuNgay = xong.filter(r => r.hanXL && !r.ngayXong).length,
+    tre = xong.filter(r => r.hanXL && r.ngayXong > r.hanXL).length;
+  return { tong: rows.length, xong: xong.length, dung: xong.length - tre - thieuNgay, tre, thieuNgay, chua: rows.length - xong.length,
     qua: rows.filter(r => deadlineState(r) === 'overdue').length };
 }
 const tkPct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '—';
 function tkBang(dau, ds, maxTong){
   return `<div class="tk-wrap"><table class="tk-t co-bang"><thead><tr><th>${dau}</th><th>Văn bản đến</th><th>Đã xử lý</th><th>Đúng hạn</th><th>Trễ hạn</th><th>Chưa xong</th><th>Đang quá hạn</th><th>Tỷ lệ đúng hạn</th></tr></thead><tbody>`
     + ds.map(([ten, k]) => `<tr><td>${esc(ten)}</td><td class="l"><div class="tk-bar"><i style="width:${k.tong && maxTong ? Math.max(2, Math.round(k.tong * 120 / maxTong)) : 0}px"></i>${k.tong}</div></td>`
-      + `<td>${k.xong}</td><td>${k.dung}</td><td${k.tre ? ' class="bad"' : ''}>${k.tre}</td><td>${k.chua}</td><td${k.qua ? ' class="bad"' : ''}>${k.qua}</td><td>${tkPct(k.dung, k.xong)}</td></tr>`).join('')
+      + `<td>${k.xong}</td><td>${k.dung}</td><td${k.tre ? ' class="bad"' : ''}>${k.tre}</td><td>${k.chua}</td><td${k.qua ? ' class="bad"' : ''}>${k.qua}</td><td>${tkPct(k.dung, k.dung + k.tre)}</td></tr>`).join('')
     + '</tbody></table></div>';
 }
 function veThongKe(){
@@ -2599,10 +2666,10 @@ function veThongKe(){
   rows.forEach(r => { const ds = xlList(r.nguoiXL); (ds.length ? ds : ['(Chưa giao)']).forEach(p => { if (!theoNguoi.has(p)) theoNguoi.set(p, []); theoNguoi.get(p).push(r); }); });
   const nguoi = [...theoNguoi].map(([p, ds]) => [p, tkSo(ds)]).sort((a, b) => b[1].tong - a[1].tong || a[0].localeCompare(b[0], 'vi'));
   $('#tkBody').innerHTML = `<div class="tk-cards"><div class="tk-card"><b>${t.tong}</b>Văn bản đến</div><div class="tk-card"><b>${t.xong}</b>Đã xử lý xong (${tkPct(t.xong, t.tong)})</div>`
-    + `<div class="tk-card ok"><b>${tkPct(t.dung, t.xong)}</b>Xử lý đúng hạn (${t.dung}/${t.xong})</div><div class="tk-card${t.qua ? ' bad' : ''}"><b>${t.qua}</b>Đang quá hạn</div></div>`
+    + `<div class="tk-card ok"><b>${tkPct(t.dung, t.dung + t.tre)}</b>Xử lý đúng hạn (${t.dung}/${t.dung + t.tre})</div><div class="tk-card${t.qua ? ' bad' : ''}"><b>${t.qua}</b>Đang quá hạn</div></div>`
     + `<h4 class="tk-h">${y ? 'Theo tháng nhận (năm ' + esc(y) + ')' : 'Theo năm'}</h4>` + tkBang(y ? 'Tháng' : 'Năm', nhom, Math.max(...nhom.map(n => n[1].tong)))
     + `<h4 class="tk-h">Theo đơn vị/người xử lý</h4>` + tkBang('Đơn vị/người xử lý', nguoi, Math.max(...nguoi.map(n => n[1].tong)))
-    + `<p class="muted" style="font-size:calc(var(--fs,15px)*0.893)">Đúng hạn: đã xử lý xong và ngày hoàn thành không sau hạn xử lý (văn bản không có hạn tính là đúng hạn). Đang quá hạn: chưa xử lý xong và đã qua hạn xử lý.</p>`;
+    + `<p class="muted" style="font-size:calc(var(--fs,15px)*0.893)">Đúng hạn: đã xử lý xong và ngày hoàn thành không sau hạn xử lý (văn bản không có hạn tính là đúng hạn). Đang quá hạn: chưa xử lý xong và đã qua hạn xử lý.${t.thieuNgay ? ` <b>${t.thieuNgay} văn bản đã xử lý nhưng thiếu Ngày hoàn thành</b>: không tính vào tỷ lệ đúng hạn; mở văn bản, bấm Sửa để bổ sung.` : ''}</p>`;
   $('#tkBody').querySelectorAll('table.co-bang').forEach(coBang);
 }
 coBangTheoDoi.observe($('#tkBody'));
@@ -2625,31 +2692,19 @@ $('#tkExcel').addEventListener('click', async () => {
     bang.querySelectorAll('tr').forEach((tr, i) => hang.push([...tr.cells].map(c => { const v = c.textContent.trim(); return [i && /^\d+$/.test(v) ? +v : v, i ? 3 : 2]; })));
     hang.push([]);
   });
-  const xe = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const col = i => String.fromCharCode(65 + i), X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-  const OX = 'application/vnd.openxmlformats-officedocument.spreadsheetml', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const sheet = `${X}<worksheet ${NS}><cols><col min="1" max="1" width="34" customWidth="1"/><col min="2" max="8" width="14" customWidth="1"/></cols><sheetData>`
+  const col = i => String.fromCharCode(65 + i);
+  const sheet = `${XML_DAU}<worksheet ${XL_NS}><cols><col min="1" max="1" width="34" customWidth="1"/><col min="2" max="8" width="14" customWidth="1"/></cols><sheetData>`
     + hang.map((h, r) => `<row r="${r + 1}">${h.map(([v, s], c) => typeof v === 'number' ? `<c r="${col(c)}${r + 1}" s="${s}"><v>${v}</v></c>`
         : `<c r="${col(c)}${r + 1}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`).join('')}</row>`).join('')
     + `</sheetData><pageSetup paperSize="9" orientation="landscape"/></worksheet>`;
   const vien = '<left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/>';
-  const styles = `${X}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="12"/><name val="Times New Roman"/></font><font><b/><sz val="12"/><name val="Times New Roman"/></font></fonts>`
+  const styles = `${XML_DAU}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="12"/><name val="Times New Roman"/></font><font><b/><sz val="12"/><name val="Times New Roman"/></font></fonts>`
     + `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>`
     + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${vien}</border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
     + `<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>`
     + `<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
     + `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/></cellXfs></styleSheet>`;
-  const blob = zipStore([
-    ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
-      + `<Override PartName="/xl/workbook.xml" ContentType="${OX}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${OX}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${OX}.styles+xml"/></Types>`],
-    ['_rels/.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml', `${X}<workbook ${NS}><sheets><sheet name="Thống kê" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-    ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
-    ['xl/worksheets/sheet1.xml', sheet], ['xl/styles.xml', styles]], OX + '.sheet');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `thong-ke-van-ban-den_${y || 'tat-ca'}_${today()}.xlsx`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  taiVe(goiXlsx('Thống kê', sheet, styles), `thong-ke-van-ban-den_${y || 'tat-ca'}_${today()}.xlsx`);
 });
 $('#tkIn').addEventListener('click', async () => {
   const org = await tenCoQuan(), y = $('#tkNam').value;
@@ -2684,23 +2739,28 @@ async function giaiNenXlsx(buf){
 // Trang tính đầu tiên -> mảng hàng (mỗi hàng là mảng giá trị theo cột A, B, C…)
 function docTrangTinh(tep){
   const P = s => new DOMParser().parseFromString(s, 'application/xml');
-  const chu = el => [...el.getElementsByTagName('t')].filter(t => t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join('');
-  const ss = tep.has('xl/sharedStrings.xml') ? [...P(tep.get('xl/sharedStrings.xml')).getElementsByTagName('si')].map(chu) : [];
+  const the = (el, ten) => [...el.getElementsByTagNameNS('*', ten)];   // nhiều phần mềm ghi thẻ có tiền tố: <x:row>
+  // "_x000D_": cách Excel ghi ký tự đặc biệt (ở đây là xuống dòng kiểu Windows) trong ô chữ
+  const chu = el => the(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')
+    .replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\r/g, '');
+  const ss = tep.has('xl/sharedStrings.xml') ? the(P(tep.get('xl/sharedStrings.xml')), 'si').map(chu) : [];
+  const hang = [];
   let duong = 'xl/worksheets/sheet1.xml';
   try {
-    const rid = P(tep.get('xl/workbook.xml')).getElementsByTagName('sheet')[0].getAttribute('r:id');
-    const rel = [...P(tep.get('xl/_rels/workbook.xml.rels')).getElementsByTagName('Relationship')].find(x => x.getAttribute('Id') === rid);
+    const wb = P(tep.get('xl/workbook.xml'));
+    hang.he1904 = /^(1|true)$/.test(the(wb, 'workbookPr')[0]?.getAttribute('date1904'));   // tệp lưu trên máy Mac đời cũ
+    const rid = [...the(wb, 'sheet')[0].attributes].find(a => a.localName === 'id').value;
+    const rel = the(P(tep.get('xl/_rels/workbook.xml.rels')), 'Relationship').find(x => x.getAttribute('Id') === rid);
     if (rel) { const t = rel.getAttribute('Target'); duong = t.startsWith('/') ? t.slice(1) : 'xl/' + t; }
   } catch {}
   if (!tep.has(duong)) throw new Error('Không đọc được trang tính đầu tiên của tệp Excel');
   const cot = ref => { let n = 0; for (const ch of ref.replace(/\d+$/, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
-  const hang = [];
-  for (const row of P(tep.get(duong)).getElementsByTagName('row')) {
+  for (const row of the(P(tep.get(duong)), 'row')) {
     const a = [];
-    [...row.getElementsByTagName('c')].forEach((c, i) => {
-      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]?.textContent;
+    the(row, 'c').forEach((c, i) => {
+      const t = c.getAttribute('t'), v = the(c, 'v')[0]?.textContent;
       a[c.getAttribute('r') ? cot(c.getAttribute('r')) : i] =
-        t === 's' ? (ss[+v] ?? '') : t === 'inlineStr' ? chu(c) : t === 'str' || t === 'e' ? (v ?? '') : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v == null ? '' : +v;
+        t === 's' ? (ss[+v] ?? '') : t === 'inlineStr' ? chu(c) : t === 'str' || t === 'e' || t === 'd' ? (v ?? '') : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : v == null ? '' : +v;
     });
     hang[row.getAttribute('r') ? +row.getAttribute('r') - 1 : hang.length] = a;
   }
@@ -2729,7 +2789,7 @@ function ngayNhap(v){
   else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) iso = m[0];
   else return null;
   const d = new Date(iso + 'T00:00:00Z');
-  return !isNaN(d) && d.toISOString().slice(0, 10) === iso ? iso : null;
+  return !isNaN(d) && iso >= '1900' && iso < '2100' && d.toISOString().slice(0, 10) === iso ? iso : null;
 }
 // Cột của tệp mẫu [tiêu đề, độ rộng]: dùng để tạo tệp mẫu và để kiểm tra tệp tải lên có đúng mẫu không
 // Phần tử thứ 3 (chỉ dùng khi tạo tệp mẫu): k = kiểu ô ('khoa' khóa không cho nhập | 'ngay' | 'chu' | 'dong' chữ tự xuống dòng |
@@ -2779,6 +2839,10 @@ function phanTichNhap(hang){
   kiemCotMau(hang, MAU_VB);
   const dau = 0, map = (hang[0] || []).map(v => NHAP_COT[tenCot(v ?? '')]);
   const ds = [], daCo = new Set(data.map(r => r.nam + '/' + r.soDen)), trongTep = new Set();
+  // Có thể trùng (nhập nhầm một tệp hai lần…): cùng Số ký hiệu + Cơ quan ban hành, Ngày ban hành không khác nhau -> chỉ nhắc, vẫn cho nhập
+  const khoa = r => khoaTen(r.soKyHieu) + '|' + khoaTen(r.coQuan), daVao = new Map();
+  const nho = (r, ten) => { const k = khoa(r); if (!daVao.has(k)) daVao.set(k, []); daVao.get(k).push({ ngay: r.ngayVB || '', ten }); };
+  data.forEach(r => nho(r, `đã vào sổ, số đến ${r.soDen}/${r.nam}`));
   for (let i = dau + 1; i < hang.length; i++) {
     const a = hang[i] || [], v = {}, loi = [];
     map.forEach((f, c) => { if (f && v[f] === undefined) v[f] = a[c] ?? ''; });
@@ -2793,7 +2857,7 @@ function phanTichNhap(hang){
     if (!v.doKhan) v.doKhan = 'Thường';
     if (!v.soKyHieu && !v.coQuan && !v.trichYeu) continue;   // hàng trống / dòng chú thích
     if (!v.ngayDen && typeof v.soDen === 'string' && /\D/.test(v.soDen.trim())) continue;   // dòng ghi chú (vd. chú thích màu cuối tệp Xuất Excel)
-    NHAP_NGAY.forEach(f => { if (f in v) { const d = ngayNhap(v[f]); if (d === null) { loi.push(LABELS[f].replace(':', '') + ' sai (cần dd/mm/yyyy)'); v[f] = ''; } else v[f] = d; } });
+    NHAP_NGAY.forEach(f => { if (f in v) { const d = ngayNhap(hang.he1904 && typeof v[f] === 'number' ? v[f] + 1462 : v[f]); if (d === null) { loi.push(LABELS[f].replace(':', '') + ' sai (cần dd/mm/yyyy)'); v[f] = ''; } else v[f] = d; } });
     ['ngayDen', 'soKyHieu', 'coQuan', 'trichYeu'].forEach(f => { if (!v[f] && !loi.some(l => l.startsWith(LABELS[f].replace(':', '')))) loi.push('Thiếu ' + LABELS[f].replace(':', '').toLowerCase()); });
     if (v.trangThai && !['Chờ xử lý', 'Đang xử lý', 'Đã xử lý', 'Lưu hồ sơ'].includes(v.trangThai)) loi.push('Trạng thái phải là: Chờ xử lý, Đang xử lý, Đã xử lý hoặc Lưu hồ sơ');
     const sd = String(v.soDen ?? '').trim();
@@ -2805,7 +2869,9 @@ function phanTichNhap(hang){
       else if (trongTep.has(k)) loi.push(`Số đến ${v.soDen} năm ${nam} bị lặp trong tệp`);
       trongTep.add(k);
     }
-    ds.push({ dong: i + 1, v, loi, kq: '' });
+    const trung = loi.length ? null : (daVao.get(khoa(v)) || []).find(x => !x.ngay || !v.ngayVB || x.ngay === v.ngayVB);
+    if (!loi.length) nho(v, `lặp với dòng ${i + 1} trong tệp`);
+    ds.push({ dong: i + 1, v, loi, kq: '', trung: trung && 'Có thể trùng: ' + trung.ten });
   }
   // Tự đánh số đến cho các dòng bỏ trống STT: tiếp theo số lớn nhất của năm (trong sổ và trong tệp)
   const lon = {};
@@ -2814,13 +2880,23 @@ function phanTichNhap(hang){
   ds.forEach(d => { if (!d.v.soDen && !d.loi.length) { const n = d.v.ngayDen.slice(0, 4); d.v.soDen = lon[n] = (lon[n] || 0) + 1; d.tuDanh = true; } });
   return ds;
 }
+// Ghi một dòng vào sổ. Số tự đánh đã có người dùng (vừa vào sổ ở máy khác, hoặc đang nằm trong Thùng rác) thì lấy số kế tiếp của máy chủ
+async function nhapMot(d){
+  for (let lan = 1; ; lan++) {
+    try { return await api('POST', '/api/docs', d.v); }
+    catch (e) {
+      if (!d.tuDanh || e.status !== 409 || lan > 3) throw e;
+      d.v.soDen = (await api('GET', '/api/docs/next?nam=' + d.v.ngayDen.slice(0, 4))).soDen;
+    }
+  }
+}
 function veNhap(){
   const hop = nhapDs.filter(d => !d.loi.length && !d.xong).length, loi = nhapDs.filter(d => d.loi.length).length, xong = nhapDs.filter(d => d.xong).length;
   $('#nhapXem').innerHTML = `<p><b>${nhapDs.length}</b> dòng văn bản · <b>${hop}</b> dòng sẽ nhập${loi ? ` · <span style="color:var(--bad)"><b>${loi}</b> dòng lỗi (không nhập)</span>` : ''}${xong ? ` · <span style="color:var(--ok)"><b>${xong}</b> đã nhập</span>` : ''}</p>`
     + `<div class="nhap-wrap"><table class="tk-t nhap-t"><thead><tr><th>Dòng</th><th>Số đến</th><th>Ngày nhận</th><th>Số, ký hiệu</th><th>Cơ quan ban hành</th><th>Trích yếu</th><th>Kiểm tra</th></tr></thead><tbody>`
     + nhapDs.map(d => `<tr class="${d.loi.length ? 'loi' : d.xong ? 'xong' : ''}"><td>${d.dong}</td><td>${esc(d.v.soDen)}${d.tuDanh ? ' <span class="muted">(tự đánh)</span>' : ''}</td><td>${esc(fmt(d.v.ngayDen))}</td>`
       + `<td>${esc(d.v.soKyHieu)}</td><td class="l">${esc(d.v.coQuan)}</td><td class="l">${esc(String(d.v.trichYeu).slice(0, 120))}</td>`
-      + `<td class="l">${esc(d.loi.length ? d.loi.join('; ') : d.kq || 'Hợp lệ')}</td></tr>`).join('') + '</tbody></table></div>';
+      + `<td class="l">${esc(d.loi.length ? d.loi.join('; ') : d.kq || d.trung || 'Hợp lệ')}</td></tr>`).join('') + '</tbody></table></div>';
   $('#nhapChay').disabled = !hop;
   $('#nhapChay').textContent = hop ? `Nhập ${hop} văn bản` : 'Nhập';
 }
@@ -2829,9 +2905,10 @@ function moNhap(){
   $('#nhapChay').disabled = true; $('#nhapChay').textContent = 'Nhập';
   $('#dlgNhap').showModal();
 }
-$('#nhapChon').addEventListener('click', () => $('#nhapTep').click());
+// xóa tệp đang giữ trước khi mở cửa sổ chọn: sửa tệp Excel rồi chọn lại đúng tệp đó thì trình duyệt mới báo "change"
+$('#nhapChon').addEventListener('click', () => { $('#nhapTep').value = ''; $('#nhapTep').click(); });
 // Trang Vào sổ văn bản: nút ở giữa thanh tiêu đề -> đóng trang vào sổ, mở Nhập văn bản từ Excel (như menu Khác)
-$('#frmNhap').addEventListener('click', () => { $('#dlgForm').close(); moNhap(); });
+$('#frmNhap').addEventListener('click', async () => { if (await hoiBoForm()) moNhap(); });
 $('#nhapTep').addEventListener('change', async () => {
   const f = $('#nhapTep').files[0]; if (!f) return;
   $('#nhapTen').textContent = f.name; $('#nhapXem').innerHTML = '<p class="muted">Đang đọc tệp…</p>';
@@ -2840,12 +2917,13 @@ $('#nhapTep').addEventListener('change', async () => {
 });
 $('#nhapChay').addEventListener('click', async () => {
   const ds = nhapDs.filter(d => !d.loi.length && !d.xong);
-  if (!ds.length || !await hoiXacNhan(`Nhập ${ds.length} văn bản vào sổ văn bản đến?`, 'Nhập', 'Không')) return;
+  const trung = ds.filter(d => d.trung).length;
+  if (!ds.length || !await hoiXacNhan(`Nhập ${ds.length} văn bản vào sổ văn bản đến?` + (trung ? `\n\n⚠ Có ${trung} văn bản có thể ĐÃ ĐƯỢC VÀO SỔ hoặc bị lặp trong tệp (xem cột "Kiểm tra").` : ''), 'Nhập', 'Không')) return;
   const btn = $('#nhapChay'); btn.disabled = true;
   let ok = 0;
   for (const [i, d] of ds.entries()) {
     btn.textContent = `Đang nhập ${i + 1}/${ds.length}…`;
-    try { const r = await api('POST', '/api/docs', d.v); d.xong = true; d.kq = `Đã nhập: số đến ${r.soDen}/${r.nam}`; ok++; }
+    try { const r = await nhapMot(d); d.v.soDen = r.soDen; d.xong = true; d.kq = `Đã nhập: số đến ${r.soDen}/${r.nam}`; ok++; }
     catch (e) { d.loi = [e.message]; }
   }
   veNhap(); await reload();
@@ -2859,9 +2937,7 @@ $('#nhapMau').addEventListener('click', () => taiTepMau(MAU_VB, [], 'Văn bản 
 // Tạo và tải tệp .xlsx mẫu: cot = [[tiêu đề, độ rộng, kiểu ô (tùy chọn, xem MAU_VB)]], vd = các hàng ví dụ (mảng chữ) dưới hàng tiêu đề.
 // Có cột kiểu 'khoa' -> bật bảo vệ trang tính (không mật khẩu): hàng tiêu đề, cột khóa và cột ngoài mẫu không nhập được.
 function taiTepMau(cot, vd, tenTrang, tenTep){
-  const xe = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-  const col = i => String.fromCharCode(65 + i), OX = 'application/vnd.openxmlformats-officedocument.spreadsheetml', X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const col = i => String.fromCharCode(65 + i);
   const HANG = 5000;   // số hàng có kiểu ô / danh sách chọn / hướng dẫn
   // Kiểu ô (chỉ số trong cellXfs bên dưới): 3 chữ, 4 chữ tự xuống dòng, 5 ngày, 6 khóa (nền xám nhạt)
   // Ô ngày để dạng Văn bản: Excel giữ nguyên chữ dd/mm/yyyy, không tự hiểu theo định dạng ngày (tháng/ngày) của Windows
@@ -2881,7 +2957,7 @@ function taiTepMau(cot, vd, tenTrang, tenTep){
                      : `errorTitle="Giá trị không hợp lệ" error="${xe(('Chỉ chọn trong danh sách: ' + ds.join(', ')).slice(0, 225))}"`;
     return `<dataValidation type="list" allowBlank="1" showErrorMessage="1" ${loi} ${nhac} sqref="${vung}"><formula1>${xe(cong)}</formula1></dataValidation>`;
   }).filter(Boolean);
-  const sheet = `${X}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+  const sheet = `${XML_DAU}<worksheet ${XL_NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     + `<cols>${cot.map(([, w, o], i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${o ? ` style="${KIEU[o.k]}"` : ''}/>`).join('')}</cols>`
     + `<sheetData><row r="1">${cot.map(([t], i) => `<c r="${col(i)}1" s="1" t="inlineStr"><is><t>${xe(t)}</t></is></c>`).join('')}</row>`
     // hàng ví dụ: kiểu 7 (chữ nghiêng xám, khóa: không sửa / xóa được khi trang tính đang bảo vệ)
@@ -2891,10 +2967,10 @@ function taiTepMau(cot, vd, tenTrang, tenTep){
     + (baoVe ? `<sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0" insertRows="0" sort="0" autoFilter="0"/>` : '')
     + (kiemTra.length ? `<dataValidations count="${kiemTra.length}">${kiemTra.join('')}</dataValidations>` : '')
     + `</worksheet>`;
-  const trangDs = `${X}<worksheet ${NS}><sheetData>${Array.from({ length: Math.max(0, ...dsAn.map(d => d.length)) }, (_, r) =>
+  const trangDs = `${XML_DAU}<worksheet ${XL_NS}><sheetData>${Array.from({ length: Math.max(0, ...dsAn.map(d => d.length)) }, (_, r) =>
       `<row r="${r + 1}">${dsAn.map((d, c) => r < d.length ? `<c r="${col(c)}${r + 1}" t="inlineStr"><is><t>${xe(d[r])}</t></is></c>` : '').join('')}</row>`).join('')}</sheetData>`
     + `<sheetProtection sheet="1" objects="1" scenarios="1"/></worksheet>`;
-  const styles = `${X}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>`
+  const styles = `${XML_DAU}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>`
     + `<fonts count="3"><font><sz val="12"/><name val="Times New Roman"/></font><font><b/><sz val="12"/><name val="Times New Roman"/></font>`
     + `<font><i/><sz val="12"/><color rgb="FF808080"/><name val="Times New Roman"/></font></fonts>`
     + `<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill>`
@@ -2911,20 +2987,7 @@ function taiTepMau(cot, vd, tenTrang, tenTep){
     + `<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyProtection="1"><protection locked="1"/></xf>`
     // 7 hàng ví dụ: chữ nghiêng xám trên nền xám nhạt, khóa
     + `<xf numFmtId="49" fontId="2" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyProtection="1"><protection locked="1"/></xf></cellXfs></styleSheet>`;
-  const blob = zipStore([
-    ['[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
-      + `<Override PartName="/xl/workbook.xml" ContentType="${OX}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${OX}.worksheet+xml"/>`
-      + (dsAn.length ? `<Override PartName="/xl/worksheets/sheet2.xml" ContentType="${OX}.worksheet+xml"/>` : '') + `<Override PartName="/xl/styles.xml" ContentType="${OX}.styles+xml"/></Types>`],
-    ['_rels/.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml', `${X}<workbook ${NS}><sheets><sheet name="${xe(tenTrang)}" sheetId="1" r:id="rId1"/>`
-      + (dsAn.length ? `<sheet name="DS" sheetId="2" state="hidden" r:id="rId3"/>` : '') + `</sheets></workbook>`],
-    ['xl/_rels/workbook.xml.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>`
-      + `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
-      + (dsAn.length ? `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>` : '') + `</Relationships>`],
-    ['xl/worksheets/sheet1.xml', sheet], ['xl/styles.xml', styles], ...(dsAn.length ? [['xl/worksheets/sheet2.xml', trangDs]] : [])], `${OX}.sheet`);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = tenTep; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  taiVe(goiXlsx(tenTrang, sheet, styles, '', dsAn.length ? trangDs : ''), tenTep);
 }
 
 /* ---------- Nhập danh sách tài khoản từ Excel (quản trị viên) ---------- */
@@ -2984,7 +3047,7 @@ $('#btnNhapTk').addEventListener('click', () => {
   $('#dlgNhapTk').showModal();
 });
 $('#nhapTkMau').addEventListener('click', () => taiTepMau(MAU_TK, [MAU_TK_VD], 'Tài khoản', 'mau-nhap-tai-khoan.xlsx'));
-$('#nhapTkChon').addEventListener('click', () => $('#nhapTkTep').click());
+$('#nhapTkChon').addEventListener('click', () => { $('#nhapTkTep').value = ''; $('#nhapTkTep').click(); });
 $('#nhapTkTep').addEventListener('change', async () => {
   const f = $('#nhapTkTep').files[0]; if (!f) return;
   $('#nhapTkTen').textContent = f.name; $('#nhapTkXem').innerHTML = '<p class="muted">Đang đọc tệp…</p>';
@@ -3029,6 +3092,7 @@ $('#menuList').addEventListener('click', e => {
   chayMenu(m);
 });
 async function chayMenu(m){
+  if (me?.doiMk && m !== 'logout') return;   // lần đăng nhập đầu chưa đổi mật khẩu: menu Khác của khung ngoài chỉ dùng được Đăng xuất
   try {
     if (m === 'pw') openPw();
     if (m === 'profile') openProfile();
@@ -3061,7 +3125,7 @@ function moTheoDiaChi(){
 /* ---------- Sự kiện chung ---------- */
 document.addEventListener('click', async e => {
   const t = e.target;
-  if (t.dataset.close !== undefined) t.closest('dialog').close();
+  if (t.dataset.close !== undefined) { const d = t.closest('dialog'); d.id === 'dlgForm' ? hoiBoForm() : d.close(); }
   if (t.dataset.clip !== undefined) {
     const c = t.closest('.clip'), open = c.classList.toggle('open');
     t.textContent = open ? 'Thu gọn' : 'Xem thêm';
@@ -3089,7 +3153,7 @@ $('#q').addEventListener('input', timTrongTep);
 // Xóa toàn bộ bộ lọc (không vẽ lại bảng: dùng được cả lúc đăng xuất, khi chưa có tài khoản đăng nhập)
 function xoaLoc(){ FILTERS.forEach(s => { const el = $(s); el.type === 'checkbox' ? el.checked = false : el.value = ''; }); page = 1; }
 $('#btnClear').onclick = () => { xoaLoc(); render(); };
-$('#btnReload').onclick = () => reload().then(() => toast('Đã tải lại dữ liệu.'));
+$('#btnReload').onclick = () => reload().then(ok => ok && toast('Đã tải lại dữ liệu.'));
 /* ---------- Ô chọn có icon ----------
    iconSelect(select, icoOf, sepBefore): giữ <select> gốc (ẩn) để mọi code cũ (đọc/gán .value, FormData, sự kiện input/change)
    chạy như trước; hiển thị bằng nút + danh sách tùy biến có icon. Gán .value / .selectedIndex bằng code, đổi danh sách
@@ -3212,6 +3276,8 @@ function bookWidths(){
 const xlWidth = px => Math.max(4, Math.round(px / 7 * 10) / 10);
 
 /* --- Tạo file Excel .xlsx thật (mỗi thông tin một cột), không cần thư viện ngoài --- */
+// Chữ ghi vào tệp Excel: tối đa 32.767 ký tự một ô, bỏ ký tự XML không cho phép (cả hai lỗi này làm Excel báo tệp hỏng), thoát & < > "
+const xe = v => String(v ?? '').slice(0, 32767).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function crc32(b){
   let t = crc32.t, c;
   if (!t) { t = crc32.t = new Uint32Array(256); for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } }
@@ -3243,14 +3309,32 @@ function zipStore(files, type){   // nén ZIP kiểu "store" (không nén) — �
   e.setUint32(12, cd, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...central, e], { type });
 }
+const XML_DAU = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const XL_NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+// Đóng gói trang tính thành tệp .xlsx. them: thẻ thêm sau <sheets> của workbook.xml; trangAn: trang ẩn "DS" (nguồn danh sách chọn)
+function goiXlsx(tenTrang, sheet, styles, them = '', trangAn = ''){
+  const OX = 'application/vnd.openxmlformats-officedocument.spreadsheetml', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const phan = (ten, loai) => `<Override PartName="/xl/${ten}.xml" ContentType="${OX}.${loai}+xml"/>`;
+  const lk = (id, loai, dich) => `<Relationship Id="${id}" Type="${REL}/${loai}" Target="${dich}"/>`;
+  const dsLk = s => `${XML_DAU}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${s}</Relationships>`;
+  return zipStore([
+    ['[Content_Types].xml', `${XML_DAU}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
+      + phan('workbook', 'sheet.main') + phan('worksheets/sheet1', 'worksheet') + (trangAn && phan('worksheets/sheet2', 'worksheet')) + phan('styles', 'styles') + '</Types>'],
+    ['_rels/.rels', dsLk(lk('rId1', 'officeDocument', 'xl/workbook.xml'))],
+    ['xl/workbook.xml', `${XML_DAU}<workbook ${XL_NS}><sheets><sheet name="${xe(tenTrang)}" sheetId="1" r:id="rId1"/>${trangAn && '<sheet name="DS" sheetId="2" state="hidden" r:id="rId3"/>'}</sheets>${them}</workbook>`],
+    ['xl/_rels/workbook.xml.rels', dsLk(lk('rId1', 'worksheet', 'worksheets/sheet1.xml') + lk('rId2', 'styles', 'styles.xml') + (trangAn && lk('rId3', 'worksheet', 'worksheets/sheet2.xml')))],
+    ['xl/worksheets/sheet1.xml', sheet], ['xl/styles.xml', styles], ...(trangAn ? [['xl/worksheets/sheet2.xml', trangAn]] : [])], OX + '.sheet');
+}
+function taiVe(blob, ten){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = ten; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 function buildXlsx(rows){
-  const xe = v => String(v ?? '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
-    .replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const col = i => String.fromCharCode(65 + i), last = col(BOOK_COLS.length - 1);
   const cell = (ref, v, s) => typeof v === 'number' ? `<c r="${ref}" s="${s}"><v>${v}</v></c>`
     : v === '' || v == null ? `<c r="${ref}" s="${s}"/>`
     : `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
-  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const SHEET = 'Sổ văn bản đến';
   let xml = `<row r="1" ht="26" customHeight="1">${cell('A1', BOOK_TITLE, 1)}</row>`
           + `<row r="2" ht="32" customHeight="1">${BOOK_COLS.map(([t], i) => cell(col(i) + 2, t, 2)).join('')}</row>`;
@@ -3265,7 +3349,7 @@ function buildXlsx(rows){
   // Dòng chú thích màu hạn xử lý ở cuối sổ
   const ln = rows.length + 4;
   xml += `<row r="${ln}">${cell('A' + ln, 'Hạn xử lý:', 0)}${cell('D' + ln, 'Còn hạn (trên 72 giờ)', 5)}${cell('F' + ln, 'Sắp đến hạn (trong 72 giờ)', 6)}${cell('H' + ln, 'Đến hạn (trong 24 giờ)/Quá hạn', 7)}</row>`;
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${NS}>`
+  const sheet = `${XML_DAU}<worksheet ${XL_NS}>`
     + `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`
     + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     + `<cols>${bookWidths().map((px, i) => `<col min="${i + 1}" max="${i + 1}" width="${xlWidth(px)}" customWidth="1"/>`).join('')}</cols>`
@@ -3279,7 +3363,7 @@ function buildXlsx(rows){
   const xfHan = (fo, fi) => `<xf numFmtId="0" fontId="${fo}" fillId="${fi}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>`;
   const xfBar = bo => `<xf numFmtId="0" fontId="0" fillId="0" borderId="${bo}" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>`;
   const thin = `<left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/>`;
-  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+  const styles = `${XML_DAU}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
     + `<fonts count="6">${font(0, 12)}${font(1, 12)}${font(1, 14)}${font(1, 12, '166534')}${font(1, 12, '422006')}${font(1, 12, '991B1B')}</fonts>`
     + `<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>`
     + `<fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill>${fill('DCFCE7')}${fill('FDE047')}${fill('FECACA')}</fills>`
@@ -3292,30 +3376,11 @@ function buildXlsx(rows){
     + `<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>`
     + xfHan(3, 3) + xfHan(4, 4) + xfHan(5, 5) + xfBar(2) + xfBar(3) + xfBar(4) + `</cellXfs>`
     + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS}><sheets><sheet name="${SHEET}" sheetId="1" r:id="rId1"/></sheets>`
-    + `<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${SHEET}'!$2:$2</definedName></definedNames></workbook>`;
-  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const OX = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
-  return zipStore([
-    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
-      + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
-      + `<Override PartName="/xl/workbook.xml" ContentType="${OX}.sheet.main+xml"/>`
-      + `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${OX}.worksheet+xml"/>`
-      + `<Override PartName="/xl/styles.xml" ContentType="${OX}.styles+xml"/></Types>`],
-    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
-      + `<Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ['xl/workbook.xml', workbook],
-    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
-      + `<Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`],
-    ['xl/worksheets/sheet1.xml', sheet],
-    ['xl/styles.xml', styles],
-  ], OX + '.sheet');
+  return goiXlsx(SHEET, sheet, styles, `<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${SHEET}'!$2:$2</definedName></definedNames>`);
 }
 // Khác → Xuất Excel: tải sổ (theo bộ lọc đang chọn) thành tệp .xlsx
 function xuatExcel(){
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(buildXlsx(filtered()));
-  a.download = `so-van-ban-den_${today()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  taiVe(buildXlsx(filtered()), `so-van-ban-den_${today()}.xlsx`);
 }
 
 /* ---------- Icon trước nhãn các trường (đăng nhập, văn bản, tài khoản, mật khẩu) và thông tin sao lưu ---------- */
@@ -3354,15 +3419,7 @@ ganIconNhan();
 boot();
 </script>
 
-
-
-
-
 <!-- Nội dung chân trang dùng chung, sửa trong /assets/theme.js (biến FOOTER) -->
 <footer id="siteFooter"></footer>
-
-
-
-
 </body>
 </html>

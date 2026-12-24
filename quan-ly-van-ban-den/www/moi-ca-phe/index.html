@@ -132,7 +132,7 @@ $('#cfBot').addEventListener('click', () => datLy(+$('#cfLy').value - 1));
 $('#cfThem').addEventListener('click', () => datLy(+$('#cfLy').value + 1));
 $('#cfLy').addEventListener('change', e => datLy(e.target.value));
 $('#cfTien').addEventListener('input', e => {
-  tien = parseInt(e.target.value.replace(/\D/g, ''), 10) || 0;
+  tien = parseInt(e.target.value.replace(/\D/g, '').slice(0, 9), 10) || 0;   // tối đa 9 chữ số: dài hơn thì nội dung không vừa mã QR
   e.target.value = tien ? dinhDang(tien) : '';
   $('#cfLy').value = Math.max(1, Math.round(tien / GIA_LY)); ve();
 });

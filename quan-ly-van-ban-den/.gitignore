@@ -4,7 +4,7 @@ data/
 # Tệp chương trình: tạo lại bằng src\build.bat
 *.exe
 
-# Lựa chọn máy chủ / máy trạm và địa chỉ máy chủ của từng máy (tự tạo khi chạy VanBanDen.exe)
+# Lựa chọn máy chủ / máy trạm và địa chỉ máy chủ của từng máy (tự tạo khi chạy phần mềm)
 che-do.txt
 dia-chi-may-chu.txt
 

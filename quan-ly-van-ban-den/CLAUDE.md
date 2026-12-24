@@ -4,7 +4,7 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 
 ### Cấu trúc
 - `src/Server.cs` — toàn bộ máy chủ trong một file C# (.NET Framework 4.5+): HTTP server tự viết, SQLite qua P/Invoke `winsqlite3.dll` (lớp `Db`), khay hệ thống (WinForms), launcher.
-- `src/build.bat` — biên dịch `VanBanDen.exe` bằng `csc.exe` có sẵn trong Windows. Tắt máy chủ trước khi build.
+- `src/build.bat` — biên dịch `Quản lý văn bản đến.exe` bằng `csc.exe` có sẵn trong Windows. Tắt máy chủ trước khi build.
 - `www/` — giao diện tĩnh (HTML/CSS/JS thuần, không có bước build). `www/index.html` là ứng dụng chính. `www/khung/index.html` là khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập, menu Khác): mọi trang khác chạy trong `<iframe>` của nó (`theme.js` tự chuyển trang mở trực tiếp về `/khung/?p=...`).
 - `data/` — dữ liệu thật của người dùng (`vanban.db`, tệp đính kèm, sao lưu). **Không sửa/xóa, không commit.**
 - `HUONG-DAN.txt` — hướng dẫn sử dụng; cập nhật khi thay đổi tính năng người dùng thấy được.
@@ -13,6 +13,7 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 - Chỉ dùng API có trong .NET Framework 4.x + các assembly đang tham chiếu trong `build.bat` (System.Web.Extensions, System.Windows.Forms, System.Drawing). Không NuGet, không thư viện ngoài.
 - Không dùng thư viện JS/CSS từ CDN — phải chạy được khi không có Internet.
 - Mọi endpoint API (`/api/*` trong `App.Route`) phải có test. Bộ test: `cong-cu/kiem-thu/chay-kiem-thu.ps1` (PowerShell gọi API trên máy chủ tạm với dữ liệu trống, không chạy trên `data/` thật; `-Exe <đường dẫn>` để thử một bản exe khác); thêm mục mới vào đó, nhớ gửi header `X-VBD: 1` cho yêu cầu khác GET.
+- Logic trong `www/index.html` (ngày, lọc, sắp xếp, Excel) có test: `node cong-cu/kiem-thu/kiem-tra-giao-dien.js` (lấy hàm cấp ngoài cùng theo tên, chạy trong Edge không cửa sổ). Mã QR: `node cong-cu/kiem-thu/kiem-tra-qr.js`. Hộp thoại và menu khay: `cong-cu/kiem-thu/kiem-tra-cua-so.ps1` (có cửa sổ nhỏ hiện lên khoảng 30 giây).
 - Xử lý lỗi theo mẫu sẵn có trong `Server.cs`:
   - Lỗi phía người dùng: `throw new HttpError(status, "<thông báo tiếng Việt>")` (400 dữ liệu sai, 401 chưa đăng nhập, 403 không có quyền, 404, 413). Vòng xử lý yêu cầu tự chuyển thành `Err(status, msg)` → JSON `{"error": "..."}`.
   - Lỗi SQLite đi qua `DbError`; lỗi khác được bắt chung và trả 500 — không nuốt lỗi im lặng trong handler.

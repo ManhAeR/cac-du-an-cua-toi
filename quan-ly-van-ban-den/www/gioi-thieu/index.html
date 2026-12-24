@@ -12,7 +12,7 @@
 .tbl-2c th:first-child{width:135px}
 .tbl-2c td:first-child{white-space:nowrap}
 .tbl-2c th,.tbl-2c td{vertical-align:middle}
-/* Tên tệp / thư mục (VanBanDen.exe, data\...): nền xám nhạt cho nổi bật; dùng màu trong suốt nên giao diện tối vẫn hợp */
+/* Tên tệp / thư mục (Quản lý văn bản đến.exe, data\...): nền xám nhạt cho nổi bật; dùng màu trong suốt nên giao diện tối vẫn hợp */
 main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28);border-radius:4px;padding:1px 6px;font-size:.92em;white-space:nowrap}
 </style>
 </head>
@@ -40,7 +40,7 @@ main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28
     <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/shield-check.svg" alt=""></div><h3>An toàn dữ liệu</h3></div>
       <p>Đăng nhập theo tài khoản, phân quyền theo vai trò, ghi nhật ký mọi thao tác thêm/sửa/xóa. Tự động sao lưu cơ sở dữ liệu mỗi ngày và mỗi khi tắt máy chủ; khôi phục dữ liệu chỉ thực hiện được trên chính máy chủ.</p></div>
     <div class="card"><div class="card-head"><div class="icon"><span class="ico" style="--i:url(/assets/icons/monitor.svg);--c:#ea580c" aria-hidden="true"></span></div><h3>Dùng chung nhiều máy</h3></div>
-      <p>Một máy chủ phục vụ mọi máy trong mạng nội bộ. Máy trạm chỉ cần chép một tệp <code>VanBanDen.exe</code>, nhập địa chỉ máy chủ là có biểu tượng mở phần mềm trong cửa sổ riêng, không cần cài đặt thêm.</p></div>
+      <p>Một máy chủ phục vụ mọi máy trong mạng nội bộ. Máy trạm chỉ cần chép một tệp <code>Quản lý văn bản đến.exe</code>, nhập địa chỉ máy chủ là có biểu tượng mở phần mềm trong cửa sổ riêng, không cần cài đặt thêm.</p></div>
     <div class="card"><div class="card-head"><div class="icon"><span class="ico" style="--i:url(/assets/icons/user-plus.svg);--c:#ca8a04" aria-hidden="true"></span></div><h3>Quản lý tài khoản</h3></div>
       <p>Quản trị viên tạo, sửa, khóa/mở, xóa tài khoản và đặt lại mật khẩu. Tên đăng nhập theo quy định thống nhất của đơn vị; mỗi người tự sửa thông tin cá nhân và đổi mật khẩu của mình.</p></div>
     <div class="card"><div class="card-head"><div class="icon"><img src="/assets/icons/palette.svg" alt=""></div><h3>Giao diện tùy chỉnh</h3></div>
@@ -76,7 +76,7 @@ main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28
       <tbody>
         <tr><td><b><span class="ico" style="--i:url(/assets/icons/lan.svg);--c:#4f46e5" aria-hidden="true"></span>Mô hình</b></td><td>Máy chủ nội bộ, truy cập bằng trình duyệt từ các máy trong mạng LAN (cổng mặc định 8080)</td></tr>
         <tr><td><b><img class="ico" src="/assets/icons/server.svg" alt="">Máy chủ</b></td><td>Windows 10/11, chạy ngầm với biểu tượng ở khay hệ thống; có thể đặt tự chạy khi bật máy</td></tr>
-        <tr><td><b><span class="ico" style="--i:url(/assets/icons/monitor.svg);--c:#ca8a04" aria-hidden="true"></span>Máy trạm</b></td><td>Chỉ cần tệp <code>VanBanDen.exe</code>; mở phần mềm trong cửa sổ riêng bằng Edge (hoặc Chrome, Cốc Cốc…)</td></tr>
+        <tr><td><b><span class="ico" style="--i:url(/assets/icons/monitor.svg);--c:#ca8a04" aria-hidden="true"></span>Máy trạm</b></td><td>Chỉ cần tệp <code>Quản lý văn bản đến.exe</code>; mở phần mềm trong cửa sổ riêng bằng Edge (hoặc Chrome, Cốc Cốc…)</td></tr>
         <tr><td><b><img class="ico" src="/assets/icons/puzzle.svg" alt="">Thành phần</b></td><td>.NET Framework 4.5 trở lên và SQLite – đều có sẵn trong Windows 10/11, không phải cài thêm</td></tr>
         <tr><td><b><span class="ico" style="--i:url(/assets/icons/database-backup.svg);--c:#16a34a" aria-hidden="true"></span>Cơ sở dữ liệu</b></td><td>SQLite, lưu tại thư mục <code>data\</code> trên máy chủ</td></tr>
         <tr><td><b><img class="ico" src="/assets/icons/paperclip.svg" alt="">Tệp đính kèm</b></td><td>Lưu tại <code>data\files\</code> theo năm và ngày tải lên; tối đa 100 MB mỗi tệp</td></tr>

@@ -71,7 +71,7 @@
   </details>
   <details class="faq">
     <summary><span class="ico" style="--i:url(/assets/icons/download.svg);--c:#64748b" aria-hidden="true"></span>Cài phần mềm lên máy trạm như thế nào?</summary>
-    <p>Chép riêng tệp <b>VanBanDen.exe</b> sang máy trạm rồi bấm đúp để chạy, nhập địa chỉ máy chủ (Ví dụ: <code>192.168.1.10:8080</code>). Địa chỉ này xem trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Phần mềm tự tạo biểu tượng “Quản lý văn bản” ngoài màn hình; lần sau chỉ cần bấm đúp biểu tượng đó. Muốn đổi địa chỉ máy chủ thì chạy lại VanBanDen.exe trên máy trạm.</p>
+    <p>Chép riêng tệp <b>Quản lý văn bản đến.exe</b> sang máy trạm rồi bấm đúp để chạy, nhập địa chỉ máy chủ (Ví dụ: <code>192.168.1.10:8080</code>). Địa chỉ này xem trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Phần mềm tự tạo biểu tượng “Quản lý văn bản” ngoài màn hình; lần sau chỉ cần bấm đúp biểu tượng đó. Muốn đổi địa chỉ máy chủ thì chạy lại tệp đó trên máy trạm.</p>
   </details>
   <details class="faq">
     <summary><span class="ico" style="--i:url(/assets/icons/alarm-clock.svg);--c:#ea580c" aria-hidden="true"></span>Màu ở cột “Hạn xử lý” có ý nghĩa gì?</summary>
@@ -134,7 +134,7 @@
         <label>Phòng làm việc:<input placeholder="Ví dụ: Phòng 102, tầng 1, tòa nhà A" name="vanThu.phong" maxlength="300"></label>
       </div>
     </div>
-    <div class="dlg-f"><button type="button" data-close>Hủy</button><button class="pri" id="btnSaveContact">Lưu thông tin</button></div>
+    <div class="dlg-f"><button type="button" data-close>Hủy</button><button class="pri">Lưu thông tin</button></div>
   </form>
 </dialog>
 
@@ -173,7 +173,10 @@ async function load(){
     if (admin && new URLSearchParams(location.search).has('sua')) openEdit();
   } catch {}
 }
-function openEdit(){
+async function openEdit(){
+  // lấy bản mới nhất: không để biểu mẫu trống (lúc tải trang bị lỗi mạng) hay bản cũ ghi đè thông tin đang có
+  try { const r = await fetch('/api/contact'); if (!r.ok) throw new Error('Lỗi ' + r.status); contact = await r.json(); render(); }
+  catch (e) { return thongBao('Không tải được thông tin liên hệ.\n' + e.message, 'loi', 'Sửa thông tin liên hệ'); }
   const f = $('#fContact');
   for (const el of f.elements) if (el.name) { const [s, k] = el.name.split('.'); el.value = (contact[s] || {})[k] || ''; }
   $('#dlgContact').showModal();

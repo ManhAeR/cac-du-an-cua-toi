@@ -1,0 +1,195 @@
+// Kiểm tra phần xử lý của giao diện (www/index.html): ngày, đọc / ghi Excel, lọc, sắp xếp, người xử lý, nhập từ Excel.
+// Chạy: node cong-cu/kiem-thu/kiem-tra-giao-dien.js   (cần Microsoft Edge, có sẵn trong Windows; không cần máy chủ)
+// Cách làm: lấy nguyên các hàm trong index.html đặt vào một trang tạm, mở bằng Edge không cửa sổ rồi đọc kết quả.
+const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
+const goc = path.join(__dirname, '..', '..', 'www', 'index.html');
+const html = fs.readFileSync(goc, 'utf8').replace(/\r\n/g, '\n');
+const ma = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+
+// Lấy một khai báo cấp ngoài cùng (bắt đầu ở đầu dòng): "function ten(…){…}" hoặc "const ten = …;"
+function lay(ten) {
+  const m = ma.match(new RegExp('^(?:(?:async )?function ' + ten + '\\(|(?:const|let) ' + ten + ' = )', 'm'));
+  if (!m) return `/* không có ${ten} */`;
+  const con = ma.slice(m.index), dong = con.slice(0, con.indexOf('\n'));
+  if (/^(const|let) /.test(dong) ? /;(\s*\/\/.*)?$/.test(dong) : /\}\s*$/.test(dong)) return dong;
+  const het = con.match(/\n[}\])][^\n]*|\n {2}[^\n]*;(?=\n[^\s})\]])/);
+  return con.slice(0, het.index + het[0].length);
+}
+const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'HAN', 'hanCua', 'deadlineInfo', 'deadlineState',
+  'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'nhapMot', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo',
+  'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
+
+const thu = String.raw`
+let data = [], names = [], me = { username: 'vt', fullname: 'Văn Thư', role: 'vanthu' };
+let pwBatBuoc = null, pfBatBuoc = null;
+let sortKey = 'soDen', sortDir = 1, timTep = new Map(), timTepQ = '';
+const $ = s => document.querySelector(s);
+const kq = []; const kt = (ten, dung, them) => kq.push([!!dung, ten + (dung ? '' : ' -> ' + JSON.stringify(them))]);
+const nem = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
+const vb = (soDen, them) => ({ id: soDen, soDen, nam: 2026, ngayDen: '2026-05-01', soKyHieu: 'A' + soDen, coQuan: 'X', trichYeu: 't', trangThai: 'Chờ xử lý', loai: '', doKhan: '', doMat: '', nguoiXL: '', ...them });
+const loc = (k, v) => { ['q','fYear','fLoai','fTT','fKhan','fFrom','fTo'].forEach(i => $('#' + i).value = ''); $('#fMine').checked = false; if (k) $(k).value = v; };
+const xlsx = async (tep) => docTrangTinh(new Map(Object.entries(tep)));
+const SO = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+const bang = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function chay(){
+  const apiThat = api;
+  // --- Ngày ---
+  kt('Ngày từ Excel: số ngày, chữ dd/mm/yyyy, kèm giờ', bang([ngayNhap(46000.75), ngayNhap('5/1/2026'), ngayNhap('05-01-2026 14:30'), ngayNhap('2026-01-05'), ngayNhap(''), ngayNhap('31/02/2026')],
+    ['2025-12-09', '2026-01-05', '2026-01-05', '2026-01-05', '', null]), [ngayNhap(46000.75)]);
+  kt('Ngày từ Excel: năm ngoài 1900–2099 báo sai ngay ở bảng kiểm tra (như máy chủ)', bang([ngayNhap('01/01/2100'), ngayNhap('01/01/0026'), ngayNhap('1899-12-31')], [null, null, null]),
+    [ngayNhap('01/01/2100'), ngayNhap('01/01/0026'), ngayNhap('1899-12-31')]);
+  const o = $('#oNgay').closest('.dp').querySelector('.dp-text');
+  const go = v => { o.value = v; o.dispatchEvent(new Event('input')); return o.checkValidity(); };
+  kt('Ô ngày: nhận 31/12/2099, không nhận 01/01/2100', go('31/12/2099') === true && go('01/01/2100') === false, [go('31/12/2099'), go('01/01/2100')]);
+
+  // --- Lọc, sắp xếp ---
+  data = [vb(1, { doKhan: '' }), vb(2, { doKhan: 'Thường' }), vb(3, { doKhan: 'Khẩn' })];
+  loc('#fKhan', 'Thường');
+  kt('Lọc Độ khẩn "Thường" gồm cả văn bản để trống (bảng hiện là Thường)', bang(filtered().map(r => r.id), [1, 2]), filtered().map(r => r.id));
+  data = [vb(12345678, { nam: 2025 }), vb(1), vb(2)]; loc(); sortKey = 'soDen';
+  kt('Sắp xếp STT: số đến rất lớn của năm trước vẫn đứng trước năm sau', bang(filtered().map(r => r.nam), [2025, 2026, 2026]), filtered().map(r => r.nam + '/' + r.soDen));
+  data = [vb(1, { coQuan: 'Yên Bái' }), vb(2, { coQuan: 'Đà Nẵng' }), vb(3, { coQuan: 'Công an' }), vb(4, { coQuan: 'Ủy ban' })]; sortKey = 'coQuan';
+  kt('Sắp xếp Cơ quan theo thứ tự chữ cái tiếng Việt', bang(filtered().map(r => r.id), [3, 2, 4, 1]), filtered().map(r => r.coQuan));
+  data = [vb(1, { soKyHieu: '10/CV' }), vb(2, { soKyHieu: '2/CV' })]; sortKey = 'soKyHieu';
+  kt('Sắp xếp Số, ký hiệu: 2/CV đứng trước 10/CV', bang(filtered().map(r => r.id), [2, 1]), filtered().map(r => r.soKyHieu));
+  data = [vb(1, { doKhan: 'Hỏa tốc' }), vb(2, { doKhan: '' }), vb(3, { doKhan: 'Thượng khẩn' }), vb(4, { doKhan: 'Khẩn' })]; sortKey = 'doKhan';
+  kt('Sắp xếp Độ khẩn theo mức', bang(filtered().map(r => r.id), [2, 4, 3, 1]), filtered().map(r => r.doKhan));
+  sortKey = 'soDen';
+  data = [vb(1, { coQuan: 'UBND  Phường' })]; loc('#q', 'ubnd phuong');
+  kt('Tìm kiếm: dữ liệu có khoảng trắng kép vẫn tìm ra', filtered().length === 1);
+  data = [vb(1, { loai: 'Công  văn "A"' })]; loc(); refreshLists();
+  $('#fLoai').selectedIndex = 1;
+  kt('Lọc Loại văn bản có khoảng trắng kép', filtered().length === 1, $('#fLoai').value);
+  data = [vb(1, { nam: 2024 })]; loc(); refreshLists(); $('#fYear').value = '2024';
+  data = [vb(1)]; refreshLists();
+  kt('Năm đang lọc không còn trong sổ: ô Năm về "Theo năm", không để trống', $('#fYear').selectedIndex === 0, $('#fYear').selectedIndex);
+
+  // --- Người xử lý gõ tay ---
+  names = [{ fullname: 'Nguyễn Văn An', username: 'mnt_an_1' }, { fullname: 'Trần Bình', username: 'mnt_binh_2' }, { fullname: 'Trần Bính', username: 'mnt_binh_3' }];
+  const tn = v => typeof tenNguoi === 'function' ? tenNguoi(v) : null;
+  kt('Người xử lý: gõ không dấu / tên đăng nhập ra đúng cán bộ', bang([tn('nguyen van an'), tn('MNT_AN_1')], [['Nguyễn Văn An'], ['Nguyễn Văn An']]), [tn('nguyen van an'), tn('MNT_AN_1')]);
+  kt('Người xử lý: gõ không dấu trùng 2 người thì giữ chữ đã gõ, gõ đúng dấu thì ra đúng người', bang([tn('tran binh'), tn('trần bính')], [['tran binh'], ['Trần Bính']]), [tn('tran binh'), tn('trần bính')]);
+  kt('Người xử lý: dán "A, B" thành 2 người', bang(tn(' Trần Bình ,  Phòng   Tổ chức,'), ['Trần Bình', 'Phòng Tổ chức']), tn(' Trần Bình ,  Phòng   Tổ chức,'));
+
+  // --- Đọc tệp Excel ---
+  const h1 = await xlsx({ 'xl/worksheets/sheet1.xml': '<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData><x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c><x:c r="B1"><x:v>5</x:v></x:c></x:row></x:sheetData></x:worksheet>',
+    'xl/sharedStrings.xml': '<x:sst xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:si><x:t>Chào</x:t></x:si></x:sst>' });
+  kt('Đọc Excel do phần mềm khác tạo (thẻ có tiền tố x:)', bang([...h1], [['Chào', 5]]), [...h1]);
+  const h2 = await xlsx({ 'xl/worksheets/sheet1.xml': '<worksheet ' + SO + '><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>dòng 1_x000D_\ndòng 2</t></is></c><c r="B1" t="d"><v>2026-05-01T00:00:00</v></c></row></sheetData></worksheet>' });
+  kt('Đọc Excel: bỏ mã _x000D_, ô kiểu ngày ISO', bang([...h2], [['dòng 1\ndòng 2', '2026-05-01T00:00:00']]), [...h2]);
+  const h3 = await xlsx({ 'xl/workbook.xml': '<workbook ' + SO + '><workbookPr date1904="1"/><sheets/></workbook>',
+    'xl/worksheets/sheet1.xml': '<worksheet ' + SO + '><sheetData><row r="1">' + MAU_VB.map(([t], i) => '<c r="' + String.fromCharCode(65 + i) + '1" t="inlineStr"><is><t>' + t + '</t></is></c>').join('')
+      + '</row><row r="2"><c r="B2"><v>44538</v></c><c r="C2" t="inlineStr"><is><t>1/cv</t></is></c><c r="E2" t="inlineStr"><is><t>X</t></is></c><c r="G2" t="inlineStr"><is><t>Y</t></is></c></row></sheetData></worksheet>' });
+  data = [];
+  const p3 = phanTichNhap(h3)[0];
+  kt('Đọc Excel lưu trên máy Mac (hệ ngày 1904)', p3 && p3.v.ngayDen === '2025-12-09', p3 && p3.v.ngayDen);
+
+  // --- Xuất rồi đọc lại ---
+  const dai = 'x'.repeat(40000);
+  data = [vb(1, { trichYeu: 'A\uFFFF & <b>"\u0001\n' + 'Ấ', coQuan: dai, hanXL: '2026-06-01' })]; loc();
+  let doc = null; const loiDoc = await nem(async () => { doc = docTrangTinh(await giaiNenXlsx(await buildXlsx(filtered()).arrayBuffer())); });
+  kt('Xuất Excel: ký tự hỏng không làm hỏng tệp, đọc lại đúng nội dung', doc && doc[2] && doc[2][7] === 'A & <b>"\nẤ' && doc[2][0] === 1 && doc[2][10] === '01/06/2026', loiDoc || (doc && doc[2] && doc[2][7]));
+  kt('Xuất Excel: ô không quá 32.767 ký tự (Excel báo tệp hỏng)', doc && doc[2] && doc[2][5].length === 32767, doc && doc[2] && doc[2][5].length);
+
+  // --- Nhập từ Excel ---
+  const dau = MAU_VB.map(([t]) => t), dong = (skh, cq, ty, ngay) => dau.map(t => t === 'Ngày nhận' ? '05/05/2026' : t === 'Số, ký hiệu' ? skh : t === 'Cơ quan ban hành' ? cq : t === 'Trích yếu' ? ty : t === 'Ngày ban hành' ? ngay || '' : '');
+  data = [vb(7, { soKyHieu: '12/QĐ-UBND', coQuan: 'UBND Tỉnh', ngayVB: '2026-05-01' })];
+  const ds = phanTichNhap([dau, dong('12/qđ-ubnd', 'ubnd  tỉnh', 'a', '01/05/2026'), dong('13/CV', 'Sở Y tế', 'b'), dong('13/cv', 'Sở Y tế', 'c'), dong('12/QĐ-UBND', 'UBND Tỉnh', 'd', '01/05/2025')]);
+  kt('Nhập Excel: báo dòng có thể đã vào sổ (vẫn cho nhập)', ds[0].loi.length === 0 && /số đến 7\/2026/.test(ds[0].trung || ''), ds[0]);
+  kt('Nhập Excel: báo dòng lặp trong tệp; khác ngày ban hành thì không báo', !ds[1].trung && /dòng 3/.test(ds[2].trung || '') && !ds[3].trung, ds.map(d => d.trung));
+  kt('Nhập Excel: tự đánh số tiếp theo trong sổ', bang(ds.map(d => d.v.soDen), [8, 9, 10, 11]), ds.map(d => d.v.soDen));
+  // số 8 đang ở Thùng rác (không có trong data): máy chủ từ chối -> hỏi số tiếp theo rồi gửi lại
+  const goi = []; const daCo = new Set([8]);
+  window.api = async (m, u, b) => { goi.push(m + ' ' + u);
+    if (m === 'GET') return { soDen: Math.max(...daCo) + 1 };
+    if (daCo.has(b.soDen)) throw Object.assign(new Error('Số đến 8 năm 2026 đã có'), { status: 409 });
+    daCo.add(b.soDen); return { soDen: b.soDen, nam: 2026 }; };
+  const nm = async d => typeof nhapMot === 'function' ? nhapMot(d) : api('POST', '/api/docs', d.v);
+  let r1 = null; const e1 = await nem(async () => { r1 = await nm(ds[0]); });
+  kt('Nhập Excel: số tự đánh vừa bị người khác dùng thì lấy số kế tiếp', r1 && r1.soDen === 9, e1);
+  const e2 = await nem(() => nm({ v: { soDen: 8, ngayDen: '2026-05-05' } }));
+  kt('Nhập Excel: số do người dùng ghi trong tệp thì không tự đổi', /đã có/.test(e2), e2);
+
+  // --- Biểu mẫu vào sổ ---
+  let nguoi = null;
+  Object.assign(window, { frm: $('#frm'), loadNames: async () => {}, picker: { set: v => { nguoi = v || ''; }, disable(){} }, loaiCombo: { close(){} }, iconHtml: () => '', toast: m => kq.push([false, 'openForm: ' + m]),
+    syncBaoCao(){}, syncNgayXong(){}, syncMinNgayVB(){}, renderFileList(){}, autoGrow(){},
+    api: async (m, u) => /next/.test(u) ? { soDen: 5 } : vb(4, { nguoiXL: 'Cán Bộ A' }) });
+  await openForm(4); $('#dlgForm').close(); const cu = nguoi; $('#frm').elements.nguoiXL.value = nguoi;
+  await openForm(); $('#dlgForm').close();
+  kt('Vào sổ văn bản mới: ô người xử lý trống, không giữ người của văn bản vừa mở trước', cu === 'Cán Bộ A' && nguoi === '', [cu, nguoi]);
+
+  // --- Rời form đang nhập dở ---
+  const F = $('#frm').elements; let hoi = 0, traLoi = false;
+  window.hoiXacNhan = async () => { hoi++; return traLoi; };
+  await openForm(4); await openForm(); const h0 = hoi;
+  kt('Form chưa sửa gì: mở văn bản khác không hỏi', h0 === 0 && $('#dlgForm').open, h0);
+  F.doKhan.value = 'Khẩn'; await openForm(4);
+  kt('Form đang nhập dở: có hỏi, chọn ở lại thì giữ nguyên nội dung', hoi === 1 && $('#dlgForm').open && F.doKhan.value === 'Khẩn' && editing === null, [hoi, F.doKhan.value]);
+  traLoi = true; await openForm(4);
+  kt('Form đang nhập dở: đồng ý bỏ thì mở văn bản kia', hoi === 2 && editing && editing.id === 4, [hoi, editing]);
+  newFiles = [{ name: 'a.pdf', size: 1 }]; traLoi = false; await openForm();
+  kt('Form chỉ mới chọn thêm tệp: cũng hỏi', hoi === 3 && newFiles.length === 1, [hoi, newFiles.length]);
+  newFiles = []; $('#dlgForm').close();
+  // Hết phiên (401) khi đang nhập dở
+  Object.assign(window, { xoaLoc(){}, showView(){}, toast(){}, fetch: async () => ({ ok: false, status: 401, json: async () => ({ error: 'hết phiên' }) }) });
+  const vtTruoc = me, hetPhien = async () => { me = vtTruoc; await openForm(); F.doKhan.value = 'Khẩn'; $('#dlgKhac').showModal(); return nem(() => apiThat('GET', '/api/docs')); };
+  const eh = await hetPhien();
+  kt('Hết phiên khi đang nhập dở: form và nội dung vẫn còn, hộp thoại khác đóng', eh === 'hết phiên' && me === null && $('#dlgForm').open && F.doKhan.value === 'Khẩn' && !$('#dlgKhac').open, [eh, $('#dlgForm').open, $('#dlgKhac').open]);
+  await nem(() => enter({ ...vtTruoc }));
+  kt('Đăng nhập lại đúng tài khoản đó: nhập tiếp được', $('#dlgForm').open && F.doKhan.value === 'Khẩn');
+  if ($('#dlgForm').open) $('#dlgForm').close();
+  await hetPhien(); await nem(() => enter({ ...vtTruoc, username: 'nguoi_khac' }));
+  kt('Đăng nhập bằng tài khoản khác: không thấy form của người trước', !$('#dlgForm').open);
+  pwBatBuoc = pfBatBuoc = () => {}; $('#dlgPw').classList.add('bat-buoc'); await nem(() => enter({ ...vtTruoc }));
+  kt('Hết phiên lúc đang bắt đổi mật khẩu: người đăng nhập sau không bị bắt đổi theo', !pwBatBuoc && !pfBatBuoc && !$('#dlgPw').classList.contains('bat-buoc'));
+  me = vtTruoc; await openForm(); await nem(() => apiThat('GET', '/api/docs'));
+  kt('Hết phiên khi form chưa nhập gì: đóng form', !$('#dlgForm').open);
+  me = vtTruoc;
+
+  // --- Ý kiến đang gõ ---
+  const gui = [], moVb = id => { $('#oYk').innerHTML = '<div id="ykList"></div><textarea id="ykText"></textarea><button id="ykGui"></button><details id="lsBox"><div id="lsList"></div></details>'; ganYKien(id); };
+  window.veYKien = () => {}; window.api = async (m, u, b) => { if (m === 'POST') gui.push([u, b.noiDung]); return []; };
+  const goYk = v => { $('#ykText').value = v; $('#ykText').dispatchEvent(new Event('input')); };
+  moVb(1); goYk('đang gõ dở'); moVb(2); const o2 = $('#ykText').value; moVb(1);
+  kt('Ý kiến đang gõ: mở văn bản khác rồi quay lại vẫn còn, không lẫn sang văn bản khác', o2 === '' && $('#ykText').value === 'đang gõ dở', [o2, $('#ykText').value]);
+  const vt = me; me = { ...me, username: 'nguoi_khac' }; moVb(1);
+  kt('Ý kiến đang gõ: tài khoản khác không thấy', $('#ykText').value === '', $('#ykText').value);
+  me = vt; moVb(1); await $('#ykGui').onclick(); moVb(1);
+  kt('Ý kiến đang gõ: gửi xong thì xóa bản nháp', bang(gui, [['/api/docs/1/y-kien', 'đang gõ dở']]) && $('#ykText').value === '', [gui, $('#ykText').value]);
+
+  // --- Thống kê ---
+  const X = { trangThai: 'Đã xử lý' }, tk = tkSo([vb(1, { ...X, hanXL: '2026-05-10', ngayXong: '2026-05-10' }), vb(2, { ...X, hanXL: '2026-05-10', ngayXong: '2026-05-11' }), vb(3, { ...X, hanXL: '2026-05-10', ngayXong: '' }), vb(4, { ...X, ngayXong: '' })]);
+  kt('Thống kê: đã xử lý, có hạn nhưng thiếu ngày hoàn thành thì không tính đúng hạn cũng không tính trễ', tk.xong === 4 && tk.dung === 2 && tk.tre === 1 && tk.thieuNgay === 1, tk);
+}
+chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
+`;
+const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
+<input id="q"><select id="fYear"></select><select id="fLoai"></select><select id="fTT"><option value=""></option></select><datalist id="dsCoQuan"></datalist>
+<select id="fKhan"><option value=""></option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
+<div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="date" id="oNgay">
+<form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b></dialog><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
+<script>${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\nasync function chay(){')}</script></body></html>`;
+
+const tam = fs.mkdtempSync(path.join(os.tmpdir(), 'vbd-giao-dien-')), tep = path.join(tam, 'thu.html');
+let loi = 0;
+try {
+  fs.writeFileSync(tep, trang);
+  const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].map(p => path.join(p || '', 'Microsoft/Edge/Application/msedge.exe')).find(p => fs.existsSync(p));
+  if (!edge) throw new Error('Không tìm thấy Microsoft Edge');
+  const r = spawnSync(edge, ['--headless=new', '--disable-gpu', '--no-first-run', '--enable-logging=stderr', '--user-data-dir=' + path.join(tam, 'ho-so'), '--virtual-time-budget=8000', '--dump-dom', 'file:///' + tep.replace(/\\/g, '/')],
+    { encoding: 'utf8', timeout: 60000, maxBuffer: 1 << 28 });
+  const m = (r.stdout || '').match(/<pre id="kq">([\s\S]*?)<\/pre>/);
+  if (!m) throw new Error('Trang thử không chạy được (lỗi cú pháp hoặc thiếu hàm):\n' + (r.stderr || '').split('\n').filter(l => /CONSOLE/.test(l)).join('\n'));
+  const kq = JSON.parse(m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&'));
+  // Danh sách tệp cấm ở giao diện phải giống máy chủ
+  const duoi = (nguon, mau) => (fs.readFileSync(path.join(__dirname, '..', '..', nguon), 'utf8').match(mau) || ['', ''])[1].match(/[a-z0-9]+/g).sort().join(' ');
+  const dGd = duoi('www/index.html', /DUOI_CAM = \/\\\.\(([^)]*)\)/), dMc = duoi('src/Server.cs', /DUOI_CAM = \{([^}]*)\}/);
+  kq.push([dGd === dMc && dGd.includes('exe'), 'Danh sách tệp cấm ở giao diện giống máy chủ' + (dGd === dMc ? '' : ' -> ' + dGd + ' | ' + dMc)]);
+  for (const [dung, ten] of kq) { console.log((dung ? '  ĐẠT  ' : '  SAI  ') + ten.slice(0, 400)); if (!dung) loi++; }
+  console.log(loi ? `\nCÓ ${loi} MỤC SAI` : `\nTẤT CẢ ĐẠT (${kq.length} mục)`);
+} catch (e) { console.log('  SAI  ' + e.message); loi = 1; }
+finally { try { fs.rmSync(tam, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch {} }
+process.exit(loi ? 1 : 0);

@@ -101,7 +101,10 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   }
   let user = null;
   async function dungMenu() {
-    try { user = (await (await fetch('/api/me')).json()).user || null; } catch (e) { user = null; }
+    try {
+      const me = await (await fetch('/api/me')).json(); user = me.user || null;
+      if (me.phienBan) document.querySelector('[data-phien-ban]').textContent = 'Phiên bản ' + me.phienBan;
+    } catch (e) { user = null; }
     const cho = document.getElementById('khungMenu');
     if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
     const ad = user.role === 'admin';

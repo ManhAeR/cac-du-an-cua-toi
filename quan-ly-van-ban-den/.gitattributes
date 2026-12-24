@@ -1,0 +1,5 @@
+# build.bat phai la CRLF: cmd doc sai tep LF co chu co dau (ban tai ZIP tu GitHub)
+*.bat text eol=crlf
+# kịch bản sh phải là LF
+*.sh text eol=lf
+pre-commit text eol=lf

@@ -60,7 +60,7 @@ else if (!location.pathname.startsWith('/khung/')) {
   ];
   const FOOTER = `
     <div class="footer-inner">
-      <span class="footer-copy">Copyright &copy; 2026 MạnhNT. All rights reserved.</span>
+      <span class="footer-copy">Copyright &copy; 2026 MạnhNT. All rights reserved.<br><span data-phien-ban></span></span>
       <div class="footer-clock">
         <div class="clock-now" data-clock>Bây giờ là: …</div>
         <div class="clock-note">(Lưu ý: Thời gian hiển thị trên phần mềm được điều chỉnh tự động theo cài đặt trên thiết bị của bạn)</div>

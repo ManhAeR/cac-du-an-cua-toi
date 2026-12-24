@@ -57,6 +57,8 @@ try {
   Nhom 'Khởi tạo và đăng nhập'
   $an = Phien
   Check ((Api $an GET '/api/me').json.setup -eq $true) 'CSDL trống: /api/me báo cần khởi tạo'
+  $pb = ([version][Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion).ToString(3)
+  Check ($pb -match '^[1-9]\d*\.\d\.\d$' -and (Api $an GET '/api/me').json.phienBan -eq $pb) "/api/me trả số phiên bản của tệp exe ($pb)"
   $ad = Phien
   $r = Api $ad POST '/api/setup' @{ fullname = 'Quản Trị Thử'; username = 'quantri'; password = $pw }
   Check ($r.code -eq 200) 'POST /api/setup tạo quản trị viên đầu tiên'

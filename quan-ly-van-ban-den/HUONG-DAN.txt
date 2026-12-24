@@ -17,8 +17,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      không mở được và Windows tự báo cần cài .NET Framework – tải theo đường dẫn ở trên.
    - Chú ý: Nếu máy tính này không có Internet. Hãy tải thành phần còn thiếu trên máy tính khác
      (có internet) rồi chép sang bằng USB và làm theo hướng dẫn.
-   - Phiên bản đang dùng: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký
+   - Phiên bản thành phần đang dùng: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký
      (dòng "Thành phần").
+   - Phiên bản phần mềm: xem ở góc trái chân trang phần mềm, cũng ở cửa sổ trên (dòng "Phiên bản phần mềm"),
+     hoặc chuột phải tệp exe > Properties > Details.
 
 1. KHỞI ĐỘNG MÁY CHỦ (trên 1 máy để làm máy chủ)
    - Lần đầu nhấp đúp "Quản lý văn bản đến.exe": phần mềm hỏi máy này là Máy chủ hay Máy trạm – chọn "Máy chủ"

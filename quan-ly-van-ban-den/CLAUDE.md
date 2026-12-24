@@ -5,6 +5,7 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 ### Cấu trúc
 - `src/Server.cs` — toàn bộ máy chủ trong một file C# (.NET Framework 4.5+): HTTP server tự viết, SQLite qua P/Invoke `winsqlite3.dll` (lớp `Db`), khay hệ thống (WinForms), launcher.
 - `src/build.bat` — biên dịch `Quản lý văn bản đến.exe` bằng `csc.exe` có sẵn trong Windows. Tắt máy chủ trước khi build.
+- `src/PhienBan.cs` — số phiên bản, mỗi lần commit tăng một số (1.0.9 → 1.1.0, 1.9.9 → 2.0.0). Trước khi dựng exe để commit: `sh cong-cu/tang-phien-ban.sh`. Quên thì hook `pre-commit` tự tăng, khi đó phải dựng lại exe. Máy mới tải kho mã: chép `cong-cu/pre-commit` vào `.git/hooks/`. Test: `sh cong-cu/kiem-thu/kiem-tra-phien-ban.sh`.
 - `www/` — giao diện tĩnh (HTML/CSS/JS thuần, không có bước build). `www/index.html` là ứng dụng chính. `www/khung/index.html` là khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập, menu Khác): mọi trang khác chạy trong `<iframe>` của nó (`theme.js` tự chuyển trang mở trực tiếp về `/khung/?p=...`).
 - `data/` — dữ liệu thật của người dùng (`vanban.db`, tệp đính kèm, sao lưu). **Không sửa/xóa, không commit.**
 - `HUONG-DAN.txt` — hướng dẫn sử dụng; cập nhật khi thay đổi tính năng người dùng thấy được.

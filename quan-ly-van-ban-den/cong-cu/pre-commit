@@ -1,0 +1,4 @@
+#!/bin/sh
+# Hook của git: chép tệp này vào .git/hooks/pre-commit (làm một lần trên mỗi máy tải kho mã về)
+f=quan-ly-van-ban-den/cong-cu/tang-phien-ban.sh
+[ ! -f $f ] || sh $f --hook

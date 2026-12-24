@@ -510,6 +510,7 @@ class Fail { public int Count; public DateTime Until, Last; }
 
 static class App
 {
+    static readonly string PhienBan = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);   // src/PhienBan.cs
     public static JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     static Db db;
     static string root, www, filesDir, backupDir;
@@ -694,6 +695,7 @@ static class App
             foreach (var ip in IpMay())
                 Console.WriteLine(" Máy khác trong mạng: http://" + ip + ":" + port);
         Console.WriteLine(" Dữ liệu lưu tại: " + dataDir);
+        Console.WriteLine(" Phiên bản phần mềm: " + PhienBan);
         Console.WriteLine(" Thành phần: .NET Framework " + Prereq.NetName() + ", SQLite " + Prereq.SqliteVersion());
         Console.WriteLine(" Máy chủ chạy ngầm: biểu tượng ở khay hệ thống (góc phải thanh tác vụ).");
         Console.WriteLine(" Tắt máy chủ: chuột phải biểu tượng đó > Tắt máy chủ.");
@@ -1028,11 +1030,11 @@ static class App
         {
             if (u != null)
             {
-                var me = new Dictionary<string, object> { { "user", Public(u) }, { "mayChu", Dns.GetHostName() } };
+                var me = new Dictionary<string, object> { { "user", Public(u) }, { "mayChu", Dns.GetHostName() }, { "phienBan", PhienBan } };
                 if ((string)u["role"] == "admin") me["canhBao"] = CanhBaoSaoLuu();
                 return J(me);
             }
-            return J(new Dictionary<string, object> { { "user", null }, { "mayChu", Dns.GetHostName() }, { "setup", Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users")) == 0 } });
+            return J(new Dictionary<string, object> { { "user", null }, { "mayChu", Dns.GetHostName() }, { "phienBan", PhienBan }, { "setup", Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users")) == 0 } });
         }
         if (a == "contact" && m == "GET") return GetContact();   // trang Liên hệ: ai cũng xem được
         if (a == "theme" && m == "GET") return GetTheme(u);      // giao diện mặc định: mọi trang (kể cả chưa đăng nhập) đều đọc; kèm giao diện cá nhân nếu đã đăng nhập

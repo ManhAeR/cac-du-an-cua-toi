@@ -302,7 +302,7 @@
   #userRows select{text-align:center;text-align-last:center}
   #fNewUser > label{border:1px solid var(--line);border-radius:var(--radius);padding:6px 10px 8px;justify-content:space-between;font-size:calc(var(--fs,15px)*0.929)}
   /* Phân trang danh sách tài khoản */
-  /* Nhật ký thao tác: kẻ khung từng ô, cột cố định để không tràn viền, chữ dài tự xuống dòng */
+  /* Nhật ký hệ thống: kẻ khung từng ô, cột cố định để không tràn viền, chữ dài tự xuống dòng */
   .log-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
   .log-bar #logQ{flex:1 1 220px;min-width:0}
   .log-bar label{display:flex;align-items:center;gap:6px;white-space:nowrap}
@@ -567,7 +567,7 @@
       <button data-m="theme" class="adm"><span class="ico" style="--i:url(/assets/icons/palette.svg);--c:#db2777" aria-hidden="true"></span>Sửa giao diện mặc định</button>
       <button data-m="pw"><span class="ico" style="--i:url(/assets/icons/key-round.svg);--c:#ca8a04" aria-hidden="true"></span>Đổi mật khẩu</button>
       <button data-m="thungrac" class="adm"><span class="ico" style="--i:url(/assets/icons/trash-2.svg);--c:#64748b" aria-hidden="true"></span>Thùng rác</button>
-      <button data-m="log" class="adm"><span class="ico" style="--i:url(/assets/icons/logs.svg);--c:#16a34a" aria-hidden="true"></span>Nhật ký thao tác</button>
+      <button data-m="log" class="adm"><span class="ico" style="--i:url(/assets/icons/logs.svg);--c:#16a34a" aria-hidden="true"></span>Nhật ký hệ thống</button>
       <button data-m="capnhat" class="adm"><span class="ico" style="--i:url(/assets/icons/refresh.svg);--c:#0284c7" aria-hidden="true"></span>Cập nhật phần mềm</button>
       <button data-m="backup" class="adm"><span class="ico" style="--i:url(/assets/icons/database-backup.svg);--c:#ea580c" aria-hidden="true"></span>Sao lưu và Khôi phục</button>
       <button data-m="excel"><span class="ico" style="--i:url(/assets/icons/file-spreadsheet.svg);--c:#15803d" aria-hidden="true"></span>Xuất Excel</button>
@@ -850,7 +850,7 @@
 
 <!-- Nhật ký -->
 <dialog id="dlgLog">
-  <div class="dlg-h"><span><img class="ico" src="/assets/icons/logs.svg" alt="">Nhật ký thao tác (tối đa 2000 dòng mới nhất trong khoảng ngày)</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+  <div class="dlg-h"><span><img class="ico" src="/assets/icons/logs.svg" alt="">Nhật ký hệ thống (tối đa 2000 dòng mới nhất trong khoảng ngày)</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
     <div class="log-bar">
       <input placeholder="Lọc nhật ký… (Ví dụ: tên đăng nhập, Sửa văn bản)" type="search" id="logQ">
@@ -2471,7 +2471,7 @@ function chonCachXoa(r){
         <p class="del-q">Xóa vĩnh viễn văn bản đến số <b>${esc(r.soDen)}/${esc(r.nam)}</b> (${esc(r.soKyHieu)})?</p>
         <p class="muted del-n">Văn bản có <b>${n}</b> tệp đính kèm.</p>
         <label class="del-opt"><input type="radio" name="delTep" value="giu" checked>
-          <span><b>Chỉ xóa văn bản, giữ lại Tệp đính kèm</b><small>Tệp vẫn nằm trong thư mục data\\files của phần mềm (đường dẫn ghi vào Nhật ký thao tác).</small></span></label>
+          <span><b>Chỉ xóa văn bản, giữ lại Tệp đính kèm</b><small>Tệp vẫn nằm trong thư mục data\\files của phần mềm (đường dẫn ghi vào Nhật ký hệ thống).</small></span></label>
         <label class="del-opt"><input type="radio" name="delTep" value="xoa">
           <span><b>Xóa tất cả (Văn bản và Tệp đính kèm)</b><small>Xóa luôn các tệp của văn bản này trong data\\files.</small></span></label>
         <p class="del-warn">${iconHtml('alert-triangle')}Xóa vĩnh viễn: thao tác này không hoàn tác được.</p>

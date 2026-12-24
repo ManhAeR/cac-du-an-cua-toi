@@ -20,8 +20,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      (có internet) rồi chép sang bằng USB và làm theo hướng dẫn.
    - Phiên bản thành phần đang dùng: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký
      (dòng "Thành phần").
-   - Phiên bản phần mềm: xem ở góc trái chân trang phần mềm, cũng ở cửa sổ trên (dòng "Phiên bản phần mềm"),
-     hoặc chuột phải tệp exe > Properties > Details.
+   - Phiên bản phần mềm: xem ở tiêu đề cửa sổ (khi đã đăng nhập) hoặc góc trái chân trang phần mềm, cũng ở
+     cửa sổ trên (dòng "Phiên bản phần mềm"), hoặc chuột phải tệp exe > Properties > Details.
 
 1. KHỞI ĐỘNG MÁY CHỦ (trên 1 máy để làm máy chủ)
    - Lần đầu nhấp đúp "Quản lý văn bản đến.exe": phần mềm hỏi máy này là Máy chủ hay Máy trạm – chọn "Máy chủ"
@@ -154,7 +154,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      "Xóa tài khoản" (hỏi lại trước khi xóa hẳn; không xóa được tài khoản đang đăng nhập).
    - Đổi tên đăng nhập: tên mới cũng phải theo cấu trúc ở mục a và không trùng tài khoản khác;
      người dùng đăng nhập bằng tên mới (mật khẩu giữ nguyên). Văn bản, tệp đính kèm do người
-     đó tạo/sửa được chuyển theo tên mới; nhật ký thao tác cũ giữ nguyên tên cũ.
+     đó tạo/sửa được chuyển theo tên mới; nhật ký hệ thống cũ giữ nguyên tên cũ.
 
    c) Sửa thông tin cá nhân (mọi tài khoản: "☰ Khác" → "Sửa thông tin cá nhân")
    - Gồm: Tên đăng nhập, Họ tên đầy đủ (bắt buộc), Ngày tháng năm sinh, Chức danh, Chức vụ,
@@ -221,7 +221,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        Xóa vĩnh viễn  : hiện bảng chọn
        ( ) Chỉ xóa văn bản, giữ lại Tệp đính kèm  (chọn sẵn)
            → xóa văn bản khỏi sổ; các tệp vẫn nằm trong data\files (đường dẫn từng tệp được ghi
-             vào Nhật ký thao tác và hiện trong bảng thông báo để tìm lại).
+             vào Nhật ký hệ thống và hiện trong bảng thông báo để tìm lại).
        ( ) Xóa tất cả (Văn bản và Tệp đính kèm)
            → xóa văn bản và xóa luôn các tệp của văn bản đó trong data\files (thư mục ngày nào
              trống thì xóa luôn thư mục đó).
@@ -334,7 +334,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                     sửa được mọi mục, trừ "Đơn vị/người xử lý" (việc giao do Văn thư / Quản trị
                     viên); đính kèm tệp, chỉ xóa được tệp do mình đính kèm. Không vào sổ văn bản
                     mới, không xóa văn bản, không xem văn bản không giao cho mình. Mọi lần sửa đều
-                    ghi vào Nhật ký thao tác.
+                    ghi vào Nhật ký hệ thống.
    Người nghỉ việc / chuyển công tác: Quản lý tài khoản → "Xem chi tiết" → tích "Khóa tài
    khoản" → "Lưu thông tin", hoặc bấm "Xóa tài khoản" để xóa hẳn. Văn bản và nhật ký do tài
    khoản đó tạo vẫn được giữ nguyên. Khi xóa hẳn, ô "Đơn vị/người xử lý" của các văn bản đã giao
@@ -490,7 +490,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      xuất ra theo đúng bộ lọc đang chọn trên trang chính.
      Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ). Trang
      Giới thiệu và Liên hệ cũng có nút "Vào sổ văn bản" ở góc dưới bên phải, theo đúng quyền của tài khoản. Các
-     mục cần Trang chính (tài khoản, mật khẩu, nhật ký, sao lưu, Xuất/Nhập Excel, In sổ, Thống kê, Vào sổ văn bản) tự chuyển về Trang
+     mục cần Trang chính (tài khoản, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Thống kê,
+     Vào sổ văn bản) tự chuyển về Trang
      chính và mở đúng chức năng. Chưa đăng nhập thì chỗ menu Khác là nút "Đăng nhập".
    - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Liên hệ, Khác) luôn ở
      trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
@@ -498,7 +499,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
          hệ để xem khi chưa đăng nhập). Ở Trang chính, chưa đăng nhập thì không đóng được cửa sổ này.
        + Vào sổ văn bản, Chi tiết, Sửa văn bản, Quản lý tài khoản, Nhật ký hệ thống, Thống kê trải đầy
          khoảng giữa. Hộp hỏi / thông báo nhỏ (Đồng ý – Hủy, xác nhận xóa) vẫn nổi.
-       + Nhập văn bản từ Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu và
+       + Nhập văn bản từ Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Cập nhật phần mềm, Sao lưu và
          Khôi phục, Sửa giao diện: cửa sổ nổi rộng bằng cửa sổ "Hẹp"; khi cửa sổ app đang ở "Hẹp" thì
          (trừ Sửa giao diện) phủ kín khoảng giữa.
        + Các trang của menu Khác không có nút X góc trên; bấm "Đóng" / "Hủy" (hoặc Esc) là về Trang chính.
@@ -536,7 +537,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Giữa chân trang có đồng hồ, cập nhật từng giây, dạng:
          Hôm nay là Chủ Nhật, ngày 06/12/2026 - Bây giờ là: 00:24:10 (GMT+7)
      (Lưu ý: thời gian hiển thị theo đồng hồ trên thiết bị của người dùng.)
-   - Họ tên và vai trò người đang đăng nhập hiện ở tiêu đề cửa sổ (thanh tiêu đề trang không còn lời chào).
+   - Phiên bản phần mềm, họ tên và vai trò người đang đăng nhập hiện ở tiêu đề cửa sổ (thanh tiêu đề trang không còn lời chào).
    - Các trang:  /  (Trang chính),  /gioi-thieu/,  /lien-he/   – nằm trong thư mục www\
      Khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập): www\khung\index.html
    - Giao diện dùng chung:  www\assets\theme.css  (màu, bố cục)

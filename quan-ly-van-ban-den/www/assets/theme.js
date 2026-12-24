@@ -203,14 +203,14 @@ else if (!location.pathname.startsWith('/khung/')) {
   }
 
   // ---- Tiêu đề cửa sổ (thanh tiêu đề / thanh tác vụ) theo tài khoản đang đăng nhập ----
-  // Đã đăng nhập: "Phần mềm Quản lý văn bản - Bạn đang đăng nhập với tên: <Họ tên> thuộc <Tổ công tác> - <Cơ quan/đơn vị>
+  // Đã đăng nhập: "Phần mềm Quản lý văn bản. Phiên bản <số> - Bạn đang đăng nhập với tên: <Họ tên> thuộc <Tổ công tác> - <Cơ quan/đơn vị>
   //                với vai trò là <Vai trò>"  (lấy từ Thông tin cá nhân; tự cập nhật khi thông tin thay đổi)
   // Chưa đăng nhập: "Phần mềm Quản lý văn bản được tạo bởi MạnhNT - SĐT: 0973.032.890"
   const TITLE_GUEST = 'Phần mềm Quản lý văn bản được tạo bởi MạnhNT - SĐT: 0973.032.890';
   const ROLE_TEN = { admin: 'Quản trị viên', vanthu: 'Văn thư', canbo: 'Cán bộ xử lý' };
   function titleFor(p) {
     if (!p || !p.fullname) return TITLE_GUEST;
-    let t = 'Phần mềm Quản lý văn bản - Bạn đang đăng nhập với tên: ' + p.fullname;
+    let t = 'Phần mềm Quản lý văn bản' + (p.phienBan ? '. Phiên bản ' + p.phienBan : '') + ' - Bạn đang đăng nhập với tên: ' + p.fullname;
     const to = (p.toCongTac || '').trim(), cq = (p.coQuan || '').trim();
     if (to) t += ' thuộc ' + to;
     if (cq) t += ' - ' + cq;

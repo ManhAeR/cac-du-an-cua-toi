@@ -416,10 +416,11 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        + Máy chủ có Internet thì tự xem có phiên bản mới sau khi khởi động 1 phút, rồi 6 giờ một lần.
          Có bản mới: Trang chính hiện thông báo kèm nội dung thay đổi, bấm "Cập nhật ngay" hoặc "Để sau"
          (hiện lại ở lần mở phần mềm sau).
-       + "☰ Khác" → "Cập nhật phần mềm": xem phiên bản, "Kiểm tra ngay", bật / tắt tự kiểm tra, bật "Tự cài bản
+       + "☰ Khác" → "Cập nhật phần mềm": xem phiên bản, "Kiểm tra ngay" (kết quả hiện cạnh
+         "Bản đang dùng", ví dụ "1.0.2 - Đang dùng bản mới nhất"), bật / tắt tự kiểm tra, bật "Tự cài bản
          mới trong khoảng 0 giờ đến 5 giờ sáng" (mặc định tắt; máy chủ phải đang bật lúc đó).
-       + Máy chủ không có Internet: trên máy khác, vào https://github.com/ManhAeR/cac-du-an-cua-toi/releases tải tệp
-         quan-ly-van-ban-den-….zip (KHÔNG giải nén, không đổi nội dung), chép qua USB, bấm "Cài từ tệp".
+       + Máy chủ không có Internet: trên máy có Internet, vào https://manh.info.vn/update-qlvb tải gói cập nhật (luôn là bản
+         mới nhất). Chép tệp .zip vào USB (KHÔNG giải nén), về máy chủ bấm "Cài từ tệp" và chọn tệp đó.
        + Trong lúc cập nhật (khoảng 1 phút), mọi máy hiện "Máy chủ đang cập nhật, vui lòng chờ ít phút" và không
          thao tác được. Xong thì tự mở lại, không phải đăng nhập lại; nội dung đang nhập dở vẫn còn để lưu tiếp.
          Có người đang tải tệp lên thì phần mềm chờ tải xong; quá 1 phút thì hủy cập nhật và báo quản trị viên.
@@ -432,7 +433,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
 
 8. GIAO DIỆN & CÁC TRANG
    - Tiêu đề cửa sổ (thanh tiêu đề, thanh tác vụ):
-       + Đã đăng nhập: "Phần mềm Quản lý văn bản - Bạn đang đăng nhập với tên: <Họ tên> thuộc
+       + Đã đăng nhập: "Phần mềm Quản lý văn bản. Phiên bản <số> - Bạn đang đăng nhập với tên: <Họ tên> thuộc
          <Tổ công tác> - <Cơ quan/đơn vị> với vai trò là <Vai trò>" (không có Tổ công tác / Cơ
          quan thì bỏ phần đó). Lấy từ Thông tin cá nhân; tự cập nhật ngay khi sửa thông tin cá
          nhân / thông tin liên hệ, khi quay lại cửa sổ và mỗi phút một lần.

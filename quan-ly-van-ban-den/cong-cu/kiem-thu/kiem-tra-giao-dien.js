@@ -17,7 +17,7 @@ function lay(ten) {
 }
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'HAN', 'hanCua', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'nhapMot', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
@@ -36,6 +36,10 @@ const bang = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 async function chay(){
   const apiThat = api;
   // --- Thông báo cập nhật ---
+  const tt = t => cnTrangThai({ phienBan: '1.0.2', moi: null, loiKiem: null, lucKiem: null, ...t }).join('|');
+  kt('Trạng thái cạnh "Bản đang dùng": chưa kiểm tra / mới nhất / có bản mới / không kiểm tra được',
+    bang([tt({}), tt({ lucKiem: 'x' }), tt({ lucKiem: 'x', moi: { phienBan: '1.0.3' } }), tt({ lucKiem: 'x', loiKiem: 'mất mạng' }), tt({ lucKiem: 'x', loiKiem: 'mất mạng', moi: { phienBan: '1.0.3' } })],
+      ['|', 'Đang dùng bản mới nhất|bk-ok', 'Có phiên bản mới 1.0.3|bk-warn', 'Không kiểm tra được|bk-bad', 'Có phiên bản mới 1.0.3|bk-warn']), tt({ lucKiem: 'x' }));
   const cn = (phienBan, den, moi, them) => cnLoiBao({ phienBan, moi: moi ? { phienBan: moi } : null, ketQua: den ? { ok: false, den, tu: '1.0.1', loi: 'x', luc: '2026-01-05 10:00:00' } : null, ...them }).slice(0, 12);
   kt('Báo cập nhật lỗi: có bản mới hơn bản lỗi, hoặc đã chép tay bản mới thì thôi báo',
     bang([cn('1.0.1', '1.0.2', '1.0.2'), cn('1.0.1', '1.0.2'), cn('1.0.1', '1.0.2', '1.0.3'), cn('1.0.2', '1.0.2'), cn('1.1.0', '1.0.2'), cn('1.0.1'), cn('1.0.1', '', '1.0.2', { loiCai: 'mất mạng' })],

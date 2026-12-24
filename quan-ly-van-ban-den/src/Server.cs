@@ -1112,7 +1112,7 @@ static class App
         // Thông tin cá nhân của chính mình: ai cũng xem / tự sửa được (trừ Tên đăng nhập, Vai trò, Cơ quan/đơn vị)
         if (a == "profile" && seg.Length == 1)
         {
-            if (m == "GET") return J(UserRow((long)u["id"]));
+            if (m == "GET") { var h = UserRow((long)u["id"]); h["phienBan"] = PhienBan; return J(h); }   // phienBan: tiêu đề cửa sổ
             if (m == "PUT") return db.Tran(() => SaveProfile(r.Json(), u, (long)u["id"], false));
         }
         if (a == "thong-bao" && seg.Length == 1 && m == "GET") return J(ThongBao(u));

@@ -313,6 +313,7 @@ try {
 
   Nhom 'Thông tin cá nhân, mật khẩu, giao diện, khôi phục'
   Check ((Api $cb GET '/api/profile').json.username -eq 'tst_canbo_1') 'xem thông tin cá nhân'
+  Check ((Api $cb GET '/api/profile').json.phienBan -match '^\d+\.\d\.\d$') 'có số phiên bản cho tiêu đề cửa sổ'
   Check ((Api $cb POST '/api/password' @{ old = 'sai'; new = 'abcdef12' }).code -eq 400) 'đổi mật khẩu, sai mật khẩu cũ -> 400'
   Check ((Api $cb POST '/api/password' @{ old = $pw; new = '123' }).code -eq 400) 'mật khẩu mới quá ngắn -> 400'
   $th = @{ pri = '#15803d'; mode = 'light'; fs = '14'; width = 'none'; density = 'normal'; radius = '6'; header = 'color'; sticky = 'off'; footer = 'fixed' }

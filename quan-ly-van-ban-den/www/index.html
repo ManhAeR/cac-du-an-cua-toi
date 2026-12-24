@@ -875,14 +875,14 @@
   <div class="dlg-h"><span><img class="ico" src="/assets/icons/refresh.svg" alt="">Cập nhật phần mềm</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
     <dl class="info">
-      <dt>Bản đang dùng:</dt><dd id="cnBan"></dd>
+      <dt>Bản đang dùng:</dt><dd><span id="cnBan"></span><b id="cnTrang" role="status"></b></dd>
       <dt>Bản mới:</dt><dd id="cnMoi" style="white-space:pre-line"></dd>
       <dt>Lần kiểm tra gần nhất:</dt><dd id="cnLuc"></dd>
       <dt>Lần cập nhật gần nhất:</dt><dd id="cnKq" style="white-space:pre-line"></dd>
     </dl>
     <p><label><input type="checkbox" id="cnTuKiem"> Tự kiểm tra bản mới (máy chủ cần có Internet)</label></p>
     <p><label><input type="checkbox" id="cnTuCai"> Tự cài bản mới trong khoảng 0 giờ đến 5 giờ sáng</label></p>
-    <p class="muted">Máy chủ không có Internet: tải tệp quan-ly-van-ban-den-….zip bằng máy khác, chép qua USB rồi bấm "Cài từ tệp".</p>
+    <p class="muted">Nếu máy chủ không có Internet thì không thể tự cập nhật được. Quản trị viên tải gói cập nhật mới tại: <a id="cnTai" href="https://manh.info.vn/update-qlvb" target="_blank" rel="noopener"><b>https://manh.info.vn/update-qlvb</b></a> bằng một máy tính có mạng Internet, chép vào USB rồi cắm vào máy chủ. Sau đó bấm "Cài từ tệp" và chọn đúng tệp mới chép vào trên USB là xong nhé.</p>
   </div>
   <div class="dlg-f"><button type="button" data-close>Đóng</button><button type="button" id="cnTep" data-ico="folder-open">Cài từ tệp</button><button type="button" id="cnKiem" data-ico="search">Kiểm tra ngay</button><button type="button" class="pri" id="cnCai" data-ico="download">Cập nhật ngay</button></div>
   <input type="file" id="cnChon" accept=".zip" hidden>
@@ -1223,6 +1223,7 @@ function badgeHan(r, small = true, k = 'hanXL'){
 let toastTimer;
 function toast(msg, err){
   const t = $('#toast'); t.innerHTML = iconHtml(err ? 'alert-triangle' : 'check-circle') + iconHoa(msg); t.className = err ? 'err' : ''; t.hidden = false;
+  if (t.showPopover) { t.popover = 'manual'; t.hidePopover(); t.showPopover(); }   // nổi trên cả hộp thoại đang mở, không bị lớp mờ che
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, err ? 6000 : 3500);
 }
 async function api(method, url, body, raw){
@@ -1333,9 +1334,11 @@ async function baoBanMoi(){
   };
 }
 setInterval(() => { if (me && !document.hidden) baoBanMoi(); }, 60000);
+const cnTrangThai = t => t.moi ? ['Có phiên bản mới ' + t.moi.phienBan, 'bk-warn'] : t.loiKiem ? ['Không kiểm tra được', 'bk-bad'] : t.lucKiem ? ['Đang dùng bản mới nhất', 'bk-ok'] : ['', ''];
+function cnGhi(chu, lop = ''){ $('#cnBan').textContent = cnTT.phienBan + (chu && ' - '); $('#cnTrang').textContent = chu; $('#cnTrang').className = lop; }
 function veCapNhat(){
   const t = cnTT, k = t.ketQua;
-  $('#cnBan').textContent = t.phienBan;
+  cnGhi(...cnTrangThai(t));
   $('#cnMoi').textContent = t.moi ? t.moi.phienBan + ' (' + fmt(t.moi.ngay) + ')' + (t.moi.ghiChu ? '\n' + t.moi.ghiChu : '') : 'Chưa thấy bản mới hơn';
   $('#cnLuc').textContent = t.lucKiem ? gioVN(t.lucKiem) + (t.loiKiem ? ' – ' + t.loiKiem : '') : 'Chưa kiểm tra';
   $('#cnKq').textContent = cnThatBai(t) || (k ? `${gioVN(k.luc)}: từ ${k.tu} lên ${k.den}, thành công` : 'Chưa có');
@@ -1362,9 +1365,9 @@ async function caiDat(ten, gui){
 const caiBanMoi = () => caiDat('lên bản ' + cnTT.moi.phienBan, () => api('POST', '/api/cap-nhat/cai'));
 $('#cnCai').addEventListener('click', caiBanMoi);
 $('#cnKiem').addEventListener('click', async () => {
-  const b = $('#cnKiem'); b.disabled = true;
-  try { cnTT = await api('POST', '/api/cap-nhat/kiem-tra'); veCapNhat(); toast(cnTT.loiKiem || (cnTT.moi ? 'Có phiên bản mới ' + cnTT.moi.phienBan : 'Đang dùng bản mới nhất.'), !!cnTT.loiKiem); }
-  catch(err) { toast(err.message, true); }
+  const b = $('#cnKiem'); b.disabled = true; cnGhi('Đang kiểm tra…');
+  try { cnTT = await api('POST', '/api/cap-nhat/kiem-tra'); veCapNhat(); }
+  catch(err) { cnGhi(err.message, 'bk-bad'); }
   finally { b.disabled = false; }
 });
 ['#cnTuKiem', '#cnTuCai'].forEach(s => $(s).addEventListener('change', async e => {

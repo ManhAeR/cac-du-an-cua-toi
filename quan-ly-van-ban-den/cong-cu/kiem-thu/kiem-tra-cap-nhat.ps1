@@ -172,7 +172,7 @@ try {
     $r = Api $m.ad $m POST "/api/docs/$($m.doc)/files?name=dinh-kem.pdf" $null $nd; if ($r.code -ne 200) { throw "tải tệp: $($r.text)" }
     [void](ChoToi { (TT $m).moi })
     # một máy trạm hỏi trạng thái liên tục suốt lúc cập nhật
-    $hoi = Start-Job { param($B) $kq = @(); $h = (Get-Date).AddSeconds(25); while ((Get-Date) -lt $h) { try { $t = Invoke-RestMethod "$B/api/trang-thai" -TimeoutSec 3; $kq += "$($t.dangCapNhat)" + $(if ($t.phienBan) { '' } else { '-tam' }) } catch { $kq += 'loi' }; Start-Sleep -Milliseconds 100 }; $kq } -ArgumentList $m.B
+    $hoi = Start-Job { param($B, $het) $kq = @(); $h = (Get-Date).AddSeconds(90); while ((Get-Date) -lt $h -and -not (Test-Path $het)) { try { $t = Invoke-RestMethod "$B/api/trang-thai" -TimeoutSec 3; $kq += "$($t.dangCapNhat)" + $(if ($t.phienBan) { '' } else { '-tam' }) } catch { $kq += 'loi' }; Start-Sleep -Milliseconds 100 }; $kq } -ArgumentList $m.B, "$TAM\het-hoi"
     Start-Sleep 2
     $a = Api $m.ad $m POST '/api/cap-nhat/cai'; $b = Api $m.ad $m POST '/api/cap-nhat/cai'
     Check ($a.code -eq 200 -and $b.code -in 409, 503) "bấm hai lần: lần hai bị từ chối ($($b.code))"
@@ -185,7 +185,7 @@ try {
     $x = Invoke-WebRequest "$($m.B)/api/files/$f" -WebSession $m.ad -UseBasicParsing; Check ([Convert]::ToBase64String($x.RawContentStream.ToArray()) -eq [Convert]::ToBase64String($nd)) 'tệp đính kèm đúng từng byte'
     $k = (TT $m).ketQua; Check ($k.ok -and $k.tu -eq '1.0.0' -and $k.den -eq '1.0.1') 'ghi kết quả'
     Check ([bool](@((Api $m.ad $m GET '/api/log').json) | Where-Object { $_.action -eq 'Cập nhật phần mềm' })) 'ghi nhật ký thao tác'
-    $h = @(Receive-Job (Wait-Job $hoi)); Remove-Job $hoi
+    Start-Sleep 1; Set-Content "$TAM\het-hoi" ''; $h = @(Receive-Job (Wait-Job $hoi)); Remove-Job $hoi
     $i1 = [Array]::IndexOf($h, 'True'); $loi = @($h | Where-Object { $_ -eq 'loi' }).Count
     Check ($h -contains 'True' -and $h[-1] -eq 'False') "máy trạm thấy: mở, khóa, mở lại (mất kết nối $loi lần trong $($h.Count)): $(($h | Get-Unique) -join ' ')"
     Check ($h[0] -eq 'False' -and [Array]::IndexOf($h, 'loi') -notin 0..($i1 - 1)) 'thấy khóa trước khi máy chủ tắt'

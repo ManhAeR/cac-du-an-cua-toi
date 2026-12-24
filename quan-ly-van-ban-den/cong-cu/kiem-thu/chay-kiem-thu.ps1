@@ -543,6 +543,11 @@ try {
   $doc = DoiPdf (DoiPdf (TaoPdf 'Xin chào') '6 0 obj << /Length \d+' '6 0 obj << /Length 999999' '') '<0001> <0058>' ('<0001> <' + '0041' * 5000 + '>') ''
   $chu = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('PdfText').GetMethod('Extract').Invoke($null, @(, [byte[]]$doc))
   Check ($chu -eq 'in chào') "PDF có mã ký tự ứng với chuỗi rất dài: bỏ mã đó ($($chu.Length) ký tự)"
+  # Một mảng TJ chứa rất nhiều chuỗi: phải dừng ở giới hạn chung, không dồn hết vào bộ nhớ
+  $tPdf = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('PdfText'); $dem = [Text.StringBuilder]::new()
+  $phong = [Activator]::CreateInstance([Collections.Generic.Dictionary`2].MakeGenericType([string], $tPdf.GetNestedType('Font', 'NonPublic')))
+  [void]$tPdf.GetMethod('DocNoiDung', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, [object[]]@(('[' + ('(' + 'a' * 10000 + ')') * 100 + '] TJ'), $phong, $dem))
+  Check ($dem.Length -gt 300000 -and $dem.Length -le 310000) "PDF có mảng chữ rất dài: dừng ở giới hạn chung ($($dem.Length) ký tự)"
 
   Nhom 'Máy chủ: nhiều kết nối, yêu cầu quá lớn, khóa đăng nhập'
   $treo = 1..60 | ForEach-Object { New-Object Net.Sockets.TcpClient('127.0.0.1', $port) }   # trình duyệt hay mở sẵn kết nối rồi để không

@@ -4588,6 +4588,7 @@ static class PdfText
                     if (st.Count > 0 && st[st.Count - 1] is List<object>)
                         foreach (var x in (List<object>)st[st.Count - 1])
                         {
+                            if (sb.Length > MAX_CHU) break;   // một mảng có thể chứa hàng nghìn chuỗi
                             if (x is Chuoi) sb.Append(DichChu(((Chuoi)x).B, font));
                             else if (x is double && (double)x < -250) cach();
                         }

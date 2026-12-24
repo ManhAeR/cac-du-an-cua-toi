@@ -530,6 +530,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     ['backup', 'Sao lưu và Khôi phục', 'database-backup', '#ea580c', 1],
     ['thungrac', 'Thùng rác', 'trash-2', '#64748b', 1],
     ['log', 'Nhật ký hệ thống', 'logs', '#16a34a', 1],
+    ['capnhat', 'Cập nhật phần mềm', 'refresh', '#0284c7', 1],
     ['#', ''],   // nhóm không tên: mục chiếm cả hàng (gộp ô)
     ['logout', 'Đăng xuất', 'log-out', '#dc2626', 0],
   ];

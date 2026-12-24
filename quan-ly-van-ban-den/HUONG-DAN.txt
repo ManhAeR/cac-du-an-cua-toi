@@ -1,7 +1,8 @@
 ﻿HƯỚNG DẪN SỬ DỤNG – CHƯƠNG TRÌNH QUẢN LÝ VĂN BẢN ĐẾN (bản chạy nội bộ)
 =========================================================================
 
-Chương trình chạy hoàn toàn trong mạng nội bộ, KHÔNG cần Internet và KHÔNG gửi dữ liệu ra ngoài.
+Chương trình chạy trong mạng nội bộ, KHÔNG cần Internet và KHÔNG gửi dữ liệu ra ngoài.
+Nếu máy chủ có Internet, phần mềm tự xem có phiên bản mới không (tắt được, xem mục 7).
 Không cần cài thêm phần mềm: dùng .NET Framework và SQLite có sẵn trong Windows 10/11.
 
 YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần có thể thiếu):
@@ -99,7 +100,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        Văn bản  : Nhập văn bản từ Excel (quản trị viên, văn thư), Xuất danh sách Excel, In sổ văn bản đến, Thống kê.
        Cá nhân  : Sửa thông tin cá nhân, Đổi mật khẩu.
        Quản trị (chỉ quản trị viên): Quản lý tài khoản, Sửa thông tin liên hệ, Sửa giao diện mặc định,
-                  Sao lưu và Khôi phục, Thùng rác, Nhật ký hệ thống.
+                  Sao lưu và Khôi phục, Thùng rác, Nhật ký hệ thống, Cập nhật phần mềm.
        Hàng cuối (cả hàng): Đăng xuất.
    (Đổi màu sắc, cỡ chữ… bằng nút "🎨 Giao diện" ở chân trang – xem mục 8.)
 
@@ -327,7 +328,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
 
 6. PHÂN QUYỀN
    - Quản trị viên: toàn quyền; quản lý tài khoản; xóa văn bản, Thùng rác; xem nhật ký; sao lưu;
-                    sửa thông tin liên hệ.
+                    sửa thông tin liên hệ; cập nhật phần mềm.
    - Văn thư      : vào sổ, sửa văn bản, đính kèm tệp.
    - Cán bộ xử lý : xem và SỬA văn bản được giao (có tên mình trong mục "Đơn vị/người xử lý"):
                     sửa được mọi mục, trừ "Đơn vị/người xử lý" (việc giao do Văn thư / Quản trị
@@ -411,6 +412,23 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      trình ("Quản lý văn bản đến.exe", www\, data\, src\...) sang chỗ mới rồi chạy phần mềm ở đó.
      Chương trình tự dùng đường dẫn mới; biểu tượng ngoài màn hình, menu Start và "Tự chạy máy
      chủ khi bật máy" tự cập nhật theo. Không cần sửa gì thêm.
+   - CẬP NHẬT PHẦN MỀM (chỉ quản trị viên; văn thư, cán bộ không thấy):
+       + Máy chủ có Internet thì tự xem có phiên bản mới sau khi khởi động 1 phút, rồi 6 giờ một lần.
+         Có bản mới: Trang chính hiện thông báo kèm nội dung thay đổi, bấm "Cập nhật ngay" hoặc "Để sau"
+         (hiện lại ở lần mở phần mềm sau).
+       + "☰ Khác" → "Cập nhật phần mềm": xem phiên bản, "Kiểm tra ngay", bật / tắt tự kiểm tra, bật "Tự cài bản
+         mới trong khoảng 0 giờ đến 5 giờ sáng" (mặc định tắt; máy chủ phải đang bật lúc đó).
+       + Máy chủ không có Internet: trên máy khác, vào https://github.com/ManhAeR/cac-du-an-cua-toi/releases tải tệp
+         quan-ly-van-ban-den-….zip (KHÔNG giải nén, không đổi nội dung), chép qua USB, bấm "Cài từ tệp".
+       + Trong lúc cập nhật (khoảng 1 phút), mọi máy hiện "Máy chủ đang cập nhật, vui lòng chờ ít phút" và không
+         thao tác được. Xong thì tự mở lại, không phải đăng nhập lại; nội dung đang nhập dở vẫn còn để lưu tiếp.
+         Có người đang tải tệp lên thì phần mềm chờ tải xong; quá 1 phút thì hủy cập nhật và báo quản trị viên.
+       + Phần mềm tự sao lưu trước, và chỉ cài gói có chữ ký đúng của phần mềm. Bản mới không chạy được, hoặc mất
+         điện giữa chừng: tự quay về bản cũ hoặc làm nốt ở lần chạy sau, dữ liệu giữ nguyên.
+       + Máy trạm tự lấy "Quản lý văn bản đến.exe" mới từ máy chủ khi mở phần mềm, dùng từ lần mở sau.
+       + Bản trước 1.0.1 chưa có chức năng này: chép tay một lần cho máy chủ (tắt máy chủ, giải nén tệp .zip đè vào
+         thư mục phần mềm, KHÔNG xóa thư mục data) và mỗi máy trạm (chép đè tệp exe).
+       + Phần mềm diệt virus chặn tệp mới thì bản cũ vẫn chạy; thêm thư mục phần mềm vào danh sách loại trừ rồi thử lại.
 
 8. GIAO DIỆN & CÁC TRANG
    - Tiêu đề cửa sổ (thanh tiêu đề, thanh tác vụ):
@@ -530,7 +548,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      liên hệ" (hoặc trang Liên hệ, bấm "✏️ Sửa"). "Tên cơ quan, đơn vị" là bắt buộc.
 
 9. SỬA MÃ NGUỒN
-   - Mã máy chủ: src\Server.cs   – sau khi sửa, tắt máy chủ rồi chạy src\build.bat để biên dịch lại
+   - Mã máy chủ: src\*.cs        – sau khi sửa, tắt máy chủ rồi chạy src\build.bat để biên dịch lại
                                    "Quản lý văn bản đến.exe" (nằm ở thư mục chính).
    - Giao diện:  www\index.html  – sửa xong chỉ cần tải lại trang (Ctrl+F5), không cần biên dịch.
    - Kiểm thử tự động (sau khi build lại): mở PowerShell tại thư mục chính rồi chạy
@@ -540,6 +558,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      "TẤT CẢ ĐẠT" hoặc danh sách mục LỖI. Thêm -Exe <đường dẫn> để thử một tệp exe khác.
    - Kiểm thử phần xử lý của giao diện (ngày tháng, lọc, sắp xếp, đọc / ghi Excel), không cần build; máy có Node.js:
        node cong-cu\kiem-thu\kiem-tra-giao-dien.js
+   - Kiểm thử tự cập nhật (khoảng 2 phút, cần Node.js): cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
+   - Phát hành bản mới lên GitHub: cong-cu\phat-hanh.ps1 (cách dùng ghi ở đầu tệp). Khóa ký nằm ở
+     <thư mục người dùng>\.qlvb-khoa\khoa-ky.xml, chỉ có trên máy phát hành: hãy chép một bản ra USB cất kỹ. Mất khóa thì
+     các máy chủ không nhận bản mới nữa, phải chép tay; lộ khóa thì người khác giả được bản cập nhật.
 
 10. MỞ PHẦN MỀM TRONG CỬA SỔ RIÊNG (không qua trình duyệt)
    - Phần mềm mở như một ứng dụng riêng: không thanh địa chỉ, không tab, có biểu tượng riêng

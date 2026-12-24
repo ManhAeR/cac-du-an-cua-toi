@@ -469,6 +469,7 @@ class HttpError : Exception { public int Status; public HttpError(int s, string 
 class Req
 {
     public string Method, Path, Ip;
+    public bool DangDem;   // đang được tính vào App.dangXuLy
     public Dictionary<string, string> Query = new Dictionary<string, string>();
     public Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public byte[] Body = new byte[0];
@@ -510,7 +511,7 @@ class Fail { public int Count; public DateTime Until, Last; }
 
 static class App
 {
-    static readonly string PhienBan = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);   // src/PhienBan.cs
+    public static readonly string PhienBan = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);   // src/PhienBan.cs
     public static JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
     static Db db;
     static string root, www, filesDir, backupDir;
@@ -570,6 +571,7 @@ static class App
     // Tham số:  [cổng] [local] [may-tram] [--khong-mo-app] [--khong-giao-dien] [--khong-bieu-tuong]
     //   --khong-mo-app     : máy chủ chạy ngầm nhưng không tự mở cửa sổ phần mềm (dùng khi tự chạy lúc bật máy)
     //   --khong-giao-dien  : không biểu tượng khay, không mở cửa sổ, không hỏi (dùng để chạy thử)
+    // Nội bộ (CapNhat.cs):  cap-nhat-phu <pid> = tiến trình thay tệp;  --sau-cap-nhat = máy chủ bản mới, khóa tới khi được xác nhận chạy tốt
     [STAThread]
     static void Main(string[] args)
     {
@@ -583,9 +585,15 @@ static class App
         if (args.Length >= 2 && args[0] == "mo-app")
         {
             Launcher.Launch(args[1]);
+            new Thread(() => CapNhat.MayTram(args[1])).Start();   // luồng thường: đóng cửa sổ sớm vẫn thay xong tệp
             if (Launcher.FindAppBrowser() != null) AppWindowIcon.RunUntilClosed();   // mở bằng trình duyệt mặc định: không có cửa sổ app để giữ
             return;
         }
+        if (args.Length == 2 && args[0] == "cap-nhat-phu") { CapNhat.ChayPhu(int.Parse(args[1])); return; }
+        bool sauCapNhat = args.Contains("--sau-cap-nhat");
+        // trước khi xét chế độ: lần cập nhật dở có thể đang thiếu thư mục www
+        if (!args.Contains("may-tram") && !CapNhat.KhiKhoiDong(sauCapNhat, quiet)) return;
+        thamSo = args;
         // MÁY CHỦ hay MÁY TRẠM: "Quản lý văn bản đến.exe" may-tram luôn là máy trạm; còn lại theo lựa chọn đã ghi nhớ
         // (che-do.txt cạnh exe) – lần đầu chạy thì hỏi người dùng (xem CheDoMay). Chế độ không giao diện (chạy thử):
         // giữ cách nhận cũ – bên cạnh exe không có thư mục www là máy trạm.
@@ -624,12 +632,14 @@ static class App
         try { started = Start(args, port); }
         catch (Exception e)
         {
-            if (!quiet) System.Windows.Forms.MessageBox.Show("Không khởi động được máy chủ:\n\n" + e.Message, "Quản lý văn bản",
+            Log("Không khởi động được máy chủ: " + e.Message);
+            if (!quiet && !sauCapNhat) System.Windows.Forms.MessageBox.Show("Không khởi động được máy chủ:\n\n" + e.Message, "Quản lý văn bản",
                 System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
             return;
         }
         if (!started)
         {
+            if (sauCapNhat) return;   // tiến trình phụ thấy bản mới tắt thì quay lui
             // Cổng đang bận: nếu là chính máy chủ này đang chạy thì chỉ mở cửa sổ phần mềm.
             if (Launcher.TestServer(url)) { if (!quiet && !args.Contains("--khong-mo-app")) Launcher.Launch(url); }
             else if (!quiet) System.Windows.Forms.MessageBox.Show("Không mở được cổng " + port + ": cổng đang bị phần mềm khác dùng.\n\n" +
@@ -637,6 +647,7 @@ static class App
                 "Quản lý văn bản", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
             return;
         }
+        if (!quiet || KhoaCapNhat.THU) { var tk = new Thread(CapNhat.VongKiemTra); tk.IsBackground = true; tk.Start(); }
         if (quiet) { Thread.Sleep(Timeout.Infinite); return; }
         Tray.Run(port, Path.Combine(root, "data"), log, !args.Contains("--khong-mo-app"));
     }
@@ -670,7 +681,8 @@ static class App
         InitSchema();
         MigrateFileLayout();
 
-        if (!localOnly && !args.Contains("--khong-giao-dien")) Tray.KiemTraTuongLua(port);   // trước khi mở cổng: tránh bảng hỏi tường lửa của Windows
+        congDangMo = port;
+        if (!localOnly && !args.Contains("--khong-giao-dien") && !args.Contains("--sau-cap-nhat")) Tray.KiemTraTuongLua(port);   // trước khi mở cổng: tránh bảng hỏi tường lửa của Windows
         var listener = new TcpListener(localOnly ? IPAddress.Loopback : IPAddress.Any, port);
         try { listener.Start(); }
         catch (SocketException) { return false; }
@@ -802,6 +814,25 @@ static class App
     }
     static void GhiGiao(long docId, string ten, string luc) { db.Exec("INSERT OR REPLACE INTO giao_viec(docId, fullname, luc) VALUES(?,?,?)", docId, ten, luc); }
 
+    // ---------- Khóa khi cập nhật ----------
+    public static volatile bool dangKhoa;   // đang cập nhật: từ chối mọi yêu cầu mới
+    public static int dangXuLy;             // số yêu cầu đang làm (tính cả lúc đang nhận tệp tải lên và đang gửi kết quả)
+    public static int congDangMo; public static string[] thamSo;
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<long, DateTime> lucDung = new System.Collections.Concurrent.ConcurrentDictionary<long, DateTime>();
+    // Người có yêu cầu trong 2 phút gần đây (trang đang mở tự hỏi máy chủ mỗi phút)
+    public static int SoNguoiDangDung() { return lucDung.Values.Count(t => t > DateTime.UtcNow.AddMinutes(-2)); }
+    public static string CaiDat(string key) { return db.Scalar("SELECT value FROM settings WHERE key=?", key) as string; }
+    // Vẫn trả lời khi đang khóa: trạng thái, và /api/me (chỉ đọc; exe dùng để biết máy chủ đang chạy)
+    static bool KhongKhoa(Req r) { return !r.Path.StartsWith("/api/") || (r.Method == "GET" && (r.Path == "/api/trang-thai" || r.Path == "/api/me")); }
+    static void VaoXuLy(Req r)
+    {
+        if (KhongKhoa(r)) return;
+        Interlocked.Increment(ref dangXuLy);   // tăng TRƯỚC khi xem khóa: bên khóa đặt khóa rồi mới đếm nên không lọt yêu cầu nào
+        if (dangKhoa) { Interlocked.Decrement(ref dangXuLy); throw new HttpError(503, "Máy chủ đang cập nhật, vui lòng chờ ít phút"); }
+        r.DangDem = true;
+    }
+    static void XongXuLy(Req r) { if (r.DangDem) { r.DangDem = false; Interlocked.Decrement(ref dangXuLy); } }
+
     // ---------- Vòng đời một kết nối ----------
     static void Handle(object o)
     {
@@ -812,6 +843,7 @@ static class App
                 client.ReceiveTimeout = 10000; client.SendTimeout = 60000;
                 NetworkStream s = client.GetStream();
                 Resp res; Req req = null;
+                try {
                 try
                 {
                     try { req = Read(s, ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString()); }
@@ -839,6 +871,7 @@ static class App
                     var bo = new byte[65536]; var han = DateTime.UtcNow.AddSeconds(30);
                     while (DateTime.UtcNow < han && s.Read(bo, 0, bo.Length) > 0) { }
                 }
+                } finally { if (req != null) XongXuLy(req); }
             }
             catch { }
         }
@@ -880,18 +913,25 @@ static class App
             int c = lines[i].IndexOf(':');
             if (c > 0) r.Headers[lines[i].Substring(0, c).Trim()] = lines[i].Substring(c + 1).Trim();
         }
+        VaoXuLy(r);
+        try { DocThan(s, r); } catch { XongXuLy(r); throw; }
+        return r;
+    }
+
+    static void DocThan(NetworkStream s, Req r)
+    {
         long len = 0;
         string cl = r.H("Content-Length");
         if (cl != null && !long.TryParse(cl, out len)) throw new HttpError(400, "Content-Length sai");
-        // Chỉ yêu cầu tải tệp đính kèm (đã đăng nhập) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB
+        // Chỉ yêu cầu tải tệp đính kèm, gói cập nhật (đã đăng nhập) được gửi dữ liệu lớn; yêu cầu khác tối đa 2 MB
         // -> máy lạ không thể bắt máy chủ cấp 150 MB bộ nhớ cho mỗi kết nối trước khi đăng nhập
-        bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/docs/\d+/files/?$");
+        bool upload = r.Method == "POST" && Regex.IsMatch(r.Path, @"^/api/(docs/\d+/files|cap-nhat/tep)/?$");
         if (len > (upload ? MAX_BODY : MAX_JSON)) throw new HttpError(413, "Dữ liệu gửi lên quá lớn");
         if (upload && len > MAX_JSON && CurrentUser(r) == null) throw new HttpError(401, "Chưa đăng nhập hoặc phiên làm việc đã hết hạn");
         if (len > 0)
         {
             r.Body = new byte[len];
-            han = DateTime.UtcNow.AddSeconds(60 + len / 20000);   // mạng chậm nhất chấp nhận: 20 KB/giây
+            var han = DateTime.UtcNow.AddSeconds(60 + len / 20000);   // mạng chậm nhất chấp nhận: 20 KB/giây
             int off = 0;
             while (off < len)
             {
@@ -900,7 +940,6 @@ static class App
                 off += n;
             }
         }
-        return r;
     }
 
     static void Write(Stream s, Resp r)
@@ -924,7 +963,7 @@ static class App
         switch (c)
         {
             case 200: return "OK"; case 304: return "Not Modified"; case 301: return "Moved Permanently"; case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden";
-            case 404: return "Not Found"; case 409: return "Conflict"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests";
+            case 404: return "Not Found"; case 409: return "Conflict"; case 413: return "Payload Too Large"; case 429: return "Too Many Requests"; case 503: return "Service Unavailable";
             default: return "Error";
         }
     }
@@ -952,7 +991,7 @@ static class App
         if (!roles.Contains((string)u["role"])) throw new HttpError(403, "Tài khoản của bạn không có quyền thực hiện thao tác này");
     }
 
-    static void Log(Dictionary<string, object> u, string action, object docId, string detail)
+    public static void Log(Dictionary<string, object> u, string action, object docId, string detail)
     {
         db.ExecPhu("INSERT INTO log(at,username,action,docId,detail) VALUES(?,?,?,?,?)",
             Now(), u == null ? "" : (string)u["username"], action, docId, detail);
@@ -1024,7 +1063,22 @@ static class App
         string[] seg = r.Path.Substring(5).Trim('/').Split('/');
         string a = seg[0], m = r.Method;
         long id = seg.Length > 1 ? ParseId(seg[1]) : 0;
+        // Mọi trang hỏi định kỳ (kể cả chưa đăng nhập) để hiện / đóng hộp "đang cập nhật"; đọc thử CSDL: bản mới hỏng dữ liệu thì không được coi là chạy tốt
+        if (a == "trang-thai" && m == "GET")
+        {
+            db.Scalar("SELECT 1 FROM users LIMIT 1");
+            return J(new Dictionary<string, object> { { "dangCapNhat", dangKhoa }, { "phienBan", PhienBan } });
+        }
+        // Máy trạm (tệp exe, chưa đăng nhập) lấy bản mới: thông tin có chữ ký, máy trạm tự kiểm tra
+        if (a == "may-tram" && seg.Length == 2 && m == "GET")
+        {
+            string tt = CapNhat.ThongTinChoTram();
+            if (tt != null && seg[1] == "phien-ban") return new Resp { Body = Encoding.UTF8.GetBytes(tt) };
+            if (tt != null && seg[1] == "exe") return new Resp { Type = "application/octet-stream", Luong = CapNhat.TepExe() };
+            throw new HttpError(404, "Không tìm thấy");
+        }
         var u = CurrentUser(r);
+        if (u != null) lucDung[(long)u["id"]] = DateTime.UtcNow;
 
         if (a == "me" && m == "GET")
         {
@@ -1215,6 +1269,27 @@ static class App
         if (a == "contact" && m == "PUT") { Require(u, "admin"); return SaveContact(r, u); }
         if (a == "theme" && seg.Length == 2 && seg[1] == "me" && m == "PUT") return SaveMyTheme(r, u);   // mọi tài khoản
         if (a == "theme" && seg.Length == 1 && m == "PUT") { Require(u, "admin"); return SaveTheme(r, u); }
+        if (a == "cap-nhat")
+        {
+            Require(u, "admin");
+            string viec = seg.Length == 2 ? seg[1] : seg.Length == 1 ? "" : null;
+            if (viec == "" && m == "GET") return J(CapNhat.TinhTrang());
+            if (viec == "" && m == "PUT")
+            {
+                var b = r.Json();
+                foreach (var k in new[] { "tuKiem", "tuCai" })
+                {
+                    object v; if (!b.TryGetValue(k, out v)) continue;
+                    if (!(v is bool)) throw new HttpError(400, "Lựa chọn không hợp lệ");
+                    db.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", "capNhatT" + k.Substring(1), (bool)v ? "1" : "0");
+                    Log(u, "Đổi cài đặt cập nhật", null, (k == "tuKiem" ? "Tự kiểm tra bản mới: " : "Tự cài ban đêm: ") + ((bool)v ? "bật" : "tắt"));
+                }
+                return J(CapNhat.TinhTrang());
+            }
+            if (viec == "kiem-tra" && m == "POST") { CapNhat.KiemTra(); return J(CapNhat.TinhTrang()); }
+            if (viec == "cai" && m == "POST") { CapNhat.CaiBanMoi(u); return J(CapNhat.TinhTrang()); }
+            if (viec == "tep" && m == "POST") { CapNhat.CaiTuTep(u, r.Body); return J(CapNhat.TinhTrang()); }
+        }
         if (a == "log" && m == "GET")
         {
             Require(u, "admin");

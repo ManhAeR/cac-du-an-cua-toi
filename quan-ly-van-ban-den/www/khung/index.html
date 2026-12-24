@@ -27,6 +27,15 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 #dlgLogin button.pri{width:100%;margin-top:6px;padding:10px}
 #dlgLogin .msg{color:var(--bad);min-height:1.2em}
 #dlgLogin .dn-lk{text-align:center;margin:4px 0 0;color:var(--muted)}
+/* Máy chủ đang cập nhật: phủ cả cửa sổ, không đóng được */
+#dlgCho{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;background:rgba(15,23,42,.55)}
+#dlgCho[open]{display:flex;align-items:center;justify-content:center}
+#dlgCho>div{background:var(--card);color:var(--text);border-radius:var(--radius-lg);padding:28px 36px;margin:16px;max-width:480px;text-align:center;outline:0}
+#dlgCho p{margin:0;font-weight:600;font-size:calc(var(--fs,15px)*1.2)}
+#dlgCho small{display:block;margin-top:8px;color:var(--muted)}
+#dlgCho .xoay{width:34px;height:34px;margin:0 auto 16px;border:4px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:xoay 1s linear infinite}
+@keyframes xoay{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#dlgCho .xoay{animation-duration:4s}}
 /* Sửa giao diện mặc định (menu Khác, đang hiện nút Hủy): bỏ nút X góc trên phải; hộp "Giao diện" thường vẫn giữ X */
 .theme-dlg:has([data-theme-cancel]:not([hidden])) .dlg-h [data-theme-close]{display:none}
 </style>
@@ -49,10 +58,12 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     <p class="dn-lk"><a href="/gioi-thieu/">Giới thiệu</a> · <a href="/lien-he/">Liên hệ</a></p>
   </form>
 </dialog>
+<dialog id="dlgCho" role="alertdialog" aria-labelledby="choChu"><div tabindex="-1" autofocus><div class="xoay"></div><p id="choChu" role="status"></p><small>Nội dung đang nhập dở vẫn được giữ nguyên.</small></div></dialog>
 <script>
 (() => {
   const fr = document.getElementById('khung');
   const cuaSoCon = () => fr.contentWindow;
+  let choTu = 0;   // máy chủ đang cập nhật từ lúc nào (0 = không)
   // Trang mở trong khung giữa lúc đầu: /khung/?p=<trang> (trang mở trực tiếp được chuyển về đây, F5 giữ trang đang xem).
   // Chỉ nhận đường dẫn trong phần mềm ("/..."), không nhận "//máy-khác" hay chính /khung/
   const dau = new URLSearchParams(location.search).get('p') || '/';
@@ -64,9 +75,9 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // (Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu: cửa sổ nổi, rộng bằng "Sửa giao diện mặc định" – theme.css)
   const TRONG_KHUNG = 'dialog:is(#dlgForm,#dlgView,#dlgUsers,#dlgLog,#dlgTK,#dlgTR)';
   // 5 cửa sổ nổi đó: khi cửa sổ app đang ở "Hẹp" thì phủ kín khung giữa như các trang trên
-  const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup)';
+  const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup,#dlgCapNhat)';
   // Các trang của menu Khác: bỏ nút X góc trên phải (đã có nút Đóng / Hủy ở đáy)
-  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgPw,#dlgContact,#dlgTK,#dlgNhap,#dlgNhapTk)';
+  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgCapNhat,#dlgPw,#dlgContact,#dlgTK,#dlgNhap,#dlgNhapTk)';
   const MENU_KHAC_BO_X = MENU_KHAC_DLG + ' .dlg-h [data-close]';
   const MENU = VbdTheme.menuKhac;   // [mục, chữ, icon, màu, chỉ quản trị viên] – khai báo trong /assets/theme.js
 
@@ -240,7 +251,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // ---- Cửa sổ đăng nhập nổi ----
   const dlgLogin = document.getElementById('dlgLogin'), fLogin = document.getElementById('fLoginKhung');
   function moDangNhap() {
-    if (dlgLogin.open) return;
+    if (dlgLogin.open || choTu) return;
     document.getElementById('loginMsgKhung').textContent = '';
     dlgLogin.showModal();
     fLogin.username.focus();
@@ -276,6 +287,35 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   document.addEventListener('click', e => {
     if (e.target.closest('#khungMenu a.light')) { e.preventDefault(); e.stopImmediatePropagation(); moDangNhap(); }
   }, true);
+
+  // ---- Máy chủ đang cập nhật: khóa mọi thao tác tới khi xong (máy chủ cũng từ chối mọi yêu cầu) ----
+  // Xong thì tải lại để dùng giao diện bản mới; đang nhập dở / đang mở hộp thoại thì để nguyên, đóng hộp thoại rồi mới tải lại
+  const dlgCho = document.getElementById('dlgCho');
+  let banDau = '', canTaiLai = false, henTT;
+  function dangDo() {
+    const mo = d => [...d.querySelectorAll('dialog[open]')];
+    try { return mo(document).concat(mo(cuaSoCon().document)).some(d => d !== dlgLogin && d !== dlgCho); } catch (e) { return false; }   // khung giữa đang báo lỗi kết nối
+  }
+  async function hoiTrangThai() {
+    clearTimeout(henTT);
+    let t = null;
+    try { const r = await fetch('/api/trang-thai', { signal: AbortSignal.timeout(8000) }); if (r.ok) t = await r.json(); } catch (e) {}   // không hỏi được: giữ nguyên trạng thái đang có
+    if (t && t.dangCapNhat) { canTaiLai = true; choTu = choTu || Date.now(); }
+    else if (t) {
+      choTu = 0; if (dlgCho.open) dlgCho.close();
+      banDau = banDau || t.phienBan;
+      if ((canTaiLai || t.phienBan !== banDau) && !dangDo()) return location.reload();
+    }
+    if (choTu) {
+      document.getElementById('choChu').textContent = Date.now() - choTu > 600000 ? 'Máy chủ chưa phản hồi, vui lòng liên hệ quản trị viên' : 'Máy chủ đang cập nhật, vui lòng chờ ít phút';
+      if (!dlgCho.open) dlgCho.showModal();
+    }
+    clearTimeout(henTT); henTT = setTimeout(hoiTrangThai, choTu ? 2000 : 10000);
+  }
+  dlgCho.addEventListener('cancel', e => e.preventDefault());
+  dlgCho.addEventListener('close', () => { if (choTu) dlgCho.showModal(); });   // trình duyệt vẫn cho Esc lần hai đóng hộp: mở lại ngay
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) hoiTrangThai(); });   // cửa sổ bị che: trình duyệt hoãn hẹn giờ
+  hoiTrangThai();
 
   // Giao diện (màu, cỡ chữ, chế độ tối...) chỉnh ở khung ngoài -> chép sang khung giữa ngay
   function dongBoGiaoDien() {

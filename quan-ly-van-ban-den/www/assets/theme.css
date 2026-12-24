@@ -189,7 +189,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
 /* ---------- Bảng cài đặt giao diện ---------- */
 /* Cửa sổ nổi rộng bằng cửa sổ "Hẹp": Sửa giao diện, và Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu */
-.theme-dlg, dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup){width:var(--rong-hep,784px);max-width:calc(100% - 6px - 2em)}   /* rộng bằng cửa sổ "Hẹp" (theme.js) */
+.theme-dlg, dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup,#dlgCapNhat){width:var(--rong-hep,784px);max-width:calc(100% - 6px - 2em)}   /* rộng bằng cửa sổ "Hẹp" (theme.js) */
 .theme-row{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
 .theme-row:last-of-type{border-bottom:none}
 .theme-label{font-weight:600}

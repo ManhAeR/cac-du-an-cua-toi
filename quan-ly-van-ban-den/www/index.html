@@ -310,6 +310,8 @@
   .log-bar input[type=date]{width:auto}
   .bk-canh-bao{background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;border-radius:var(--radius);padding:8px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .bk-canh-bao ul{margin:0;padding-left:18px;flex:1}
+  .bk-canh-bao.tin{background:#eff6ff;color:#1e3a8a;border-color:#93c5fd}
+  .bk-canh-bao .cn-chu{flex:1;min-width:220px;white-space:pre-line}
   #trTable{table-layout:fixed;width:100%}
   #trTable th, #trTable td{border:1px solid var(--line);padding:6px 8px;vertical-align:middle;overflow-wrap:anywhere}
   #trTable th{text-align:center}
@@ -566,6 +568,7 @@
       <button data-m="pw"><span class="ico" style="--i:url(/assets/icons/key-round.svg);--c:#ca8a04" aria-hidden="true"></span>Đổi mật khẩu</button>
       <button data-m="thungrac" class="adm"><span class="ico" style="--i:url(/assets/icons/trash-2.svg);--c:#64748b" aria-hidden="true"></span>Thùng rác</button>
       <button data-m="log" class="adm"><span class="ico" style="--i:url(/assets/icons/logs.svg);--c:#16a34a" aria-hidden="true"></span>Nhật ký thao tác</button>
+      <button data-m="capnhat" class="adm"><span class="ico" style="--i:url(/assets/icons/refresh.svg);--c:#0284c7" aria-hidden="true"></span>Cập nhật phần mềm</button>
       <button data-m="backup" class="adm"><span class="ico" style="--i:url(/assets/icons/database-backup.svg);--c:#ea580c" aria-hidden="true"></span>Sao lưu và Khôi phục</button>
       <button data-m="excel"><span class="ico" style="--i:url(/assets/icons/file-spreadsheet.svg);--c:#15803d" aria-hidden="true"></span>Xuất Excel</button>
       <button data-m="nhap" class="nv"><span class="ico" style="--i:url(/assets/icons/upload-file.svg);--c:#0891b2" aria-hidden="true"></span>Nhập văn bản từ Excel</button>
@@ -580,6 +583,7 @@
 <main>
   <div class="note scope-note" id="scopeNote" hidden></div>
   <div class="bk-canh-bao" id="bkCanhBao" role="alert" hidden></div>
+  <div class="bk-canh-bao" id="cnBao" role="status" hidden></div>
   <div class="stats" id="stats"></div>
 
   <div class="filters">
@@ -867,6 +871,22 @@
 </dialog>
 
 <!-- Sao lưu và Khôi phục (chỉ quản trị viên) -->
+<dialog id="dlgCapNhat">
+  <div class="dlg-h"><span><img class="ico" src="/assets/icons/refresh.svg" alt="">Cập nhật phần mềm</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
+  <div class="dlg-b">
+    <dl class="info">
+      <dt>Bản đang dùng:</dt><dd id="cnBan"></dd>
+      <dt>Bản mới:</dt><dd id="cnMoi" style="white-space:pre-line"></dd>
+      <dt>Lần kiểm tra gần nhất:</dt><dd id="cnLuc"></dd>
+      <dt>Lần cập nhật gần nhất:</dt><dd id="cnKq" style="white-space:pre-line"></dd>
+    </dl>
+    <p><label><input type="checkbox" id="cnTuKiem"> Tự kiểm tra bản mới (máy chủ cần có Internet)</label></p>
+    <p><label><input type="checkbox" id="cnTuCai"> Tự cài bản mới trong khoảng 0 giờ đến 5 giờ sáng</label></p>
+    <p class="muted">Máy chủ không có Internet: tải tệp quan-ly-van-ban-den-….zip bằng máy khác, chép qua USB rồi bấm "Cài từ tệp".</p>
+  </div>
+  <div class="dlg-f"><button type="button" data-close>Đóng</button><button type="button" id="cnTep" data-ico="folder-open">Cài từ tệp</button><button type="button" id="cnKiem" data-ico="search">Kiểm tra ngay</button><button type="button" class="pri" id="cnCai" data-ico="download">Cập nhật ngay</button></div>
+  <input type="file" id="cnChon" accept=".zip" hidden>
+</dialog>
 <dialog id="dlgBackup">
   <div class="dlg-h"><span><img class="ico" src="/assets/icons/database-backup.svg" alt="">Sao lưu và Khôi phục</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
@@ -1273,6 +1293,7 @@ async function enter(user){
   await reload();
   moTheoDiaChi();
   canhBaoSaoLuu();
+  baoBanMoi();
   await nhacHan();
   nhacCapNhat();
 }
@@ -1286,6 +1307,72 @@ async function canhBaoSaoLuu(){
   box.hidden = false;
   $('#bkCanhBaoMo').onclick = () => chayMenu('backup');
 }
+/* ---------- Cập nhật phần mềm (chỉ quản trị viên; máy chủ cũng chặn các vai trò khác) ---------- */
+const cnThatBai = t => t.loiCai ? `Chưa cập nhật được phần mềm: ${t.loiCai}`
+  : t.ketQua && !t.ketQua.ok ? `Cập nhật lên bản ${t.ketQua.den} không thành công (${gioVN(t.ketQua.luc)}), đã quay về bản ${t.ketQua.tu}, dữ liệu giữ nguyên.\nLý do: ${t.ketQua.loi}` : '';
+const gioVN = s => s ? s.slice(11, 16) + ' ' + fmt(s.slice(0, 10)) : '';
+let cnTT = null;
+async function baoBanMoi(){
+  const box = $('#cnBao');
+  if (me?.role !== 'admin') { box.hidden = true; return; }
+  try { cnTT = await api('GET', '/api/cap-nhat'); } catch { return; }
+  const loi = cnThatBai(cnTT), m = cnTT.moi, khoa = loi || (m && m.phienBan);
+  box.hidden = cnTT.dangCai || !khoa || sessionStorage.getItem('cnDeSau') === khoa;
+  if (box.hidden) return;
+  box.classList.toggle('tin', !loi);
+  box.innerHTML = iconHtml(loi ? 'alert-triangle' : 'refresh') + `<div class="cn-chu">${esc(loi || `Có phiên bản mới ${m.phienBan} (đang dùng ${cnTT.phienBan}).${m.ghiChu ? '\n' + m.ghiChu : ''}`)}</div>`
+    + (m ? `<button type="button" class="pri" data-cn="cai">${loi ? 'Thử lại' : 'Cập nhật ngay'}</button>` : '') + `<button type="button" data-cn="sau">${loi ? 'Đã hiểu' : 'Để sau'}</button>`;
+  box.onclick = e => {
+    const v = e.target.closest('[data-cn]')?.dataset.cn;
+    if (v === 'sau') { sessionStorage.setItem('cnDeSau', khoa); box.hidden = true; }   // hiện lại ở lần mở phần mềm sau
+    if (v === 'cai') caiBanMoi();
+  };
+}
+setInterval(() => { if (me && !document.hidden) baoBanMoi(); }, 60000);
+function veCapNhat(){
+  const t = cnTT, k = t.ketQua;
+  $('#cnBan').textContent = t.phienBan;
+  $('#cnMoi').textContent = t.moi ? t.moi.phienBan + ' (' + fmt(t.moi.ngay) + ')' + (t.moi.ghiChu ? '\n' + t.moi.ghiChu : '') : 'Chưa thấy bản mới hơn';
+  $('#cnLuc').textContent = t.lucKiem ? gioVN(t.lucKiem) + (t.loiKiem ? ' – ' + t.loiKiem : '') : 'Chưa kiểm tra';
+  $('#cnKq').textContent = cnThatBai(t) || (k ? `${gioVN(k.luc)}: từ ${k.tu} lên ${k.den}, thành công` : 'Chưa có');
+  $('#cnTuKiem').checked = t.tuKiem; $('#cnTuCai').checked = t.tuCai;
+  $('#cnCai').hidden = !t.moi;
+}
+async function moCapNhat(){ cnTT = await api('GET', '/api/cap-nhat'); veCapNhat(); if (!$('#dlgCapNhat').open) $('#dlgCapNhat').showModal(); }
+const hoiCapNhat = async ten => {
+  const t = await api('GET', '/api/cap-nhat');
+  return hoiXacNhan(`Cập nhật phần mềm ${ten}?\n\nHiện có ${t.dangDung} người đang dùng (kể cả bạn). Trong khoảng 1 phút, mọi máy trạm tạm dừng thao tác; nội dung đang nhập dở vẫn được giữ.\n`
+    + 'Phần mềm tự sao lưu dữ liệu trước. Bản mới có lỗi thì tự quay về bản đang dùng.', 'Cập nhật ngay', 'Để sau');
+};
+// gui: gửi yêu cầu cài. Từ lúc máy chủ khóa, hộp chờ của khung ngoài che cả cửa sổ; ở đây chỉ theo dõi phần tải về và báo lỗi
+async function caiDat(ten, gui){
+  try {
+    if (!await hoiCapNhat(ten)) return;
+    toast('Đang tải và kiểm tra bản cập nhật…');
+    let t = await gui();
+    $('#dlgCapNhat').close(); $('#cnBao').hidden = true;
+    while (t.dangCai) { await new Promise(r => setTimeout(r, 1500)); t = await api('GET', '/api/cap-nhat'); }
+    if (t.loiCai) await thongBao(t.loiCai, 'loi', 'Chưa cập nhật được');
+  } catch(err) { if (err.status !== 503) await thongBao(err.message, 'loi', 'Chưa cập nhật được'); }   // 503: đã khóa, hộp chờ đang hiện
+}
+const caiBanMoi = () => caiDat('lên bản ' + cnTT.moi.phienBan, () => api('POST', '/api/cap-nhat/cai'));
+$('#cnCai').addEventListener('click', caiBanMoi);
+$('#cnKiem').addEventListener('click', async () => {
+  const b = $('#cnKiem'); b.disabled = true;
+  try { cnTT = await api('POST', '/api/cap-nhat/kiem-tra'); veCapNhat(); toast(cnTT.loiKiem || (cnTT.moi ? 'Có phiên bản mới ' + cnTT.moi.phienBan : 'Đang dùng bản mới nhất.'), !!cnTT.loiKiem); }
+  catch(err) { toast(err.message, true); }
+  finally { b.disabled = false; }
+});
+['#cnTuKiem', '#cnTuCai'].forEach(s => $(s).addEventListener('change', async e => {
+  try { cnTT = await api('PUT', '/api/cap-nhat', { [s === '#cnTuKiem' ? 'tuKiem' : 'tuCai']: e.target.checked }); toast('Đã lưu.'); }
+  catch(err) { toast(err.message, true); }
+  veCapNhat();
+}));
+$('#cnTep').addEventListener('click', () => $('#cnChon').click());
+$('#cnChon').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f) caiDat('từ tệp ' + f.name, () => api('POST', '/api/cap-nhat/tep', f, true));
+});
 // Tự làm mới danh sách mỗi 60 giây (máy chủ trả "không đổi" nếu chưa có gì mới nên rất nhẹ); có văn bản mới thì báo.
 // Sang giờ khác thì vẽ lại dù sổ không đổi: để máy mở qua đêm vẫn thấy đúng văn bản đến hạn / quá hạn.
 // Bỏ qua khi cửa sổ đang ẩn hoặc đang mở hộp thoại (không làm xáo trộn việc đang làm).
@@ -3101,6 +3188,7 @@ async function chayMenu(m){
     if (m === 'users') openUsers(1);
     if (m === 'log') { $('#logQ').value = ''; $('#logTu').value = ''; $('#logDen').value = ''; await taiLog(); $('#dlgLog').showModal(); }
     if (m === 'backup') await openBackup();
+    if (m === 'capnhat') await moCapNhat();
     if (m === 'thungrac') await moThungRac();
     if (m === 'excel') xuatExcel();
     if (m === 'nhap') moNhap();

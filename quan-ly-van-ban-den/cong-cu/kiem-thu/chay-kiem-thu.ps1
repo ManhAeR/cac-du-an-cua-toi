@@ -197,7 +197,7 @@ try {
   }
   $r = Tai $vt 'hoa-don.pdf.exe'
   Check ($r.code -eq 400 -and $r.text -like '*mã độc*') 'tệp chương trình (.exe) -> 400'
-  foreach ($t in 'msc', 'chm', 'application', 'msp') { Check ((Tai $vt "tai-lieu.$t").code -eq 400) "tệp chạy được khi bấm đúp (.$t) -> 400" }
+  foreach ($t in 'msc', 'chm', 'application', 'msp', 'url', 'xll', 'appinstaller', 'settingcontent-ms') { Check ((Tai $vt "tai-lieu.$t").code -eq 400) "tệp chạy được khi bấm đúp (.$t) -> 400" }
   Check ((Tai $vt 'macro.VBS').code -eq 400) 'đuôi viết hoa (.VBS) cũng bị chặn'
   $r = Tai $vt 'cong van.pdf'
   Check ($r.code -eq 200 -and $r.json.id -gt 0) 'tệp PDF tải lên được'
@@ -539,6 +539,11 @@ try {
     Check ($kq.Count -eq 1) "tìm thấy chữ ""$c"""
   }
 
+  # PDF độc: một mã ký tự ứng với chuỗi rất dài (nhân bộ nhớ) -> bỏ mã đó, vẫn đọc phần còn lại
+  $doc = DoiPdf (DoiPdf (TaoPdf 'Xin chào') '6 0 obj << /Length \d+' '6 0 obj << /Length 999999' '') '<0001> <0058>' ('<0001> <' + '0041' * 5000 + '>') ''
+  $chu = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('PdfText').GetMethod('Extract').Invoke($null, @(, [byte[]]$doc))
+  Check ($chu -eq 'in chào') "PDF có mã ký tự ứng với chuỗi rất dài: bỏ mã đó ($($chu.Length) ký tự)"
+
   Nhom 'Máy chủ: nhiều kết nối, yêu cầu quá lớn, khóa đăng nhập'
   $treo = 1..60 | ForEach-Object { New-Object Net.Sockets.TcpClient('127.0.0.1', $port) }   # trình duyệt hay mở sẵn kết nối rồi để không
   Start-Sleep -Milliseconds 300
@@ -573,6 +578,7 @@ try {
   Nhom 'Mã số văn bản, tài khoản đã xóa không dùng lại'
   $idx = (Api $vt POST '/api/docs' @{ soDen = 920; ngayDen = $nay; soKyHieu = '920/MẬT'; coQuan = 'X'; trichYeu = 'Nội dung mật đã xóa' }).json.id
   [void](Api $ad DELETE "/api/docs/$idx"); [void](Api $ad DELETE "/api/docs/$($idx)?tep=xoa")
+  foreach ($x in "$idx", "$idx/lich-su", "$idx/y-kien") { Check ((Api $nc GET "/api/docs/$x").code -eq 404) "cán bộ mở văn bản đã xóa vĩnh viễn ($($x -replace '^\d+', 'mã')) -> 404" }
   $r = Api $vt POST '/api/docs' @{ soDen = 921; ngayDen = $nay; soKyHieu = '921/T'; coQuan = 'X'; trichYeu = 'Văn bản mới'; nguoiXL = 'Người Nghe Chuông Mới, người nghe chuông mới ,, Không Được Giao' }
   $idm = $r.json.id
   Check (-not (@((Api $nc GET "/api/docs/$idm/lich-su").json) | Where-Object { $_.detail -like '*920/MẬT*' })) 'văn bản mới không hiện lịch sử của văn bản đã xóa vĩnh viễn'

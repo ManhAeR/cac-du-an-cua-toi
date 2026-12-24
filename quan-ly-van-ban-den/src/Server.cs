@@ -1884,7 +1884,7 @@ static class App
     static void EnsureDocAccess(Dictionary<string, object> u, long docId)
     {
         var d = db.Query("SELECT nguoiXL, xoaLuc FROM docs WHERE id=?", docId);
-        if (d.Count == 0) return;                           // để xử lý 404 ở bước sau
+        if (d.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");   // kể cả nhật ký còn lại của văn bản đã xóa vĩnh viễn
         // Văn bản trong Thùng rác: chỉ quản trị viên thấy
         if (d[0]["xoaLuc"] != null && (string)u["role"] != "admin") throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
         if ((string)u["role"] != "canbo") return;          // quản trị, văn thư: xem toàn bộ sổ
@@ -2319,7 +2319,8 @@ static class App
 
     // Tệp chạy được (mở nhầm là chạy chương trình): không nhận làm tệp đính kèm
     static readonly string[] DUOI_CAM = { ".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".pif", ".vbs", ".vbe", ".js", ".jse",
-        ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp" };
+        ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp",
+        ".url", ".appref-ms", ".xll", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".scf", ".wsc", ".sct", ".mst", ".inf", ".settingcontent-ms", ".library-ms" };
     static long SaveFile(Dictionary<string, object> u, long docId, string name, byte[] data)
     {
         if (DUOI_CAM.Contains(Path.GetExtension(name).ToLowerInvariant()))
@@ -4519,6 +4520,7 @@ static class PdfText
     }
     static string U16(string hex)
     {
+        if (hex.Length > 128) return "";   // một mã thật chỉ ứng với vài ký tự; chuỗi dài lặp cho nhiều mã làm cạn bộ nhớ
         var sb = new StringBuilder();
         for (int i = 0; i + 3 < hex.Length; i += 4) sb.Append((char)Hex(hex.Substring(i, 4)));
         if (hex.Length == 2) sb.Append((char)Hex(hex));
@@ -4646,7 +4648,7 @@ static class PdfText
     {
         if (f == null || f.Map == null) return f != null && f.BoQua ? "" : b;   // phông thường không có bảng: coi như Latin
         var sb = new StringBuilder();
-        for (int i = 0; i + f.N <= b.Length; i += f.N)
+        for (int i = 0; i + f.N <= b.Length && sb.Length <= MAX_CHU; i += f.N)
         {
             int code = 0;
             for (int k = 0; k < f.N; k++) code = code * 256 + b[i + k];

@@ -1003,7 +1003,7 @@ let PAGE = PAGE_SIZES.includes(+localStorage.getItem('vbd_page_size')) ? +localS
 let me = null, data = [], names = [], logData = [];
 let sortKey = 'soDen', sortDir = -1, page = 1, editing = null, newFiles = [];
 // Giống DUOI_CAM trong Server.cs
-const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp)[.\s]*$/i;
+const DUOI_CAM = /\.(exe|com|bat|cmd|msi|scr|pif|vbs|vbe|js|jse|wsf|wsh|ps1|hta|lnk|cpl|reg|jar|dll|msc|chm|application|msp|url|appref-ms|xll|msix|msixbundle|appx|appxbundle|appinstaller|scf|wsc|sct|mst|inf|settingcontent-ms|library-ms)[.\s]*$/i;
 const $ = s => document.querySelector(s);
 
 /* ---------- Tiện ích ---------- */

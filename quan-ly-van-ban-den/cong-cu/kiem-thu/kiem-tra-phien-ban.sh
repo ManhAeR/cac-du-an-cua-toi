@@ -17,5 +17,7 @@ sua khac/a; kt 'commit của dự án khác không tăng' "$(so)" 1.0.1
 sh "$da/cong-cu/tang-phien-ban.sh" >/dev/null; sh "$da/cong-cu/tang-phien-ban.sh" >/dev/null; sua quan-ly-van-ban-den/a
 kt 'đã tăng tay trước khi dựng exe: commit không tăng thêm' "$(so)" 1.0.2
 for c in 1.0.9:1.1.0 1.9.9:2.0.0 9.9.9:10.0.0; do dat "${c%:*}"; sua quan-ly-van-ban-den/a; sua quan-ly-van-ban-den/a; kt "sau ${c%:*}" "$(so)" "${c#*:}"; done
+echo '<InverseQ>'$(printf 'A%.0s' $(seq 80))'==</InverseQ>' > khac/k.xml; truoc=$(git rev-parse HEAD); git add . ; git commit -qm t >/dev/null 2>&1
+kt 'chặn commit có khóa ký bí mật, dù đặt tên gì' "$(git rev-parse HEAD)" "$truoc"; git reset -q; rm khac/k.xml
 kt 'không còn tệp nào chưa commit' "$(git status --porcelain)" ''
 [ $sai = 0 ] && echo 'TẤT CẢ ĐẠT' || { echo 'CÓ MỤC SAI'; exit 1; }

@@ -390,6 +390,7 @@ class Db
         {
             IntPtr st = Prep(sql, a);
             var res = new List<Dictionary<string, object>>();
+            string[] cot = null;   // tên cột: đọc một lần, không đọc lại ở từng dòng
             try
             {
                 while (true)
@@ -397,11 +398,10 @@ class Db
                     int rc = N.sqlite3_step(st);
                     if (rc == 101) break;
                     if (rc != 100) throw new DbError(rc, Err());
-                    int n = N.sqlite3_column_count(st);
-                    var row = new Dictionary<string, object>();
-                    for (int i = 0; i < n; i++)
+                    if (cot == null) cot = Enumerable.Range(0, N.sqlite3_column_count(st)).Select(i => Marshal.PtrToStringUni(N.sqlite3_column_name16(st, i))).ToArray();
+                    var row = new Dictionary<string, object>(cot.Length);
+                    for (int i = 0; i < cot.Length; i++)
                     {
-                        string name = Marshal.PtrToStringUni(N.sqlite3_column_name16(st, i));
                         object v = null;
                         switch (N.sqlite3_column_type(st, i))
                         {
@@ -415,7 +415,7 @@ class Db
                                     break;
                                 }
                         }
-                        row[name] = v;
+                        row[cot[i]] = v;
                     }
                     res.Add(row);
                 }
@@ -913,6 +913,8 @@ static class App
             int c = lines[i].IndexOf(':');
             if (c > 0) r.Headers[lines[i].Substring(0, c).Trim()] = lines[i].Substring(c + 1).Trim();
         }
+        // Chưa đăng nhập: nhận xong mới tính là đang làm dở, để máy lạ gửi nhỏ giọt không chặn được việc cập nhật
+        if (r.Path.StartsWith("/api/") && r.H("Content-Length") != null && CurrentUser(r) == null) { DocThan(s, r); VaoXuLy(r); return r; }
         VaoXuLy(r);
         try { DocThan(s, r); } catch { XongXuLy(r); throw; }
         return r;

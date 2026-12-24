@@ -143,6 +143,11 @@ try {
     }
     KyTay 'ghiData' 'data/vanban.db'; KyTay 'ghiNgoai' 'www/../../x.txt'
     [IO.File]::WriteAllText("$TAM\rac.zip", 'khong phai zip'); $goi.rac = "$TAM\rac.zip"
+    # phien-ban.json bung ra 5 MB nhưng mục lục zip khai 9 byte
+    Sua 'khaiSai' { param($z) $z.GetEntry('phien-ban.json').Delete(); Ghi $z 'phien-ban.json' (' ' * 5MB) }
+    $b = [IO.File]::ReadAllBytes($goi.khaiSai); $v = [Text.Encoding]::GetEncoding(28591).GetString($b).LastIndexOf('phien-ban.json') - 46
+    [BitConverter]::GetBytes(9).CopyTo($b, $v + 24); [IO.File]::WriteAllBytes($goi.khaiSai, $b)
+    $r = CaiTep $m 'khaiSai'; Check ($r.code -eq 400 -and $r.json.error -like '*quá lớn*') "gói khai sai kích thước: dừng khi vượt giới hạn - $($r.json.error)"
     foreach ($g in @('rac', 'không phải gói'), @('khoaLa', 'ký bằng khóa khác'), @('suaByte', 'sửa 1 byte'), @('bang', 'không mới hơn'), @('raNgoai', 'tệp lạ ra ngoài thư mục'), @('thieu', 'thiếu tệp'), @('ghiData', 'đòi ghi vào data'), @('ghiNgoai', 'đường dẫn www/../..')) {
       $r = CaiTep $m $g[0]; Check ($r.code -eq 400) "gói $($g[1]): từ chối - $($r.json.error)"
     }
@@ -208,6 +213,9 @@ try {
         $b = New-Object byte[] ($n / 20); try { 1..20 | ForEach-Object { $s.Write($b, 0, $b.Length); Start-Sleep -Milliseconds ($giay * 50) }; (New-Object IO.StreamReader $s).ReadToEnd().Split("`r")[0] } catch { "loi $_" }
       } -ArgumentList $m.cong, $ck, $m.doc, $giay
     }
+    $la = MayMoi; $c = New-Object Net.Sockets.TcpClient '127.0.0.1', $la.cong
+    $h = [Text.Encoding]::ASCII.GetBytes("POST /api/login HTTP/1.1`r`nHost: x`r`nX-VBD: 1`r`nContent-Length: 1000`r`n`r`n{"); $c.GetStream().Write($h, 0, $h.Length); Start-Sleep 1
+    [void](CaiTep $la 'tot'); Check (San $la '1.0.1' 25) 'người chưa đăng nhập gửi dữ liệu nhỏ giọt: không chặn được cập nhật'; $c.Close()
     $j = TaiCham 20; Start-Sleep 3
     Check ((CaiTep $m 'tot').code -eq 200 -and (ChoToi { (TrangThai $m).dangCapNhat } 5)) 'bắt đầu cập nhật khi có tệp đang tải lên rất chậm'
     Check (ChoToi { -not (TrangThai $m).dangCapNhat } 12) 'chờ quá lâu: hủy cập nhật, mở khóa'
@@ -259,6 +267,12 @@ try {
     [void](ChoToi { (TrangThai $m).phienBan -eq '1.0.1' })
     Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%cap-nhat-phu%'" | Where-Object { $_.ExecutablePath -like "$TAM\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Check (San $m '1.0.1') 'tiến trình phụ bị tắt khi bản mới đã chạy: bản mới tự chốt và mở khóa'
+    # số tiến trình của máy chủ cũ đã được Windows cấp cho chương trình khác
+    TatHet; $m = MayMoi; [void](CaiTep $m 'tot'); [void](ChoToi { Test-Path "$($m.dir)\data\cap-nhat\dang-thay.json" }); TatHet; TatHet   # hai lần: tiến trình phụ có thể vừa mới mở
+    $la = Start-Process ping -ArgumentList '-n', '120', '127.0.0.1' -WindowStyle Hidden -PassThru
+    [void](Start-Process "$($m.dir)\$TEPEXE" -ArgumentList 'cap-nhat-phu', $la.Id -WorkingDirectory $m.dir)
+    Check ((San $m '1.0.1' 60) -and -not $la.HasExited) 'số tiến trình đã thuộc chương trình khác: không chờ, không tắt nhầm'
+    if (-not $la.HasExited) { Stop-Process -Id $la.Id -Force }
   }
 
   Nhom 'Tự cài ban đêm' {
@@ -270,8 +284,9 @@ try {
   }
 }
 finally {
-  TatHet; try { Stop-Process -Id $tai.Id -Force } catch {}
-  Get-Job | Remove-Job -Force; Remove-Item -LiteralPath $TAM -Recurse -Force -ErrorAction SilentlyContinue
+  try { Stop-Process -Id $tai.Id -Force } catch {}
+  # tiến trình phụ có thể vừa mở lại máy chủ thử đúng lúc đang tắt: lặp tới khi xóa được thư mục
+  [void](ChoToi { TatHet; Remove-Item -LiteralPath $TAM -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path -LiteralPath $TAM) } 15)
 }
 Write-Host ''
 if ($sai.Count -eq 0) { Write-Host "TẤT CẢ ĐẠT ($dat mục)" -ForegroundColor Green; exit 0 }

@@ -84,8 +84,8 @@ static class CapNhat
         using (z)
         {
             var e0 = z.GetEntry(TEN_TT);
-            if (e0 == null || e0.Length > 4 * 1024 * 1024) throw new Exception("Tệp không phải gói cập nhật của phần mềm này");
-            string tt; using (var r = new StreamReader(e0.Open(), Encoding.UTF8)) tt = r.ReadToEnd();
+            if (e0 == null) throw new Exception("Tệp không phải gói cập nhật của phần mềm này");
+            string tt; using (var s = e0.Open()) tt = DocChu(s);
             var b = DocThongTin(tt);
             if (!MoiHon(b.PhienBan, App.PhienBan)) throw new Exception("Bản " + b.PhienBan + " không mới hơn bản đang dùng (" + App.PhienBan + ")");
             long tong = 0; var con = new HashSet<string>(b.Tep.Keys, StringComparer.OrdinalIgnoreCase);
@@ -95,11 +95,7 @@ static class CapNhat
                 if (!con.Remove(e.FullName)) throw new Exception("Gói cập nhật có tệp lạ: " + e.FullName);
                 string f = Path.Combine(dich, e.FullName.Replace('/', '\\'));
                 Directory.CreateDirectory(Path.GetDirectoryName(f));
-                using (var vao = e.Open()) using (var ra = File.Create(f))
-                {
-                    var bo = new byte[65536]; int n;
-                    while ((n = vao.Read(bo, 0, bo.Length)) > 0) { if ((tong += n) > MAX_BUNG) throw new Exception("Gói cập nhật quá lớn"); ra.Write(bo, 0, n); }
-                }
+                using (var vao = e.Open()) using (var ra = File.Create(f)) { tong += Chep(vao, ra, MAX_BUNG - tong); ra.Flush(true); }
                 if (!string.Equals(Bam(f), b.Tep[e.FullName], StringComparison.OrdinalIgnoreCase)) throw new Exception("Tệp " + e.FullName + " trong gói cập nhật bị hỏng hoặc bị sửa");
             }
             if (con.Count > 0) throw new Exception("Gói cập nhật thiếu tệp " + con.First());
@@ -107,6 +103,15 @@ static class CapNhat
             return b;
         }
     }
+
+    // Giới hạn tính trên số byte thật: kích thước ghi trong zip hay Content-Length có thể khai sai
+    static long Chep(Stream vao, Stream ra, long max)
+    {
+        var bo = new byte[65536]; int n; long tong = 0;
+        while ((n = vao.Read(bo, 0, bo.Length)) > 0) { if ((tong += n) > max) throw new Exception("Dữ liệu cập nhật quá lớn"); ra.Write(bo, 0, n); }
+        return tong;
+    }
+    static string DocChu(Stream s) { using (var ms = new MemoryStream()) { Chep(s, ms, 4 * 1024 * 1024); return Encoding.UTF8.GetString(ms.ToArray()); } }
 
     static void XoaThuMuc(string d) { if (Directory.Exists(d)) Directory.Delete(d, true); }
 
@@ -123,8 +128,7 @@ static class CapNhat
     {
         using (var rs = rq.GetResponse()) using (var s = rs.GetResponseStream())
         {
-            var bo = new byte[65536]; int n; long tong = 0;
-            while ((n = s.Read(bo, 0, bo.Length)) > 0) { if ((tong += n) > max) throw new Exception("Dữ liệu tải về quá lớn"); ra.Write(bo, 0, n); }
+            long tong = Chep(s, ra, max);
             if (rs.ContentLength >= 0 && tong != rs.ContentLength) throw new Exception("Kết nối bị ngắt khi đang tải");
         }
     }
@@ -271,10 +275,11 @@ static class CapNhat
         Environment.Exit(0);
     }
 
-    // Ghi tệp tạm rồi đổi tên: mất điện không để lại tệp dở
+    // Ghi hẳn xuống đĩa rồi mới đổi tên: mất điện không để lại tệp dở (dang-thay.json hỏng thì máy chủ không mở được nữa)
     static void GhiAn(string f, object o)
     {
-        File.WriteAllText(f + ".tam", App.Json.Serialize(o));
+        byte[] b = Encoding.UTF8.GetBytes(App.Json.Serialize(o));
+        using (var s = File.Create(f + ".tam")) { s.Write(b, 0, b.Length); s.Flush(true); }
         if (File.Exists(f)) File.Replace(f + ".tam", f, null); else File.Move(f + ".tam", f);
     }
     static void GhiDo(object o) { GhiAn(TepDo, o); }
@@ -344,8 +349,9 @@ static class CapNhat
         var j = DocDo();
         string den = (string)j["den"], tu = (string)j["tu"]; int cong = (int)j["cong"];
         var thamSo = ((object[])j["thamSo"]).Select(x => (string)x).ToList();
-        try { using (var p = Process.GetProcessById(pid)) if (!p.WaitForExit(30000)) { p.Kill(); p.WaitForExit(10000); } }
-        catch (ArgumentException) { }   // đã tắt
+        // so tên: máy chủ tắt rồi, Windows có thể đã cấp số này cho chương trình khác
+        try { using (var p = Process.GetProcessById(pid)) using (var toi = Process.GetCurrentProcess()) if (p.ProcessName == toi.ProcessName && !p.WaitForExit(30000)) { p.Kill(); p.WaitForExit(10000); } }
+        catch (ArgumentException) { } catch (InvalidOperationException) { }   // đã tắt
 
         string loi = null;
         var tam = new TraLoiTam(cong, thamSo.Contains("local"));
@@ -429,6 +435,7 @@ static class CapNhat
         // Bản mới có thể đã đổi cấu trúc CSDL. Từ lúc sao lưu chưa ai ghi thêm được gì (máy chủ khóa) nên lấy lại bản sao lưu là đủ
         string db = Path.Combine(Root, "data", "vanban.db");
         File.Copy(Path.Combine(Root, "data", "backup", banSaoLuu), db + ".quay-lui", true);
+        using (var s = new FileStream(db + ".quay-lui", FileMode.Open, FileAccess.Write)) s.Flush(true);
         File.Delete(db + "-wal"); File.Delete(db + "-shm");
         if (File.Exists(db)) File.Replace(db + ".quay-lui", db, null); else File.Move(db + ".quay-lui", db);
         Directory.CreateDirectory(hong);

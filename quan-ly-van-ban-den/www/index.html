@@ -1310,18 +1310,22 @@ async function canhBaoSaoLuu(){
 /* ---------- Cập nhật phần mềm (chỉ quản trị viên; máy chủ cũng chặn các vai trò khác) ---------- */
 const cnThatBai = t => t.loiCai ? `Chưa cập nhật được phần mềm: ${t.loiCai}`
   : t.ketQua && !t.ketQua.ok ? `Cập nhật lên bản ${t.ketQua.den} không thành công (${gioVN(t.ketQua.luc)}), đã quay về bản ${t.ketQua.tu}, dữ liệu giữ nguyên.\nLý do: ${t.ketQua.loi}` : '';
+// Thông báo trên Trang chính: đã có bản mới hơn bản lỗi, hoặc đã chép tay bản mới, thì không nhắc lần lỗi cũ nữa
+const soBan = v => +v.replace(/\./g, '');
+const cnLoiBao = t => t.loiCai || (t.ketQua && soBan(t.ketQua.den) > soBan(t.phienBan) && (!t.moi || t.moi.phienBan === t.ketQua.den)) ? cnThatBai(t) : '';
 const gioVN = s => s ? s.slice(11, 16) + ' ' + fmt(s.slice(0, 10)) : '';
 let cnTT = null;
 async function baoBanMoi(){
   const box = $('#cnBao');
   if (me?.role !== 'admin') { box.hidden = true; return; }
   try { cnTT = await api('GET', '/api/cap-nhat'); } catch { return; }
-  const loi = cnThatBai(cnTT), m = cnTT.moi, khoa = loi || (m && m.phienBan);
+  const loi = cnLoiBao(cnTT), m = cnTT.moi, khoa = loi || (m && m.phienBan);
   box.hidden = cnTT.dangCai || !khoa || sessionStorage.getItem('cnDeSau') === khoa;
   if (box.hidden) return;
   box.classList.toggle('tin', !loi);
-  box.innerHTML = iconHtml(loi ? 'alert-triangle' : 'refresh') + `<div class="cn-chu">${esc(loi || `Có phiên bản mới ${m.phienBan} (đang dùng ${cnTT.phienBan}).${m.ghiChu ? '\n' + m.ghiChu : ''}`)}</div>`
+  const h = iconHtml(loi ? 'alert-triangle' : 'refresh') + `<div class="cn-chu">${esc(loi || `Có phiên bản mới ${m.phienBan} (đang dùng ${cnTT.phienBan}).${m.ghiChu ? '\n' + m.ghiChu : ''}`)}</div>`
     + (m ? `<button type="button" class="pri" data-cn="cai">${loi ? 'Thử lại' : 'Cập nhật ngay'}</button>` : '') + `<button type="button" data-cn="sau">${loi ? 'Đã hiểu' : 'Để sau'}</button>`;
+  if (box.dataset.h !== h) box.innerHTML = box.dataset.h = h;   // hỏi lại mỗi phút: không vẽ lại khi không đổi, giữ nút đang chọn bằng bàn phím
   box.onclick = e => {
     const v = e.target.closest('[data-cn]')?.dataset.cn;
     if (v === 'sau') { sessionStorage.setItem('cnDeSau', khoa); box.hidden = true; }   // hiện lại ở lần mở phần mềm sau

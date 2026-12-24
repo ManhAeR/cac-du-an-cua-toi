@@ -17,7 +17,7 @@ function lay(ten) {
 }
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'HAN', 'hanCua', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'nhapMot', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'nhapMot', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
@@ -35,6 +35,11 @@ const bang = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 async function chay(){
   const apiThat = api;
+  // --- Thông báo cập nhật ---
+  const cn = (phienBan, den, moi, them) => cnLoiBao({ phienBan, moi: moi ? { phienBan: moi } : null, ketQua: den ? { ok: false, den, tu: '1.0.1', loi: 'x', luc: '2026-01-05 10:00:00' } : null, ...them }).slice(0, 12);
+  kt('Báo cập nhật lỗi: có bản mới hơn bản lỗi, hoặc đã chép tay bản mới thì thôi báo',
+    bang([cn('1.0.1', '1.0.2', '1.0.2'), cn('1.0.1', '1.0.2'), cn('1.0.1', '1.0.2', '1.0.3'), cn('1.0.2', '1.0.2'), cn('1.1.0', '1.0.2'), cn('1.0.1'), cn('1.0.1', '', '1.0.2', { loiCai: 'mất mạng' })],
+      ['Cập nhật lên', 'Cập nhật lên', '', '', '', '', 'Chưa cập nhậ']), cn('1.0.1', '1.0.2', '1.0.3'));
   // --- Ngày ---
   kt('Ngày từ Excel: số ngày, chữ dd/mm/yyyy, kèm giờ', bang([ngayNhap(46000.75), ngayNhap('5/1/2026'), ngayNhap('05-01-2026 14:30'), ngayNhap('2026-01-05'), ngayNhap(''), ngayNhap('31/02/2026')],
     ['2025-12-09', '2026-01-05', '2026-01-05', '2026-01-05', '', null]), [ngayNhap(46000.75)]);

@@ -11,6 +11,9 @@
 // - Trang mở trực tiếp (gõ địa chỉ, mở app): chuyển sang /khung/ và mở đúng trang đó trong khung giữa.
 if (window.self !== window.top) document.documentElement.classList.add('trong-khung');
 else if (!location.pathname.startsWith('/khung/')) {
+  // ?mang=: tình trạng Internet của máy này lúc mở phần mềm ("Quản lý văn bản đến.exe" gửi kèm), dùng khi cảnh báo đính kèm tệp mật
+  const mang = new URLSearchParams(location.search).get('mang');
+  if (mang) { try { sessionStorage.setItem('vbd_mang', mang); } catch (e) {} history.replaceState(null, '', location.pathname); }
   const dich = location.pathname + location.search + location.hash;
   location.replace('/khung/' + (dich === '/' ? '' : '?p=' + encodeURIComponent(dich)));
 }
@@ -207,7 +210,7 @@ else if (!location.pathname.startsWith('/khung/')) {
   //                với vai trò là <Vai trò>"  (lấy từ Thông tin cá nhân; tự cập nhật khi thông tin thay đổi)
   // Chưa đăng nhập: "Phần mềm Quản lý văn bản được tạo bởi MạnhNT - SĐT: 0973.032.890"
   const TITLE_GUEST = 'Phần mềm Quản lý văn bản được tạo bởi MạnhNT - SĐT: 0973.032.890';
-  const ROLE_TEN = { admin: 'Quản trị viên', vanthu: 'Văn thư', canbo: 'Cán bộ xử lý' };
+  const ROLE_TEN = { admin: 'Quản trị viên', lanhdao: 'Lãnh đạo', vanthu: 'Văn thư', canbo: 'Cán bộ xử lý' };
   function titleFor(p) {
     if (!p || !p.fullname) return TITLE_GUEST;
     let t = 'Phần mềm Quản lý văn bản' + (p.phienBan ? '. Phiên bản ' + p.phienBan : '') + ' - Bạn đang đăng nhập với tên: ' + p.fullname;
@@ -447,7 +450,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     d.querySelector('[data-theme-title]').textContent = suaMacDinh ? 'Sửa giao diện mặc định' : 'Cài đặt giao diện';
     d.querySelector('[data-theme-note]').textContent = suaMacDinh
       ? 'Giao diện mặc định áp dụng cho toàn bộ phần mềm: sau khi lưu, mọi máy và mọi tài khoản chuyển sang giao diện này. ' +
-        'Văn thư và Cán bộ xử lý vẫn tự chỉnh lại được cho tài khoản của mình tại mục Giao diện ở chân trang.'
+        'Lãnh đạo, Văn thư và Cán bộ xử lý vẫn tự chỉnh lại được cho tài khoản của mình tại mục Giao diện ở chân trang.'
       : (dn ? 'Thay đổi được áp dụng ngay cho mọi trang và lưu vào tài khoản của bạn: giữ nguyên khi đăng xuất, đăng nhập lại, ' +
               'xóa cookie hoặc dùng máy khác. '
             : 'Bạn chưa đăng nhập: thay đổi chỉ lưu trên trình duyệt của máy này. ') +
@@ -514,13 +517,15 @@ else if (!location.pathname.startsWith('/khung/')) {
   });
 
   // ---- Menu "Khác" (dựng ở khung ngoài /khung/, xem VbdTheme.menuKhac) ----
-  // [mục, chữ, icon, màu, chỉ quản trị viên] – giữ cùng thứ tự với menu ở Trang chính (#menuList trong /index.html)
+  // [mục, chữ, icon, màu, chỉ quản trị viên]; Trang chính cũng dùng để biết mục nào tài khoản được mở
   // Xếp theo nhóm: ['#', tên nhóm] mở đầu một nhóm (cột Nhóm bên trái menu, chỉ là nhãn, không bấm được; tên rỗng = không có ô nhóm)
   const MENU_KHAC = [
     ['#', 'Văn bản'],
     ['nhap', 'Nhập văn bản từ Excel', 'upload-file', '#0891b2', 2],
     ['excel', 'Xuất danh sách Excel', 'file-spreadsheet', '#15803d', 0],
     ['inso', 'In sổ văn bản đến', 'printer', '#2563eb', 0],
+    ['intheodoi', 'In sổ theo dõi giải quyết', 'printer', '#0d9488', 0],
+    ['hoso', 'Danh mục hồ sơ', 'archive', '#b45309', 0],
     ['thongke', 'Thống kê', 'bar-chart', '#7c3aed', 0],
     ['#', 'Cá nhân'],
     ['profile', 'Sửa thông tin cá nhân', 'user-pen', '#7c3aed', 0],
@@ -541,7 +546,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     if (!document.body.hasAttribute('data-vao-so')) return;
     let u = null;
     try { u = (await (await fetch('/api/me')).json()).user; } catch (e) {}
-    if (!u || u.role === 'canbo') return;   // chưa đăng nhập / cán bộ không vào sổ văn bản (giống Trang chính)
+    if (!u || (u.role !== 'admin' && u.role !== 'vanthu')) return;   // chưa đăng nhập / cán bộ, lãnh đạo không vào sổ văn bản (giống Trang chính)
     const fab = document.createElement('div');
     fab.className = 'fab-btns';
     fab.innerHTML = `<a class="btn light" href="/?mo=them">${iconHtml('file-plus')}Vào sổ văn bản</a>`;
@@ -746,6 +751,6 @@ else if (!location.pathname.startsWith('/khung/')) {
   window.addEventListener('resize', veCuon, { passive: true });
 
   // taiLai(): gọi sau khi đăng nhập / đăng xuất; luuNgay(): gọi trước khi đăng xuất (gửi nốt thay đổi chưa lưu)
-  window.VbdTheme = { menuKhac: MENU_KHAC, get: () => Object.assign({}, cur), set, apply: () => apply(cur), suaMacDinh: moSuaMacDinh,
+  window.VbdTheme = { menuKhac: MENU_KHAC, suaMacDinh: moSuaMacDinh,
     taiLai: kiemTraMacDinh, luuNgay: guiNgay };
 })();

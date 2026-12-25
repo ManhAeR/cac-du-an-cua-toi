@@ -21,12 +21,12 @@ function lay(ten) {
 }
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'HAN', 'hanCua', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
 let data = [], names = [], me = { username: 'vt', fullname: 'Văn Thư', role: 'vanthu' };
-let pwBatBuoc = null, pfBatBuoc = null;
+let pwBatBuoc = null, pfBatBuoc = null, hoSo = [];
 let sortKey = 'soDen', sortDir = 1, timTep = new Map(), timTepQ = '';
 const $ = s => document.querySelector(s);
 const kq = []; const kt = (ten, dung, them) => kq.push([!!dung, ten + (dung ? '' : ' -> ' + JSON.stringify(them))]);
@@ -143,7 +143,7 @@ async function chay(){
 
   // --- Biểu mẫu vào sổ ---
   let nguoi = null;
-  Object.assign(window, { frm: $('#frm'), loadNames: async () => {}, picker: { set: v => { nguoi = v || ''; }, disable(){} }, loaiCombo: { close(){} }, iconHtml: () => '', toast: m => kq.push([false, 'openForm: ' + m]),
+  Object.assign(window, { frm: $('#frm'), loadNames: async () => {}, loadHoSo: async () => {}, dam: s => s.replace(/\*\*/g, ''), picker: { set: v => { nguoi = v || ''; }, disable(){} }, loaiCombo: { close(){} }, iconHtml: () => '', toast: m => kq.push([false, 'openForm: ' + m]),
     syncBaoCao(){}, syncNgayXong(){}, syncMinNgayVB(){}, renderFileList(){}, autoGrow(){},
     api: async (m, u) => /next/.test(u) ? { soDen: 5 } : vb(4, { nguoiXL: 'Cán Bộ A' }) });
   await openForm(4); $('#dlgForm').close(); const cu = nguoi; $('#frm').elements.nguoiXL.value = nguoi;
@@ -192,6 +192,44 @@ async function chay(){
   // --- Thống kê ---
   const X = { trangThai: 'Đã xử lý' }, tk = tkSo([vb(1, { ...X, hanXL: '2026-05-10', ngayXong: '2026-05-10' }), vb(2, { ...X, hanXL: '2026-05-10', ngayXong: '2026-05-11' }), vb(3, { ...X, hanXL: '2026-05-10', ngayXong: '' }), vb(4, { ...X, ngayXong: '' })]);
   kt('Thống kê: đã xử lý, có hạn nhưng thiếu ngày hoàn thành thì không tính đúng hạn cũng không tính trễ', tk.xong === 4 && tk.dung === 2 && tk.tre === 1 && tk.thieuNgay === 1, tk);
+  const N = [vb(1, { ngayDen: '2026-01-31' }), vb(2, { ngayDen: '2026-04-01' }), vb(3, { ngayDen: '2026-06-30' }), vb(4, { ngayDen: '2026-07-01' }), vb(5, { ngayDen: '2025-06-01', nam: 2025 })];
+  const ky = (...a) => { const k = tkKy(...a); return [k.ten, N.filter(k.loc).map(r => r.id).join()]; };
+  const kqKy = [ky('2026', ''), ky('2026', 't6'), ky('2026', 'q2'), ky('2026', 'n1'), ky('2026', 'n2'), ky('', ''), ky('2026', 'khoang', '2025-06-01', '2026-04-01'), ky('', 'khoang', '', '')];
+  kt('Thống kê theo tháng, quý, 6 tháng, khoảng ngày: đúng văn bản, đúng tên kỳ', bang(kqKy, [['Năm 2026', '1,2,3,4'], ['Tháng 6 năm 2026', '3'], ['Quý II năm 2026', '2,3'], ['6 tháng đầu năm 2026', '1,2,3'], ['6 tháng cuối năm 2026', '4'],
+    ['Tất cả các năm', '1,2,3,4,5'], ['Từ ngày 01/06/2025 đến ngày 01/04/2026', '1,2,5'], ['Tất cả các năm', '1,2,3,4,5']]), kqKy);
+
+  // --- Lãnh đạo ---
+  const vaiTruoc = me, NLD = [{ fullname: 'LĐ', username: 'ld', role: 'lanhdao' }];
+  const dt = vb(1, { trinhLuc: '2026-05-01 08:00:00', ykLuc: null }), dy = { ...dt, ykLuc: '2026-05-01 09:00:00' }, cuVb = vb(2, { trinhLuc: null });
+  const khoa = (role, ld, r) => { me = { ...vaiTruoc, role }; names = ld ? NLD : []; return ['trichYeu', 'nguoiXL', 'hanXL', 'yKien', 'trangThai'].filter(k => truongKhoa(r).includes(k)).join(); };
+  const kqKhoa = ['vanthu', 'admin'].flatMap(v => [khoa(v, 0, null), khoa(v, 0, dt), khoa(v, 1, null), khoa(v, 1, dt), khoa(v, 1, dy), khoa(v, 1, cuVb)]).concat(khoa('canbo', 0, dy), khoa('canbo', 1, dy), khoa('lanhdao', 1, dt));
+  const kVt = ['', '', 'nguoiXL,yKien,trangThai', 'nguoiXL,yKien,trangThai', 'yKien', ''];
+  kt('Form: khóa đúng ô theo vai trò; không có lãnh đạo thì như cũ', bang(kqKhoa, [...kVt, ...kVt, 'nguoiXL', 'nguoiXL,hanXL,yKien', 'trichYeu']), kqKhoa);
+  names = NLD; me = { ...vaiTruoc, role: 'lanhdao' }; data = [dt, dy, cuVb, { ...dt, id: 3, trangThai: 'Đã xử lý' }]; loc('#fTT', '');
+  $('#fTT').innerHTML += '<option value="__choYK"></option><option value="__baoCao"></option>'; $('#fTT').value = '__choYK';
+  kt('Lọc "Chờ cho ý kiến": đã trình, chưa có ý kiến, chưa xử lý xong', bang(filtered().map(r => r.id), [1]), filtered().map(r => r.id));
+  names = []; kt('Không còn lãnh đạo: không văn bản nào tính là chờ ý kiến', filtered().length === 0);
+  data = [vb(1, { baoCao: [{ loai: 'bcThang', han: '2026-05-01', tre: true }] }), vb(2)]; $('#fTT').value = '__baoCao';
+  kt('Lọc "Cần nộp báo cáo"', bang(filtered().map(r => r.id), [1])); me = vaiTruoc;
+
+  hoSo = [{ id: 1, so: '10/HS', tieuDe: 'A' }, { id: 2, so: '2/HS', tieuDe: 'B' }]; data = [vb(1, { hoSo: '2/hs ' }), vb(2, { hoSo: '2/HS' }), vb(3, { hoSo: '5/HS' }), vb(4)];
+  const hs = gomHoSo().map(h => [h.so, h.id || 0, h.vb.length]);
+  kt('Danh mục hồ sơ: đếm văn bản không phân biệt hoa thường, thêm số hồ sơ chưa có trong danh mục', bang(hs, [['2/HS', 2, 2], ['5/HS', 0, 1], ['10/HS', 1, 0]]), hs);
+  // --- Nhập Excel mất mạng giữa chừng; lịch sử ---
+  const dongN = [1, 2, 3, 4, 5].map(n => ({ v: { soDen: n, ngayDen: '2026-05-01', soKyHieu: 'N' + n + '/CV', coQuan: 'X' }, loi: [], kq: '' })), nut = document.createElement('button');
+  const daGoi = []; const guiN = async d => { daGoi.push(d.v.soDen); if (d.v.soDen === 1) throw Object.assign(new Error('trùng số'), { status: 409 }); if (d.v.soDen === 3) throw new Error('mất mạng'); return 'xong'; };
+  const lan1 = await chayNhap(dongN, nut, 'Đang nhập', guiN);
+  kt('Nhập Excel mất mạng: dòng sai bị loại, dừng ở dòng mất mạng, các dòng còn lại vẫn nhập tiếp được', lan1 === 1 && bang(daGoi, [1, 2, 3]) && bang(dongN.map(d => d.loi.length ? 'loi' : d.xong ? 'xong' : 'con'), ['loi', 'xong', 'con', 'con', 'con']), [lan1, daGoi, dongN]);
+  data = [vb(3, { soKyHieu: 'n3/cv' }), vb(4, { soKyHieu: 'KHÁC' })];
+  doiChieu(dongN, daVaoSo);
+  kt('Nhập lại sau mất mạng: dòng thật ra đã vào sổ thì không nhập lần nữa', dongN[2].xong === true && !dongN[3].xong && !dongN[4].xong, dongN);
+  kt('Lịch sử: dấu ngoặc kép, & trong nội dung không làm ngắt dòng sai', chuLichSu('Trích yếu: "A" năm & B; Hạn xử lý: 2026-01-02') === 'Trích yếu: ' + esc('"A" năm & B') + '<br>Hạn xử lý: 02/01/2026', chuLichSu('Trích yếu: "A" năm & B; Hạn'));
+  // --- Nhắc báo cáo, tệp mật ---
+  kt('Ngày nhắc báo cáo: đọc, viết thành chữ', bang([tachNhac('15/3'), tachNhac('7'), tachNhac(''), chuNhac('bcThang', '25'), chuNhac('bcQuy', '15/3'), chuNhac('bc6Thang', '10/1'), chuNhac('bcNam', '15/12'), chuNhac('bcNam', '')],
+    [['15', '3'], ['7', ''], ['', ''], 'ngày 25 hằng tháng', 'ngày 15 tháng 3, 6, 9, 12', 'ngày 10 tháng 1, 7', 'ngày 15 tháng 12', '']), [tachNhac('15/3'), chuNhac('bcQuy', '15/3')]);
+  const cb = (t, may) => chuCanhBaoMat('Mật', ['a.pdf'], t, may), c1 = cb({ mayChu: 'co', tren: false }, 'khong'), c2 = cb({ mayChu: 'khong', tren: true }, 'co'), c3 = cb(null, null);
+  kt('Cảnh báo tệp mật: nêu tệp, tình trạng Internet từng máy; không kiểm tra được thì không nói là an toàn', c1.includes('a.pdf') && /Máy chủ.*ĐANG KẾT NỐI INTERNET/.test(c1) && /Máy bạn đang dùng.*Không phát hiện/.test(c1)
+    && !/Máy bạn đang dùng/.test(c2) && (c3.match(/Không xác định được/g) || []).length === 2 && [c1, c2, c3].every(c => /Bí mật nhà nước/i.test(c)), [c1, c2, c3]);
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
@@ -199,7 +237,7 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <input id="q"><select id="fYear"></select><select id="fLoai"></select><select id="fTT"><option value=""></option></select><datalist id="dsCoQuan"></datalist>
 <select id="fKhan"><option value=""></option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
 <div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="date" id="oNgay">
-<form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b></dialog><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
+<form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b><b id="matNote"></b></dialog><datalist id="dsHoSo"></datalist><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
 <script>const MA_LUU = ${JSON.stringify(maLuu)}, MA_LOAI = ${JSON.stringify(lay('loaiCombo')).replace(/</g, '\\u003c')};${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\nasync function chay(){')}</script></body></html>`;
 
 const tam = fs.mkdtempSync(path.join(os.tmpdir(), 'vbd-giao-dien-')), tep = path.join(tam, 'thu.html');

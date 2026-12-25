@@ -25,5 +25,6 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 - SQL luôn dùng tham số `?` qua `db.Exec/Query/Scalar`, không nối chuỗi giá trị vào câu lệnh.
 - Thao tác thay đổi dữ liệu phải ghi nhật ký người dùng bằng `Log(u, "<hành động>", docId, "<chi tiết>")`.
 - Kiểm tra quyền bằng hàm kiểm tra vai trò sẵn có trước khi thực hiện thao tác quản trị.
+- Vai trò Lãnh đạo: chỉ khi có tài khoản lanhdao đang hoạt động (`CoLanhDao()` / `coLanhDao()`) thì văn bản mới phải trình; không có thì chạy như không có tính năng này. Quyền từng ô: `KiemTraKhoa` ở máy chủ, `truongKhoa` ở `www/index.html` – sửa thì sửa cả hai.
 - Thay đổi lược đồ CSDL: thêm bước nâng cấp tự động (kiểu `PRAGMA table_info` + `ALTER TABLE`) để CSDL cũ vẫn chạy.
 - Giao diện và thông báo viết bằng tiếng Việt.

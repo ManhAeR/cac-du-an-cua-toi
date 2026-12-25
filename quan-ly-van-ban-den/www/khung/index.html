@@ -73,11 +73,11 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   // Hộp thoại "khung chức năng" của Trang chính chạy ngay trong khung giữa (trải đầy, không nổi);
   // hộp hỏi / báo nhỏ (Đồng ý-Hủy, thông báo, đường dẫn) vẫn nổi như cũ
   // (Nhập Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Sao lưu: cửa sổ nổi, rộng bằng "Sửa giao diện mặc định" – theme.css)
-  const TRONG_KHUNG = 'dialog:is(#dlgForm,#dlgView,#dlgUsers,#dlgLog,#dlgTK,#dlgTR)';
+  const TRONG_KHUNG = 'dialog:is(#dlgForm,#dlgView,#dlgUsers,#dlgLog,#dlgTK,#dlgTR,#dlgHS)';
   // 5 cửa sổ nổi đó: khi cửa sổ app đang ở "Hẹp" thì phủ kín khung giữa như các trang trên
   const NOI_HEP = ':root[data-width=half] dialog:is(#dlgNhap,#dlgNhapTk,#dlgProfile,#dlgPw,#dlgContact,#dlgBackup,#dlgCapNhat)';
   // Các trang của menu Khác: bỏ nút X góc trên phải (đã có nút Đóng / Hủy ở đáy)
-  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgCapNhat,#dlgPw,#dlgContact,#dlgTK,#dlgNhap,#dlgNhapTk)';
+  const MENU_KHAC_DLG = 'dialog:is(#dlgUsers,#dlgProfile,#dlgLog,#dlgBackup,#dlgCapNhat,#dlgPw,#dlgContact,#dlgTK,#dlgHS,#dlgNhap,#dlgNhapTk)';
   const MENU_KHAC_BO_X = MENU_KHAC_DLG + ' .dlg-h [data-close]';
   const MENU = VbdTheme.menuKhac;   // [mục, chữ, icon, màu, chỉ quản trị viên] – khai báo trong /assets/theme.js
 
@@ -116,13 +116,14 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       const me = await (await fetch('/api/me')).json(); user = me.user || null;
       if (me.phienBan) document.querySelector('[data-phien-ban]').textContent = 'Phiên bản ' + me.phienBan;
     } catch (e) { user = null; }
+    soMoi = 0;
     const cho = document.getElementById('khungMenu');
     if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
     const ad = user.role === 'admin';
     cho.innerHTML = `<span class="menu chuong"><button type="button" id="btnChuong" title="Thông báo" aria-label="Thông báo">${iconHtml('bell')}<span class="so" id="chuongSo" hidden></span></button>`
       + `<div class="menu-list chuong-list" id="chuongList" hidden></div></span>`
       + `<span class="menu"><button type="button" id="btnMenu" title="Khác">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
-      + nhomMenu(MENU.filter(m => m[0] === '#' || (m[4] === 2 ? user.role !== 'canbo' : ad || !m[4]))) + '</div></span>';
+      + nhomMenu(MENU.filter(m => m[0] === '#' || (m[4] === 2 ? ad || user.role === 'vanthu' : ad || !m[4]))) + '</div></span>';
     ganChuong();
     const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList');
     btn.onclick = e => { e.stopPropagation(); list.hidden = !list.hidden; };
@@ -131,10 +132,11 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   document.addEventListener('click', () => { ['menuList', 'chuongList'].forEach(id => { const l = document.getElementById(id); if (l) l.hidden = true; }); });
 
   // ---- Chuông thông báo: văn bản mới giao, ý kiến / gia hạn mới, người phối hợp báo xong (máy chủ: GET /api/thong-bao) ----
-  const TB_LOAI = { giao: ['file-text', '#2563eb'], yKien: ['forum', '#0d9488'], giaHan: ['alarm-clock', '#d97706'], phoiHop: ['handshake', '#7c3aed'] };
+  const TB_LOAI = { giao: ['file-text', '#2563eb'], yKien: ['forum', '#0d9488'], giaHan: ['alarm-clock', '#d97706'], phoiHop: ['handshake', '#7c3aed'],
+    trinh: ['send', '#7c3aed'], chiDao: ['pencil', '#6b21a8'], xinHan: ['alarm-clock', '#dc2626'], kqHan: ['calendar-check', '#16a34a'], baoCao: ['bell', '#d97706'] };
   const tbEsc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tbLuc = at => { const s = String(at || ''); return s.length >= 16 ? s.slice(11, 16) + ' ' + s.slice(8, 10) + '/' + s.slice(5, 7) : s; };
-  let tbHen = null, tbXemCu = false, tbLucDs = '';   // tbXemCu: đang mở phần "Thông báo cũ"; tbLucDs: lúc máy chủ lập danh sách đang hiện
+  let soMoi = 0, tbHen = null, tbXemCu = false, tbLucDs = '';   // tbXemCu: đang mở phần "Thông báo cũ"; tbLucDs: lúc máy chủ lập danh sách đang hiện
   const tbMuc = (x, cu) => `<button type="button" class="tb-muc${cu ? ' tb-cu' : ''}" data-doc="${x.docId}">${iconHtml(...TB_LOAI[x.loai])}<span>`
     + `<b>${tbEsc(x.ai ? x.ai + ': ' : '')}${tbEsc(x.noiDung)}</b>`
     + `<small>Số đến ${x.soDen}/${x.nam} · ${tbEsc(x.soKyHieu)} · ${tbEsc(x.trichYeu)}</small><small>${tbLuc(x.at)}</small></span></button>`;
@@ -145,7 +147,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     let tb, hetPhien = false;
     try { const r = await fetch('/api/thong-bao'); hetPhien = r.status === 401; if (!r.ok) return; tb = await r.json(); } catch (e) { return; }
     finally { if (!hetPhien) tbHen = setTimeout(taiChuong, 60000); }   // hết phiên: thôi hỏi, đăng nhập lại thì dungMenu chạy lại
-    tbLucDs = tb.luc || '';
+    tbLucDs = tb.luc || ''; soMoi = tb.soMoi;
     so.hidden = !tb.soMoi; so.textContent = tb.soMoi > 99 ? '99+' : tb.soMoi;
     document.getElementById('btnChuong').title = tb.soMoi ? `Có ${tb.soMoi} thông báo mới` : 'Không có thông báo mới';
     list.innerHTML = `<div class="tb-dau"><b>Thông báo</b>${tb.soMoi ? '<button type="button" id="tbDaDoc">Đánh dấu đã đọc</button>' : ''}</div>`
@@ -323,12 +325,13 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     if (!d) return;   // khung giữa đang chuyển trang, chưa có tài liệu: lần tải xong sẽ đồng bộ lại
     const r = document.documentElement;
     for (const { name, value } of [...r.attributes]) if (name.startsWith('data-') || name === 'style') d.setAttribute(name, value);
+    d.toggleAttribute('data-bento', r.hasAttribute('data-bento'));   // kiểu khác Bento kính thì không có thuộc tính này: chép không đủ, phải gỡ
     d.style.zoom = '';   // thu phóng 90% của khung ngoài đã áp cho cả khung giữa
   }
   new MutationObserver(dongBoGiaoDien).observe(document.documentElement, { attributes: true });
 
-  // Tiêu đề cửa sổ theo trang đang xem trong khung
-  setInterval(() => { try { const t = cuaSoCon().document.title; if (t && document.title !== t) document.title = t; } catch (e) {} }, 1000);
+  // Tiêu đề cửa sổ theo trang đang xem trong khung, đầu tiêu đề là số thông báo mới (thấy cả khi cửa sổ thu nhỏ)
+  setInterval(() => { try { let t = cuaSoCon().document.title; if (t && user && soMoi) t = `(${soMoi}) ${t}`; if (t && document.title !== t) document.title = t; } catch (e) {} }, 1000);
 })();
 </script>
 </body>

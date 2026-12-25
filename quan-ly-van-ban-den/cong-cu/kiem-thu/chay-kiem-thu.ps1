@@ -691,6 +691,182 @@ try {
   foreach ($n in '0202-12-01', '9999-12-31') { Check ((Api $vt POST '/api/docs' @{ soDen = 923; ngayDen = $n; soKyHieu = 'a'; coQuan = 'X'; trichYeu = 'T' }).code -eq 400) "ngày nhận $n -> 400" }
   Check ((Api $vt PUT "/api/docs/$idm" @{ hanXL = '0026-12-31' }).code -eq 400) 'hạn xử lý năm 0026 -> 400'
 
+  Nhom 'Ngày chuyển, số văn bản trả lời'
+  $dong = { param($id) @((Api $vt GET '/api/docs').json) | Where-Object { $_.id -eq $id } }
+  $idn = (Api $vt POST '/api/docs' @{ soDen = 930; ngayDen = $nay; soKyHieu = '930/T'; coQuan = 'X'; trichYeu = 'Thử ngày chuyển' }).json.id
+  Check (-not (& $dong $idn).ngayChuyen) 'chưa giao ai: chưa có ngày chuyển'
+  [void](Api $vt PUT "/api/docs/$idn" @{ nguoiXL = 'Cán Bộ Thử' }); $nc1 = (& $dong $idn).ngayChuyen
+  Check ("$nc1" -like "$nay *") "giao xong: có ngày chuyển ($nc1)"
+  Start-Sleep -Milliseconds 1100; [void](Api $vt PUT "/api/docs/$idn" @{ nguoiXL = 'Cán Bộ Thử, Không Được Giao' })
+  Check ((& $dong $idn).ngayChuyen -eq $nc1) 'giao thêm người: ngày chuyển vẫn là lần chuyển đầu'
+  [void](Api $vt PUT "/api/docs/$idn" @{ nguoiXL = 'Không Được Giao' })
+  Check ("$((& $dong $idn).ngayChuyen)" -gt $nc1) 'đổi hẳn sang người khác: ngày chuyển theo người đang giữ văn bản'
+  $r = Api $kg PUT "/api/docs/$idn" @{ soTraLoi = '15/CV-MNT' }
+  Check ($r.code -eq 200 -and $r.json.soTraLoi -eq '15/CV-MNT') 'cán bộ được giao ghi số, ký hiệu văn bản trả lời'
+  Check (@((Api $vt GET "/api/docs/$idn/lich-su").json | Where-Object { $_.detail -like '*Số, ký hiệu văn bản trả lời: * 15/CV-MNT*' }).Count -eq 1) 'lịch sử thay đổi ghi số văn bản trả lời'
+
+  Nhom 'Tệp của văn bản mật: cảnh báo, người đính kèm xác nhận'
+  $r = Api $vt GET '/api/kiem-tra-internet'
+  Check ($r.code -eq 200 -and $r.json.mayChu -in 'co', 'khong', 'khongRo' -and $r.json.tren -eq $true) "kiểm tra Internet của máy chủ ($($r.json.mayChu)), biết đang ngồi tại máy chủ"
+  Check ((Api $an GET '/api/kiem-tra-internet').code -eq 401) 'chưa đăng nhập -> 401'
+  function TaiMat($docId, $them) {
+    try { return [int](Invoke-WebRequest "$B/api/docs/$docId/files?name=mat.txt$them" -Method POST -WebSession $vt -Headers @{ 'X-VBD' = '1' } -Body 'abc' -UseBasicParsing).StatusCode }
+    catch { $script:loiMat = $_.ErrorDetails.Message; return [int]$_.Exception.Response.StatusCode }
+  }
+  $idmat = (Api $vt POST '/api/docs' @{ soDen = 931; ngayDen = $nay; soKyHieu = '931/T'; coQuan = 'X'; trichYeu = 'Thử độ mật'; doMat = 'Tối mật' }).json.id
+  Check ((TaiMat $idmat '') -eq 409 -and $loiMat -like '*Tối mật*' -and @((Api $vt GET "/api/docs/$idmat").json.files).Count -eq 0) 'đính kèm vào văn bản mật khi chưa xác nhận cảnh báo -> 409, không lưu tệp'
+  Check ((TaiMat $idmat '&xacNhan=1') -eq 200) 'người đính kèm đã xác nhận: vẫn đính kèm được'
+  Check (@((Api $vt GET "/api/docs/$idmat/lich-su").json | Where-Object { $_.action -eq 'Đính kèm' -and $_.detail -like '*Tối mật*đã xác nhận cảnh báo*' }).Count -eq 1) 'nhật ký ghi độ mật và việc xác nhận'
+  $idth = (Api $vt POST '/api/docs' @{ soDen = 932; ngayDen = $nay; soKyHieu = '932/T'; coQuan = 'X'; trichYeu = 'Nâng độ mật'; doMat = 'Thường' }).json.id
+  Check ((Api $vt PUT "/api/docs/$idth" @{ doMat = 'Mật' }).code -eq 200) 'chưa có tệp: nâng độ mật không cần xác nhận'
+  [void](Api $vt PUT "/api/docs/$idth" @{ doMat = 'Thường' })
+  Check ((TaiMat $idth '') -eq 200) 'văn bản thường: đính kèm như cũ, không hỏi'
+  Check ((Api $vt PUT "/api/docs/$idth" @{ doMat = 'Mật' }).code -eq 409 -and (Api $vt GET "/api/docs/$idth").json.doMat -eq 'Thường') 'đã có tệp: nâng lên Mật khi chưa xác nhận -> 409'
+  Check ((Api $vt PUT "/api/docs/$idth" @{ doMat = 'Mật'; _xacNhanMat = $true }).code -eq 200) 'đã xác nhận: nâng được độ mật'
+
+  Nhom 'Nhắc báo cáo định kỳ'
+  $tApp = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)).GetType('App'); $mHan = $tApp.GetMethod('HanBaoCao', [Reflection.BindingFlags]'NonPublic,Public,Static')
+  $hbc = { param($l, $v, $n) if ($mHan) { @($mHan.Invoke($null, [object[]]@([string]$l, [string]$v, [datetime]$n)) | ForEach-Object { $_.ToString('yyyy-MM-dd') }) -join ' ' } }
+  foreach ($x in @('bcThang', '31', '2027-02-10', '2027-01-31 2027-02-28'), @('bcThang', '25', '2026-12-25', '2026-11-25 2026-12-25'), @('bcQuy', '15/3', '2026-12-25', '2026-12-15 2027-03-15'),
+    @('bc6Thang', '10/1', '2026-12-25', '2026-07-10 2027-01-10'), @('bcNam', '29/2', '2027-01-05', '2026-02-28 2027-02-28')) {
+    $kq = & $hbc $x[0] $x[1] $x[2]; Check ($kq -eq $x[3]) "hạn trước và hạn tới của $($x[0]) ngày $($x[1]), tính tại $($x[2]) ($kq)"
+  }
+  $toi = (Get-Date).AddDays(2); $qua = (Get-Date).AddDays(-1); $xa = (Get-Date).AddDays(12)
+  $bcMau = @{ ngayDen = $nay; coQuan = 'X'; trichYeu = 'Báo cáo định kỳ'; loai = 'Báo cáo'; nguoiXL = 'Cán Bộ Thử' }
+  $idb = (Api $vt POST '/api/docs' ($bcMau + @{ soDen = 945; soKyHieu = '945/T'; bcThang = 'Trước ngày 15'; nhacThang = "$($toi.Day)" })).json.id
+  $r = & $dong $idb
+  Check (@($r.baoCao).Count -eq 1 -and $r.baoCao[0].loai -eq 'bcThang' -and $r.baoCao[0].han -eq $toi.ToString('yyyy-MM-dd') -and -not $r.baoCao[0].tre -and $r.bcThang -eq 'Trước ngày 15') 'còn 2 ngày tới hạn báo cáo tháng: có nhắc, ô chữ cũ giữ nguyên'
+  Check (@((Api $cb GET '/api/thong-bao').json.ds | Where-Object { $_.loai -eq 'baoCao' -and $_.docId -eq $idb }).Count -eq 1) 'chuông: người được giao được nhắc'
+  Check ((Api $kg POST "/api/docs/$idb/bao-cao" @{ loai = 'bcThang'; han = $r.baoCao[0].han }).code -eq 403) 'người không được giao báo đã nộp -> 403'
+  Check ((Api $cb POST "/api/docs/$idb/bao-cao" @{ loai = 'bcThang'; han = '2020-01-01' }).code -eq 400) 'báo đã nộp cho kỳ không có -> 400'
+  Check ((Api $cb POST "/api/docs/$idb/bao-cao" @{ loai = 'bcThang'; han = $r.baoCao[0].han }).code -eq 200 -and @((& $dong $idb).baoCao).Count -eq 0) 'báo đã nộp: hết nhắc kỳ này'
+  Check (@((Api $cb GET '/api/thong-bao').json.ds | Where-Object { $_.loai -eq 'baoCao' -and $_.docId -eq $idb }).Count -eq 0) 'báo đã nộp: chuông hết nhắc'
+  [void](Api $vt PUT "/api/docs/$idb" @{ nhacThang = "$($xa.Day)" })
+  Check (@((& $dong $idb).baoCao).Count -eq 0) 'còn 12 ngày: chưa nhắc'
+  $bcMau.ngayDen = (Get-Date).AddDays(-3).ToString('yyyy-MM-dd')
+  $idb2 = (Api $vt POST '/api/docs' ($bcMau + @{ soDen = 946; soKyHieu = '946/T'; nhacThang = "$($qua.Day)"; trangThai = 'Đã xử lý' })).json.id
+  Check (@((& $dong $idb2).baoCao | Where-Object { $_.tre }).Count -eq 1) 'qua hạn 1 ngày chưa nộp: báo trễ, kể cả khi văn bản đã xử lý'
+  foreach ($x in @('nhacThang', '32'), @('nhacQuy', '15/4'), @('nhacQuy', '15'), @('nhacNam', '31/13'), @('nhac6Thang', 'abc')) { Check ((Api $vt PUT "/api/docs/$idb" @{ $x[0] = $x[1] }).code -eq 400) "$($x[0]) = $($x[1]) -> 400" }
+  $r = Api $vt PUT "/api/docs/$idb" @{ loai = 'Công văn' }; Check (-not $r.json.nhacThang) 'đổi sang loại khác Báo cáo: bỏ ngày nhắc'
+
+  Nhom 'Danh mục hồ sơ'
+  Check ((Api $cb POST '/api/ho-so' @{ so = '01/TH-2026'; tieuDe = 'Hồ sơ tổng hợp' }).code -eq 403) 'cán bộ thêm hồ sơ -> 403'
+  Check ((Api $vt POST '/api/ho-so' @{ so = '01/TH-2026' }).code -eq 400) 'thiếu tiêu đề hồ sơ -> 400'
+  $r = Api $vt POST '/api/ho-so' @{ so = ' 01/TH-2026 '; tieuDe = 'Hồ sơ tổng hợp'; thoiHan = '10 năm'; nguoiLap = 'Văn Thư Thử' }
+  $hs = @($r.json)[0]; Check ($r.code -eq 200 -and $hs.so -eq '01/TH-2026' -and $hs.thoiHan -eq '10 năm') 'văn thư thêm hồ sơ'
+  Check ((Api $vt POST '/api/ho-so' @{ so = '01/th-2026'; tieuDe = 'Trùng' }).code -eq 409) 'trùng số hồ sơ (khác hoa thường) -> 409'
+  Check (@((Api $cb GET '/api/ho-so').json).Count -eq 1 -and (Api $an GET '/api/ho-so').code -eq 401) 'mọi tài khoản xem được danh mục để chọn; chưa đăng nhập -> 401'
+  [void](Api $vt PUT "/api/docs/$idn" @{ hoSo = '01/TH-2026' })
+  Check ((Api $vt PUT "/api/ho-so/$($hs.id)" @{ so = '02/TH-2026'; tieuDe = 'Hồ sơ đổi số' }).code -eq 200 -and (Api $vt GET "/api/docs/$idn").json.hoSo -eq '02/TH-2026') 'đổi số hồ sơ: văn bản trong hồ sơ đổi theo'
+  Check ((Api $vt PUT '/api/ho-so/99999' @{ so = 'x'; tieuDe = 'y' }).code -eq 404 -and (Api $cb DELETE "/api/ho-so/$($hs.id)").code -eq 403) 'sửa hồ sơ không có -> 404; cán bộ xóa -> 403'
+  Check ((Api $vt DELETE "/api/ho-so/$($hs.id)").code -eq 200 -and @((Api $vt GET '/api/ho-so').json).Count -eq 0 -and (Api $vt GET "/api/docs/$idn").json.hoSo -eq '02/TH-2026') 'xóa khỏi danh mục: văn bản giữ nguyên số hồ sơ'
+
+  function SuaCsdl($c) { $x = [Activator]::CreateInstance($tDb, [object[]]@([string](Join-Path $tmp 'data\vanban.db'))); [void]$tDb.GetMethod('Exec').Invoke($x, @($c, [object[]]@())); [void]$tDb.GetMethod('Close').Invoke($x, @()) }
+  Nhom 'Lãnh đạo: trình, cho ý kiến, gia hạn'
+  $khacCb = (Api $vt POST '/api/docs' @{ soDen = 950; ngayDen = $nay; soKyHieu = '950/T'; coQuan = 'X'; trichYeu = 'Vào sổ trước khi có lãnh đạo'; hanXL = $han1 }).json
+  Check (-not $khacCb.trinhLuc) 'chưa có tài khoản lãnh đạo: vào sổ như cũ, không trình'
+  Check ((Api $vt POST "/api/docs/$($khacCb.id)/trinh").code -eq 400) 'chưa có lãnh đạo: trình -> 400'
+  Check ((Api $ad POST '/api/users' @{ username = 'tst_lanhdao_1'; fullname = 'Lãnh Đạo Thử'; password = $pw; role = 'lanhdao' }).code -eq 200) 'tạo tài khoản lãnh đạo'
+  $ldId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_lanhdao_1' }).id
+  $ld = Phien; [void](Api $ld POST '/api/login' @{ username = 'tst_lanhdao_1'; password = $pw })
+  function Chuong($sess, $loai, $docId) { @((Api $sess GET '/api/thong-bao').json.ds | Where-Object { $_.loai -eq $loai -and $_.docId -eq $docId }).Count }
+  Check (@((Api $ld GET '/api/docs').json).Count -eq @((Api $vt GET '/api/docs').json).Count) 'lãnh đạo xem toàn bộ sổ'
+  foreach ($x in @('GET', '/api/users'), @('GET', '/api/log'), @('POST', '/api/backup'), @('POST', '/api/docs'), @('DELETE', "/api/docs/$idn"), @('GET', '/api/thung-rac'), @('POST', '/api/ho-so')) { Check ((Api $ld $x[0] $x[1]).code -eq 403) "lãnh đạo $($x[0]) $($x[1] -replace '\d+$', 'mã') -> 403" }
+  $dl2 = @{ soDen = 951; ngayDen = $nay; soKyHieu = '951/T'; coQuan = 'X'; trichYeu = 'Văn bản trình' }
+  $r = Api $vt POST '/api/docs' ($dl2 + @{ nguoiXL = 'Cán Bộ Thử' }); Check ($r.code -eq 403 -and $r.json.error -like '*trình lãnh đạo*') 'có lãnh đạo: vào sổ kèm người xử lý -> 403, phải trình trước'
+  $r = Api $vt POST '/api/docs' ($dl2 + @{ hanXL = $han1; nguoiXL = '' }); $idl = $r.json.id
+  Check ($r.code -eq 200 -and $r.json.trinhLuc -and -not $r.json.ykLuc) 'vào sổ xong tự trình lãnh đạo'
+  Check ((Chuong $ld 'trinh' $idl) -eq 1) 'chuông: lãnh đạo được báo văn bản trình'
+  foreach ($x in @('nguoiXL', 'Cán Bộ Thử'), @('yKien', 'Tự ghi'), @('trangThai', 'Đã xử lý')) { Check ((Api $vt PUT "/api/docs/$idl" @{ $x[0] = $x[1] }).code -eq 403 -and (Api $ad PUT "/api/docs/$idl" @{ $x[0] = $x[1] }).code -eq 403) "đang chờ ý kiến: văn thư, quản trị viên sửa $($x[0]) -> 403" }
+  Check ((Api $vt PUT "/api/docs/$idl" @{ ghiChu = 'sửa ghi chú'; nguoiXL = ''; yKien = ''; trangThai = 'Chờ xử lý' }).code -eq 200) 'đang chờ ý kiến: văn thư sửa mục khác vẫn được'
+  Check ((Api $ld PUT "/api/docs/$idl" @{ hanXL = $han2 }).code -eq 400) 'lãnh đạo chưa ghi ý kiến, chưa chọn người xử lý -> 400'
+  Start-Sleep -Milliseconds 1100
+  $r = Api $ld PUT "/api/docs/$idl" @{ yKien = 'Giao Cán Bộ Thử chủ trì'; nguoiXL = 'Cán Bộ Thử'; hanXL = $han1; trichYeu = 'Lãnh đạo không sửa mục này' }
+  Check ($r.code -eq 200 -and $r.json.ykLuc -and $r.json.ykBoiTen -eq 'Lãnh Đạo Thử' -and $r.json.trichYeu -eq 'Văn bản trình') 'lãnh đạo cho ý kiến, giao người xử lý; không sửa phần đăng ký của văn thư'
+  Check ((Chuong $cb 'giao' $idl) -eq 1 -and (Chuong $vt 'chiDao' $idl) -eq 1 -and (Chuong $ld 'trinh' $idl) -eq 0) 'chuông: người được giao, văn thư được báo; lãnh đạo hết nhắc'
+  Check ((Api $vt PUT "/api/docs/$idl" @{ yKien = 'Sửa ý kiến' }).code -eq 403) 'văn thư sửa ý kiến lãnh đạo đã ghi -> 403'
+  Check ((Api $cb PUT "/api/docs/$idl" @{ hanXL = $han2 }).code -eq 403 -and (Api $cb PUT "/api/docs/$idl" @{ yKien = 'x' }).code -eq 403) 'cán bộ tự đổi hạn, sửa ý kiến chỉ đạo -> 403'
+  Check ((Api $cb PUT "/api/docs/$idl" @{ trangThai = 'Đang xử lý'; hanXL = $han1 }).code -eq 200) 'cán bộ cập nhật trạng thái vẫn được'
+  Check ((Api $vt POST "/api/docs/$idl/xin-gia-han" @{ hanMoi = $han2; lyDo = 'x' }).code -eq 403) 'văn thư xin gia hạn -> 403 (sửa hạn trực tiếp)'
+  Check ((Api $cb POST "/api/docs/$idl/xin-gia-han" @{ hanMoi = $nay; lyDo = 'x' }).code -eq 400 -and (Api $cb POST "/api/docs/$idl/xin-gia-han" @{ hanMoi = $han2 }).code -eq 400) 'xin gia hạn: hạn không sau hạn hiện tại, thiếu lý do -> 400'
+  $r = Api $cb POST "/api/docs/$idl/xin-gia-han" @{ hanMoi = $han2; lyDo = 'Chờ số liệu' }; $xin = @($r.json.xinGiaHan)[-1]
+  Check ($r.code -eq 200 -and $r.json.hanXL -eq $han1 -and $xin.hanMoi -eq $han2 -and -not $xin.duyetLuc) 'cán bộ xin gia hạn: hạn chưa đổi, chờ duyệt'
+  Check ((Api $cb POST "/api/docs/$idl/xin-gia-han" @{ hanMoi = $han2; lyDo = 'lần nữa' }).code -eq 409) 'đang có đề nghị chờ duyệt -> 409'
+  Check ((Chuong $ld 'xinHan' $idl) -eq 1 -and (Chuong $vt 'xinHan' $idl) -eq 1) 'chuông: lãnh đạo, văn thư được báo đề nghị gia hạn'
+  Check ((Api $cb POST "/api/docs/$idl/duyet-gia-han" @{ id = $xin.id; dongY = $true }).code -eq 403) 'cán bộ tự duyệt -> 403'
+  Start-Sleep -Milliseconds 1100
+  $r = Api $ld POST "/api/docs/$idl/duyet-gia-han" @{ id = $xin.id; dongY = $true }
+  Check ($r.code -eq 200 -and $r.json.hanXL -eq $han2 -and @($r.json.giaHan)[-1].lyDo -like 'Chờ số liệu*Cán Bộ Thử*' -and (Chuong $cb 'kqHan' $idl) -eq 1 -and (Chuong $cb 'giaHan' $idl) -eq 0) 'lãnh đạo đồng ý: đổi hạn, ghi lịch sử gia hạn, báo người xin'
+  Check ((Api $ld POST "/api/docs/$idl/duyet-gia-han" @{ id = $xin.id; dongY = $true }).code -eq 409) 'duyệt lần hai -> 409'
+  $han3 = (Get-Date).AddDays(30).ToString('yyyy-MM-dd'); $xin = @((Api $cb POST "/api/docs/$idl/xin-gia-han" @{ hanMoi = $han3; lyDo = 'Thêm' }).json.xinGiaHan)[-1]
+  $r = Api $vt POST "/api/docs/$idl/duyet-gia-han" @{ id = $xin.id; dongY = $false; lyDo = 'Đã gia hạn một lần' }
+  Check ($r.code -eq 200 -and $r.json.hanXL -eq $han2 -and @($r.json.xinGiaHan)[-1].lyDoDuyet -eq 'Đã gia hạn một lần') 'văn thư không đồng ý: giữ hạn, ghi lý do'
+  # Đề nghị gia hạn không còn hợp lệ thì tự đóng
+  function DangCho($docId) { @((Api $vt GET "/api/docs/$docId").json.xinGiaHan | Where-Object { $_ -and -not $_.duyetLuc }).Count }
+  function XinHan($sess, $han) { Api $sess POST "/api/docs/$idl/xin-gia-han" @{ hanMoi = $han; lyDo = 'Thử' } }
+  $han4 = (Get-Date).AddDays(40).ToString('yyyy-MM-dd'); $xin = @((XinHan $cb $han3).json.xinGiaHan)[-1]
+  [void](Api $ld PUT "/api/docs/$idl" @{ hanXL = $han4 })
+  Check ((Api $vt POST "/api/docs/$idl/duyet-gia-han" @{ id = $xin.id; dongY = $true }).code -eq 409 -and (Api $vt GET "/api/docs/$idl").json.hanXL -eq $han4) 'lãnh đạo đã đặt hạn dài hơn: đồng ý đề nghị cũ không kéo hạn về'
+  Check ((DangCho $idl) -eq 0) 'hạn mới đã đủ dài: đề nghị tự đóng'
+  [void](Api $ld PUT "/api/docs/$idl" @{ hanXL = '' }); $hq = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd')
+  Check ((XinHan $cb '0001-01-01').code -eq 400 -and (XinHan $cb $hq).code -eq 400 -and (DangCho $idl) -eq 0) 'văn bản chưa có hạn: xin hạn trong quá khứ -> 400'
+  Check ((XinHan $cb $nay).code -eq 200 -and (DangCho $idl) -eq 1) 'xin hạn từ hôm nay trở đi: được'
+  $cu40 = (Get-Date).AddDays(-40).ToString('yyyy-MM-dd HH:mm:ss'); SuaCsdl "UPDATE xin_gia_han SET at='$cu40' WHERE docId=$idl AND duyetLuc IS NULL"
+  $x = (Api $ld GET '/api/thong-bao').json; Check (@(@($x.ds) + @($x.cu) | Where-Object { $_.loai -eq 'xinHan' -and $_.docId -eq $idl }).Count -eq 1) 'đề nghị chờ quá 30 ngày: vẫn còn trong chuông'
+  $phTen = (Api $ph GET '/api/me').json.user.fullname; $r = Api $vt PUT "/api/docs/$idl" @{ nguoiXL = $phTen }
+  Check ($r.code -eq 200 -and (DangCho $idl) -eq 0 -and @((Api $vt GET "/api/docs/$idl/lich-su").json)[0].detail -like '*gia hạn*Cán Bộ Thử*') 'người xin không còn được giao: đề nghị tự đóng, có ghi lịch sử'
+  Check ((XinHan $ph $han2).code -eq 200) 'người mới được giao xin gia hạn được'
+  Check ((Api $vt PUT "/api/docs/$idl" @{ trangThai = 'Đã xử lý' }).code -eq 200 -and (DangCho $idl) -eq 0) 'văn bản đã xử lý xong: đề nghị tự đóng'
+  [void](Api $vt PUT "/api/docs/$idl" @{ trangThai = 'Đang xử lý'; hanXL = $han2 })
+  [void](Api $ad POST '/api/users' @{ username = 'tst_xinhan_1'; fullname = 'Người Xin Rồi Nghỉ'; password = $pw; role = 'canbo' })
+  [void](Api $vt PUT "/api/docs/$idl" @{ nguoiXL = 'Cán Bộ Thử, Người Xin Rồi Nghỉ' }); $xh = Phien; [void](Api $xh POST '/api/login' @{ username = 'tst_xinhan_1'; password = $pw }); [void](XinHan $xh $han3)
+  $truoc = DangCho $idl; [void](Api $ad DELETE "/api/users/$((@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_xinhan_1' }).id)")
+  Check ($truoc -eq 1 -and (DangCho $idl) -eq 0) 'xóa tài khoản người xin: đề nghị tự đóng'
+  [void](Api $vt PUT "/api/docs/$idl" @{ nguoiXL = 'Cán Bộ Thử' })
+  Check ((Api $cb POST "/api/docs/$idl/trinh").code -eq 403) 'cán bộ trình -> 403'
+  $r = Api $vt POST "/api/docs/$idl/trinh"; Check ($r.code -eq 200 -and -not $r.json.ykLuc -and $r.json.nguoiXL -eq 'Cán Bộ Thử') 'văn thư trình lại: chờ ý kiến, người đang xử lý vẫn giữ văn bản'
+  Check ((Api $vt POST "/api/docs/$idl/trinh").code -eq 409) 'đang chờ ý kiến mà trình nữa -> 409'
+  Check ((Api $vt PUT "/api/docs/$idl" @{ trangThai = 'Đã xử lý' }).json.error -like '*đang chờ lãnh đạo cho ý kiến*') 'đã trình rồi: thông báo khóa ô nói đang chờ ý kiến, không bảo trình lại'
+  Check ([bool](Api $ld PUT "/api/docs/$idl" @{ yKien = 'Giao Cán Bộ Thử chủ trì' }).json.ykLuc) 'lãnh đạo giữ nguyên ý kiến cũ: vẫn tính là đã cho ý kiến'
+  Check ((Api $vt PUT "/api/docs/$($khacCb.id)" @{ nguoiXL = 'Cán Bộ Thử' }).code -eq 200) 'văn bản vào sổ trước khi có lãnh đạo: văn thư giao như cũ'
+  [void](Api $ad PUT "/api/users/$ldId" @{ username = 'tst_lanhdao_2' })
+  Check ((Api $vt GET "/api/docs/$idl").json.ykBoiTen -eq 'Lãnh Đạo Thử') 'đổi tên đăng nhập lãnh đạo: vẫn hiện đúng người cho ý kiến'
+  $idc2 = (Api $vt POST '/api/docs' @{ soDen = 952; ngayDen = $nay; soKyHieu = '952/T'; coQuan = 'X'; trichYeu = 'Đang trình thì khóa lãnh đạo' }).json.id
+  [void](Api $ad PUT "/api/users/$ldId" @{ active = $false })
+  Check ((Api $vt PUT "/api/docs/$idc2" @{ nguoiXL = 'Cán Bộ Thử'; yKien = 'Như hiện tại' }).code -eq 200 -and (Api $cb PUT "/api/docs/$idc2" @{ hanXL = $han2 }).code -eq 200) 'không còn lãnh đạo đang hoạt động: mọi thao tác như cũ, văn bản đang trình không bị kẹt'
+  $idc3 = (Api $vt POST '/api/docs' @{ soDen = 953; ngayDen = $nay; soKyHieu = '953/T'; coQuan = 'X'; trichYeu = 'Chưa ai giao' }).json.id; SuaCsdl "UPDATE docs SET trinhLuc='$nay 00:00:00' WHERE id=$idc3"
+  [void](Api $ad PUT "/api/users/$ldId" @{ active = $true })
+  $r = Api $vt PUT "/api/docs/$idc2" @{ trangThai = 'Đang xử lý' }
+  Check ($r.code -eq 200 -and -not $r.json.trinhLuc) 'mở lại tài khoản lãnh đạo: văn bản đã giao trong lúc không có lãnh đạo không quay về chờ ý kiến'
+  Check ((Api $vt PUT "/api/docs/$idc3" @{ nguoiXL = 'Cán Bộ Thử' }).code -eq 403) 'mở lại tài khoản lãnh đạo: văn bản chưa ai giao vẫn chờ ý kiến'
+  [void](Api $ad DELETE "/api/users/$ldId")
+  Check ((Api $vt GET "/api/docs/$idl").json.ykBoiTen -eq 'Lãnh Đạo Thử (đã xóa tài khoản)') 'xóa tài khoản lãnh đạo: ý kiến ghi "(đã xóa tài khoản)"'
+
+  Nhom 'Ghi dữ liệu và nhật ký: cùng có hoặc cùng không'
+  $gd = (Api $vt POST '/api/docs' @{ soDen = 960; ngayDen = $nay; soKyHieu = '960/T'; coQuan = 'X'; trichYeu = 'Thử nhật ký'; nguoiXL = "Cán Bộ Thử, $phTen" }).json.id
+  $xoa = (Api $vt POST '/api/docs' @{ soDen = 961; ngayDen = $nay; soKyHieu = '961/T'; coQuan = 'X'; trichYeu = 'Thử thùng rác' }).json.id; [void](Api $ad DELETE "/api/docs/$xoa")
+  $yk = @((Api $vt POST "/api/docs/$gd/y-kien" @{ noiDung = 'giữ lại' }).json)[-1].id
+  SuaCsdl "CREATE TRIGGER thu_loi BEFORE INSERT ON log WHEN new.action IN ('Thêm ý kiến','Xóa ý kiến','Báo xong phần phối hợp','Chuyển vào thùng rác','Khôi phục từ thùng rác','Đổi mật khẩu','Tạo tài khoản') BEGIN SELECT RAISE(FAIL, 'thu'); END"
+  $ma = @((Api $vt POST "/api/docs/$gd/y-kien" @{ noiDung = 'hỏng' }), (Api $vt DELETE "/api/y-kien/$yk"), (Api $ph POST "/api/docs/$gd/phoi-hop" @{ xong = $true }), (Api $ad DELETE "/api/docs/$gd"), (Api $ad POST "/api/docs/$xoa/khoi-phuc"),
+    (Api $cb POST '/api/password' @{ old = $pw; new = 'KhongDoi@1' }), (Api $ad POST '/api/users' @{ username = 'tst_hong_1'; fullname = 'Tạo Hỏng'; password = $pw; role = 'canbo' }) | ForEach-Object { $_.code })
+  SuaCsdl 'DROP TRIGGER thu_loi'
+  $dg = Api $vt GET "/api/docs/$gd"; $dsYk = @((Api $vt GET "/api/docs/$gd/y-kien").json)
+  Check ("$ma" -eq '500 500 500 500 500 500 500') "không ghi được nhật ký -> 500 ($ma)"
+  Check ($dsYk.Count -eq 1 -and $dsYk[0].noiDung -eq 'giữ lại') 'ý kiến: không thêm, không xóa nửa chừng'
+  Check ($dg.code -eq 200 -and -not $dg.json.xoaLuc -and -not @($dg.json.phoiHop | Where-Object { $_.xongLuc })) 'báo xong phối hợp, chuyển thùng rác: không đổi nửa chừng'
+  Check (@((Api $ad GET '/api/thung-rac').json.ds | Where-Object { $_.id -eq $xoa }).Count -eq 1) 'khôi phục từ thùng rác: không đổi nửa chừng'
+  Check ((Api (Phien) POST '/api/login' @{ username = 'tst_canbo_1'; password = $pw }).code -eq 200 -and -not @((Api $ad GET '/api/users').json | Where-Object { $_.username -eq 'tst_hong_1' })) 'đổi mật khẩu, tạo tài khoản: không đổi nửa chừng'
+  $loiThua = ''; try { SuaCsdl 'SELECT 1' ; [void]$tDb.GetMethod('Exec').Invoke(($x = [Activator]::CreateInstance($tDb, [object[]]@([string](Join-Path $tmp 'data\vanban.db')))), @('SELECT ?', [object[]]@(1, 2))) } catch { $loiThua = "$($_.Exception.GetBaseException().GetType().Name)" } finally { $tDb.GetMethod('Close').Invoke($x, @()) }
+  Check ($loiThua -eq 'DbError') 'gán tham số SQL sai: báo lỗi, không chạy tiếp với dữ liệu thiếu'
+
+  Nhom 'Đổi họ tên có dấu; dò mật khẩu cũ'
+  [void](Api $ad POST '/api/users' @{ username = 'tst_dau_1'; fullname = 'Đỗ Ứng Ấn'; password = $pw; role = 'canbo' }); $dau = Phien; [void](Api $dau POST '/api/login' @{ username = 'tst_dau_1'; password = $pw })
+  [void](Api $vt PUT "/api/docs/$gd" @{ nguoiXL = 'Cán Bộ Thử, ĐỖ ỨNG ẤN' }); [void](Api $dau POST "/api/docs/$gd/phoi-hop" @{ xong = $true })
+  [void](Api $ad PUT "/api/users/$((@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_dau_1' }).id)" @{ fullname = 'Đỗ Ứng Ân' })
+  $r = @((Api $vt GET "/api/docs/$gd").json.phoiHop); Check ($r.Count -eq 1 -and $r[0].fullname -eq 'Đỗ Ứng Ân' -and $r[0].xongLuc) 'tên ghi khác hoa/thường có dấu: đổi họ tên vẫn giữ dấu đã xong phối hợp'
+  $ma = @(1..6 | ForEach-Object { (Api $dau POST '/api/password' @{ old = "sai$_"; new = 'MatKhau@9' }).code })
+  Check ("$ma" -eq '400 400 400 400 400 429' -and (Api $dau POST '/api/password' @{ old = $pw; new = 'MatKhau@9' }).code -eq 429) "đổi mật khẩu: sai mật khẩu hiện tại 5 lần thì tạm khóa 5 phút ($ma)"
+
   Nhom 'Đăng xuất'
   Check ((Api $cb POST '/api/logout').code -eq 200) 'đăng xuất'
   Check ((Api $cb GET '/api/docs').code -eq 401) 'sau đăng xuất -> 401'
@@ -741,7 +917,6 @@ try {
   [void]$tDb.GetMethod('Exec').Invoke($db, @("UPDATE files SET noiDung='trang 1' WHERE name='ke-hoach.pdf'", [object[]]@()))
   [void]$tDb.GetMethod('Exec').Invoke($db, @("DELETE FROM settings WHERE key='docLaiPdf'", [object[]]@()))
   $tDb.GetMethod('Close').Invoke($db, @())
-  function SuaCsdl($c) { $x = [Activator]::CreateInstance($tDb, [object[]]@([string](Join-Path $tmp 'data\vanban.db'))); [void]$tDb.GetMethod('Exec').Invoke($x, @($c, [object[]]@())); [void]$tDb.GetMethod('Close').Invoke($x, @()) }
   function ChayLai { $script:p = Start-Process -FilePath (Join-Path $tmp $tenExe) -ArgumentList $port, 'local', '--khong-giao-dien', '--khong-mo-app', '--khong-bieu-tuong' -WorkingDirectory $tmp -WindowStyle Hidden -PassThru
     for ($i = 0; $i -lt 50; $i++) { try { Invoke-WebRequest "$B/api/me" -UseBasicParsing | Out-Null; break } catch { Start-Sleep -Milliseconds 200 } } }
   Set-Content (Join-Path $bkd '999_Ban_sao_luu_do.db.dang-chep') 'x'   # như khi mất điện giữa lúc sao lưu

@@ -27,7 +27,7 @@ function Nhom([string]$t, [scriptblock]$viec) {
   Write-Host "`n== $t ==" -ForegroundColor Cyan; $dh = [Diagnostics.Stopwatch]::StartNew()
   try { & $viec } catch { Check $false "$t - lỗi: $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" } finally { TatHet; Write-Host "  ($([int]$dh.Elapsed.TotalSeconds) giây)" }
 }
-function TatHet { Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$TAM\may", 'OrdinalIgnoreCase') } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300 }
+function TatHet { Get-Process | Where-Object { "$($_.Path)".StartsWith("$TAM\may", 'OrdinalIgnoreCase') } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300 }
 function ChoToi([scriptblock]$dk, [double]$giay = 40) { $h = (Get-Date).AddSeconds($giay); while ((Get-Date) -lt $h) { try { if (& $dk) { return $true } } catch {}; Start-Sleep -Milliseconds 100 }; $false }
 
 # ---------- Dựng exe thử ----------
@@ -255,7 +255,7 @@ try {
     foreach ($ms in $args) {
       $g = $(if ($ms % 200) { 'tot' } else { 'tat' }); $m = MayMoi; [void](CaiTep $m $g)
       [void](ChoToi { Test-Path "$($m.dir)\data\cap-nhat\dang-thay.json" }); Start-Sleep -Milliseconds $ms
-      Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($m.dir, 'OrdinalIgnoreCase') } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300
+      Get-Process | Where-Object { "$($_.Path)".StartsWith($m.dir, 'OrdinalIgnoreCase') } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 300
       $do = Test-Path "$($m.dir)\data\cap-nhat\dang-thay.json"
       Chay $m; $pb = $(if ($g -eq 'tot') { '1.0.1' } else { '1.0.0' })
       if (-not (San $m $pb)) { Check $false "tắt ngang sau $ms ms ($g): không lên được bản $pb"; continue }

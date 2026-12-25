@@ -372,16 +372,21 @@ class Db
         IntPtr st;
         int rc = N.sqlite3_prepare16_v2(h, sql, -1, out st, IntPtr.Zero);
         if (rc != 0) throw new DbError(rc, "SQL: " + Err());
-        for (int i = 0; i < a.Length; i++)
+        try
         {
-            object v = a[i]; int k = i + 1;
-            if (v == null) N.sqlite3_bind_null(st, k);
-            else if (v is string) { string s = (string)v; N.sqlite3_bind_text16(st, k, s, s.Length * 2, new IntPtr(-1)); }
-            else if (v is double || v is float || v is decimal) N.sqlite3_bind_double(st, k, Convert.ToDouble(v));
-            else if (v is bool) N.sqlite3_bind_int64(st, k, (bool)v ? 1 : 0);
-            else N.sqlite3_bind_int64(st, k, Convert.ToInt64(v));
+            for (int i = 0; i < a.Length; i++)
+            {
+                object v = a[i]; int k = i + 1;
+                if (v == null) rc = N.sqlite3_bind_null(st, k);
+                else if (v is string) { string s = (string)v; rc = N.sqlite3_bind_text16(st, k, s, s.Length * 2, new IntPtr(-1)); }
+                else if (v is double || v is float || v is decimal) rc = N.sqlite3_bind_double(st, k, Convert.ToDouble(v));
+                else if (v is bool) rc = N.sqlite3_bind_int64(st, k, (bool)v ? 1 : 0);
+                else rc = N.sqlite3_bind_int64(st, k, Convert.ToInt64(v));
+                if (rc != 0) throw new DbError(rc, "SQL: " + Err());
+            }
+            return st;
         }
-        return st;
+        catch { N.sqlite3_finalize(st); throw; }
     }
 
     public List<Dictionary<string, object>> Query(string sql, params object[] a)
@@ -524,14 +529,20 @@ static class App
     const int MAX_LOGIN_FAIL_MAY = 20;          // một máy sai bấy nhiêu lần, với bất kỳ tên nào (dò tên đăng nhập): khóa máy đó 5 phút
 
     static readonly string[] FIELDS = { "soDen", "ngayDen", "hinhThuc", "soKyHieu", "ngayVB", "loai", "bcThang", "bcQuy", "bc6Thang", "bcNam",
-        "coQuan", "nguoiKy", "trichYeu", "doMat", "doKhan", "soTo", "nguoiXL", "hanXL", "yKien", "trangThai", "ngayXong", "ketQua", "hoSo", "ghiChu" };
+        "nhacThang", "nhacQuy", "nhac6Thang", "nhacNam", "coQuan", "nguoiKy", "trichYeu", "doMat", "doKhan", "soTo", "nguoiXL", "hanXL", "yKien", "trangThai", "ngayXong", "ketQua", "soTraLoi", "hoSo", "ghiChu" };
     // Cán bộ xử lý sửa được văn bản được giao (trừ Đơn vị/người xử lý: việc giao do văn thư / quản trị)
     static readonly string[] CANBO_FIELDS = FIELDS.Where(f => f != "nguoiXL").ToArray();
+    // Lãnh đạo: cho ý kiến, giao việc, theo dõi kết quả; phần đăng ký văn bản do văn thư ghi
+    static readonly string[] LANHDAO_FIELDS = { "nguoiXL", "hanXL", "yKien", "trangThai", "ngayXong", "ketQua", "soTraLoi", "hoSo", "ghiChu" };
     // 4 ô hạn báo cáo (chữ tự do): chỉ có khi Loại văn bản là "Báo cáo" (giữ giống BAO_CAO trong www\index.html)
     static readonly string[] BAO_CAO_FIELDS = { "bcThang", "bcQuy", "bc6Thang", "bcNam" };
+    // Ngày nhắc của từng hạn báo cáo: "ngày" (hằng tháng) hoặc "ngày/tháng thứ mấy trong kỳ"; mỗi kỳ dài KY_THANG tháng, nhắc trước NHAC_TRUOC ngày
+    static readonly string[] NHAC_FIELDS = { "nhacThang", "nhacQuy", "nhac6Thang", "nhacNam" };
+    static readonly int[] KY_THANG = { 1, 3, 6, 12 };
+    const int NHAC_TRUOC = 5;
     static readonly string[] DATE_FIELDS = { "ngayDen", "ngayVB", "hanXL", "ngayXong" };
     static readonly string[] STATUSES = { "Chờ xử lý", "Đang xử lý", "Đã xử lý", "Lưu hồ sơ" };
-    static readonly string[] ROLES = { "admin", "vanthu", "canbo" };
+    static readonly string[] ROLES = { "admin", "lanhdao", "vanthu", "canbo" };
     // Cấu trúc tên đăng nhập bắt buộc khi quản trị viên tạo tài khoản: đơnvị_tênviếttắt_sốhiệu (Ví dụ: mnt_manh_123).
     // Giữ giống USERNAME_RULE trong www\index.html.
     const string USERNAME_RULE = "^[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}$";
@@ -548,9 +559,10 @@ static class App
         // "Ngày ban hành" trùng tiêu đề cột bảng / Excel
         {"soDen","Số đến"},{"ngayDen","Ngày nhận"},{"hinhThuc","Hình thức nhận"},{"soKyHieu","Số, ký hiệu"},{"ngayVB","Ngày ban hành"},
         {"loai","Loại văn bản"},{"bcThang","Báo cáo tháng"},{"bcQuy","Báo cáo quý"},{"bc6Thang","Báo cáo 6 tháng"},{"bcNam","Báo cáo 1 năm"},
+        {"nhacThang","Nhắc báo cáo tháng"},{"nhacQuy","Nhắc báo cáo quý"},{"nhac6Thang","Nhắc báo cáo 6 tháng"},{"nhacNam","Nhắc báo cáo năm"},
         {"coQuan","Cơ quan ban hành"},{"nguoiKy","Người ký"},{"trichYeu","Trích yếu"},{"doMat","Độ mật"},{"doKhan","Độ khẩn"},
         {"soTo","Số tờ/số bản"},{"nguoiXL","Đơn vị/người xử lý"},{"hanXL","Hạn xử lý"},{"yKien","Ý kiến chỉ đạo/phân công"},{"trangThai","Trạng thái"},
-        {"ngayXong","Ngày hoàn thành"},{"ketQua","Kết quả xử lý"},{"hoSo","Lưu hồ sơ số"},{"ghiChu","Ghi chú"} };
+        {"ngayXong","Ngày hoàn thành"},{"ketQua","Kết quả xử lý"},{"soTraLoi","Số, ký hiệu văn bản trả lời"},{"hoSo","Lưu hồ sơ số"},{"ghiChu","Ghi chú"} };
 
     // Máy trạm: giữ cửa sổ cài đặt để người dùng đọc được thông báo.
     public static void PauseExit()
@@ -751,7 +763,14 @@ static class App
             "CREATE TABLE IF NOT EXISTS gia_han(id INTEGER PRIMARY KEY, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, at TEXT, username TEXT, hanCu TEXT, hanMoi TEXT, lyDo TEXT)",
             "CREATE INDEX IF NOT EXISTS ix_giahan_doc ON gia_han(docId)",
             // Phối hợp: người đứng đầu ô Đơn vị/người xử lý là chủ trì, những người sau là phối hợp; mỗi người phối hợp tự báo xong phần mình
-            "CREATE TABLE IF NOT EXISTS phoi_hop(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, fullname TEXT NOT NULL COLLATE NOCASE, xongLuc TEXT, PRIMARY KEY(docId, fullname))"
+            "CREATE TABLE IF NOT EXISTS phoi_hop(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, fullname TEXT NOT NULL COLLATE NOCASE, xongLuc TEXT, PRIMARY KEY(docId, fullname))",
+            // Cán bộ xin gia hạn (đơn vị có tài khoản Lãnh đạo): lãnh đạo hoặc văn thư duyệt; dongY: 1 đồng ý, 0 không
+            "CREATE TABLE IF NOT EXISTS xin_gia_han(id INTEGER PRIMARY KEY, docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, at TEXT, username TEXT, hanMoi TEXT, lyDo TEXT, duyetLuc TEXT, duyetBoi TEXT, dongY INTEGER, lyDoDuyet TEXT)",
+            "CREATE INDEX IF NOT EXISTS ix_xingiahan_doc ON xin_gia_han(docId)",
+            // Kỳ báo cáo đã nộp (loai: cột hạn báo cáo; han: hạn của kỳ đó)
+            "CREATE TABLE IF NOT EXISTS bc_xong(docId INTEGER NOT NULL REFERENCES docs(id) ON DELETE CASCADE, loai TEXT NOT NULL, han TEXT NOT NULL, luc TEXT, username TEXT, PRIMARY KEY(docId, loai, han))",
+            // Danh mục hồ sơ: docs.hoSo ghi số, ký hiệu hồ sơ (vẫn gõ tay được số ngoài danh mục)
+            "CREATE TABLE IF NOT EXISTS ho_so(id INTEGER PRIMARY KEY, so TEXT NOT NULL, tieuDe TEXT NOT NULL, thoiHan TEXT, nguoiLap TEXT, ghiChu TEXT)"
         };
         foreach (var s in sql) db.Exec(s);
         // Cột path (đường dẫn tương đối của tệp trong data\files) – thêm cho CSDL tạo từ bản cũ
@@ -771,6 +790,9 @@ static class App
         // Thùng rác: văn bản bị xóa giữ lại 30 ngày (xoaLuc = lúc xóa; NULL = đang dùng)
         if (!dcols.Contains("xoaLuc")) db.Exec("ALTER TABLE docs ADD COLUMN xoaLuc TEXT");
         if (!dcols.Contains("xoaBoi")) db.Exec("ALTER TABLE docs ADD COLUMN xoaBoi TEXT");
+        // soTraLoi: số văn bản trả lời; nhac…: ngày nhắc báo cáo; trinhLuc / ykLuc / ykBoi: trình lãnh đạo, lúc và người cho ý kiến
+        foreach (var k in NHAC_FIELDS.Concat(new[] { "soTraLoi", "trinhLuc", "ykLuc", "ykBoi" }))
+            if (!dcols.Contains(k)) db.Exec("ALTER TABLE docs ADD COLUMN " + k + " TEXT");
         foreach (var k in BAO_CAO_FIELDS)
         {
             if (!dcols.Contains(k)) db.Exec("ALTER TABLE docs ADD COLUMN " + k + " TEXT");
@@ -1151,7 +1173,18 @@ static class App
         }
         if (a == "names" && m == "GET")
             // Danh sách cán bộ đang hoạt động để chọn người xử lý (không kèm thông tin nhạy cảm)
-            return J(db.Query("SELECT fullname, username, role FROM users WHERE active=1 ORDER BY CASE role WHEN 'canbo' THEN 0 WHEN 'vanthu' THEN 1 ELSE 2 END, fullname"));
+            return J(db.Query("SELECT fullname, username, role FROM users WHERE active=1 ORDER BY CASE role WHEN 'canbo' THEN 0 WHEN 'vanthu' THEN 1 WHEN 'lanhdao' THEN 2 ELSE 3 END, fullname"));
+        // Trang hỏi trước khi đính kèm tệp cho văn bản mật (tren: người hỏi đang ngồi tại máy chủ)
+        if (a == "kiem-tra-internet" && seg.Length == 1 && m == "GET")
+            return J(new Dictionary<string, object> { { "mayChu", MangMay.Internet() }, { "tren", IsLocalRequest(r) } });
+        if (a == "ho-so")
+        {
+            if (seg.Length == 1 && m == "GET") return J(DsHoSo());
+            Require(u, "admin", "vanthu");
+            if (seg.Length == 1 && m == "POST") return db.Tran(() => LuuHoSo(r, u, 0));
+            if (seg.Length == 2 && id > 0 && m == "PUT") return db.Tran(() => LuuHoSo(r, u, id));
+            if (seg.Length == 2 && id > 0 && m == "DELETE") return db.Tran(() => XoaHoSo(u, id));
+        }
 
         // Cán bộ xử lý chỉ được truy cập văn bản giao cho mình (kể cả tệp đính kèm của văn bản đó)
         if (a == "docs" && id > 0)
@@ -1184,7 +1217,7 @@ static class App
         {
             if (seg.Length == 1 && m == "GET")
             {
-                string etag = "\"" + db.DoiSo() + "-" + phienKhoiPhuc + "-" + u["id"] + "\"";
+                string etag = "\"" + db.DoiSo() + "-" + phienKhoiPhuc + "-" + u["id"] + "-" + Today() + "\"";   // có ngày: danh sách nhắc báo cáo đổi theo ngày
                 if (r.H("If-None-Match") == etag)
                 {
                     var nm = new Resp { Status = 304 };
@@ -1194,13 +1227,18 @@ static class App
                 var rows = db.Query("SELECT d.*, (SELECT COUNT(*) FROM files f WHERE f.docId=d.id) AS fileCount FROM docs d WHERE d.xoaLuc IS NULL ORDER BY d.nam DESC, d.soDen DESC");
                 if ((string)u["role"] == "canbo")
                     rows = rows.Where(d => IsAssigned(S(d["nguoiXL"]), (string)u["fullname"])).ToList();
+                ThemNgayChuyen(rows); ThemBaoCao(rows);
                 var ds = J(rows);
                 ds.Headers.Add("ETag: " + etag); ds.Headers.Add("Cache-Control: private, no-cache");
                 return ds;
             }
             // Tìm theo chữ trong tệp PDF đính kèm
             if (seg.Length == 2 && seg[1] == "tim-tep" && m == "GET") return J(TimTrongTep(u, r.Q("q")));
-            if (seg.Length == 3 && seg[2] == "phoi-hop" && id > 0 && m == "POST") return BaoPhoiHop(r, u, id);
+            if (seg.Length == 3 && seg[2] == "phoi-hop" && id > 0 && m == "POST") return db.Tran(() => BaoPhoiHop(r, u, id));
+            if (seg.Length == 3 && seg[2] == "trinh" && id > 0 && m == "POST") { Require(u, "admin", "vanthu"); return db.Tran(() => TrinhLanhDao(u, id)); }
+            if (seg.Length == 3 && seg[2] == "xin-gia-han" && id > 0 && m == "POST") return db.Tran(() => XinGiaHan(r, u, id));
+            if (seg.Length == 3 && seg[2] == "duyet-gia-han" && id > 0 && m == "POST") { Require(u, "admin", "vanthu", "lanhdao"); return db.Tran(() => DuyetGiaHan(r, u, id)); }
+            if (seg.Length == 3 && seg[2] == "bao-cao" && id > 0 && m == "POST") return db.Tran(() => BaoDaNop(r, u, id));
             if (seg.Length == 2 && seg[1] == "next" && m == "GET")
             {
                 Require(u, "admin", "vanthu");
@@ -1226,9 +1264,12 @@ static class App
                     string nd = S(r.Json(), "noiDung").Trim();
                     if (nd.Length == 0) throw new HttpError(400, "Chưa nhập nội dung ý kiến");
                     if (nd.Length > 2000) throw new HttpError(400, "Ý kiến dài quá 2000 ký tự");
-                    lock (db.Lock) db.Exec("INSERT INTO y_kien(id, docId, at, username, noiDung) VALUES(?,?,?,?,?)", MaMoi("y_kien"), id, Now(), u["username"], nd);
-                    Log(u, "Thêm ý kiến", id, Short(nd));
-                    return J(DsYKien(id));
+                    return db.Tran(() =>
+                    {
+                        db.Exec("INSERT INTO y_kien(id, docId, at, username, noiDung) VALUES(?,?,?,?,?)", MaMoi("y_kien"), id, Now(), u["username"], nd);
+                        Log(u, "Thêm ý kiến", id, Short(nd));
+                        return J(DsYKien(id));
+                    });
                 }
             }
             if (seg.Length == 2 && id > 0)
@@ -1248,7 +1289,7 @@ static class App
                 if (m == "DELETE")
                 {
                     Require(u, "admin");
-                    if (!DaXoa(id)) return TrashDoc(u, id);
+                    if (!DaXoa(id)) return db.Tran(() => TrashDoc(u, id));
                     // Xóa vĩnh viễn chỉ khi đã chọn cách xử lý tệp (hộp xóa của Thùng rác); lệnh xóa thường trên văn bản
                     // vừa bị người khác chuyển vào Thùng rác (màn hình cũ) thì báo, không xóa hẳn.
                     string tep = r.Q("tep");
@@ -1256,7 +1297,7 @@ static class App
                     return DeleteDoc(u, id, tep == "xoa");
                 }
             }
-            if (seg.Length == 3 && seg[2] == "khoi-phuc" && id > 0 && m == "POST") { Require(u, "admin"); return UntrashDoc(u, id); }
+            if (seg.Length == 3 && seg[2] == "khoi-phuc" && id > 0 && m == "POST") { Require(u, "admin"); return db.Tran(() => UntrashDoc(u, id)); }
             if (seg.Length == 3 && seg[2] == "files" && id > 0 && m == "POST") return Upload(r, u, id);
         }
         // Xóa ý kiến: người viết hoặc quản trị viên
@@ -1269,9 +1310,12 @@ static class App
             if (DaXoa(docId)) throw new HttpError(400, "Văn bản này đang ở Thùng rác: hãy khôi phục trước khi sửa");
             if ((string)u["role"] != "admin" && !string.Equals(S(yk[0]["username"]), S(u["username"]), StringComparison.OrdinalIgnoreCase))
                 throw new HttpError(403, "Chỉ người viết ý kiến hoặc quản trị viên được xóa ý kiến này");
-            db.Exec("DELETE FROM y_kien WHERE id=?", id);
-            Log(u, "Xóa ý kiến", docId, Short(S(yk[0]["noiDung"])));
-            return J(DsYKien(docId));
+            return db.Tran(() =>
+            {
+                db.Exec("DELETE FROM y_kien WHERE id=?", id);
+                Log(u, "Xóa ý kiến", docId, Short(S(yk[0]["noiDung"])));
+                return J(DsYKien(docId));
+            });
         }
         if (a == "files" && id > 0)
         {
@@ -1291,9 +1335,9 @@ static class App
                 foreach (var row in list) row["coQuan"] = org;
                 return J(list);
             }
-            if (seg.Length == 1 && m == "POST") { var b = r.Json(); CreateUser(b, S(b, "role"), u); return Ok(); }
+            if (seg.Length == 1 && m == "POST") { var b = r.Json(); db.Tran(() => CreateUser(b, S(b, "role"), u)); return Ok(); }
             if (seg.Length == 2 && id > 0 && m == "GET") return J(UserRow(id));
-            if (seg.Length == 2 && id > 0 && m == "PUT") return db.Tran(() => UpdateUser(r, u, id));
+            if (seg.Length == 2 && id > 0 && m == "PUT") return db.Tran(() => SaveProfile(r.Json(), u, id, true));
             if (seg.Length == 2 && id > 0 && m == "DELETE") return db.Tran(() => DeleteUser(u, id));
         }
         if (a == "contact" && m == "PUT") { Require(u, "admin"); return SaveContact(r, u); }
@@ -1451,13 +1495,11 @@ static class App
     static Resp Setup(Req r)
     {
         var b = r.Json();
-        Dictionary<string, object> u;
-        lock (db.Lock)
+        var u = db.Tran(() =>
         {
             if (Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users")) > 0) throw new HttpError(403, "Hệ thống đã có tài khoản quản trị");
-            long id = CreateUser(b, "admin", null);
-            u = db.Query("SELECT * FROM users WHERE id=?", id)[0];
-        }
+            return db.Query("SELECT * FROM users WHERE id=?", CreateUser(b, "admin", null))[0];
+        });
         return StartSession(u, r.Ip);
     }
 
@@ -1646,11 +1688,6 @@ static class App
         return v;
     }
 
-    static Resp UpdateUser(Req r, Dictionary<string, object> me, long id)
-    {
-        return SaveProfile(r.Json(), me, id, true);
-    }
-
     // Lưu Thông tin cá nhân. asAdmin = quản trị viên sửa trong Quản lý tài khoản (được đổi cả vai trò, khóa/mở, đặt lại mật khẩu);
     // ngược lại là người dùng tự sửa thông tin của mình.
     static Resp SaveProfile(Dictionary<string, object> b, Dictionary<string, object> me, long id, bool asAdmin)
@@ -1725,6 +1762,7 @@ static class App
                 db.Exec("UPDATE y_kien SET username=? WHERE username=?", un, oldUn);   // vẫn tự xóa được ý kiến của mình
                 db.Exec("UPDATE OR IGNORE doc_xem SET username=? WHERE username=?", un, oldUn);   // vẫn tính "Đã xem"
                 db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", un, oldUn);   // lịch sử gia hạn vẫn hiện họ tên
+                foreach (var c in COT_TAI_KHOAN) db.Exec("UPDATE " + c[0] + " SET " + c[1] + "=? WHERE " + c[1] + "=? COLLATE NOCASE", un, oldUn);
                 changes.Insert(0, "tên đăng nhập → " + un);
             }
             db.Exec("UPDATE users SET " + string.Join(", ", sets) + " WHERE id=?", args.ToArray());
@@ -1750,6 +1788,9 @@ static class App
         return Ok();
     }
 
+    // Các cột khác ghi tên đăng nhập: đổi theo khi đổi tên đăng nhập, xóa tài khoản
+    static readonly string[][] COT_TAI_KHOAN = { new[] { "docs", "ykBoi" }, new[] { "xin_gia_han", "username" }, new[] { "xin_gia_han", "duyetBoi" }, new[] { "bc_xong", "username" } };
+
     // Xóa hẳn tài khoản. Văn bản, tệp, ý kiến ghi "<họ tên> (đã xóa tài khoản)"; nhật ký giữ tên đăng nhập.
     static Resp DeleteUser(Dictionary<string, object> me, long id)
     {
@@ -1771,6 +1812,9 @@ static class App
             db.Exec("UPDATE y_kien SET username=? WHERE username=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             db.Exec("UPDATE gia_han SET username=? WHERE username=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             db.Exec("UPDATE files SET uploadedBy=? WHERE uploadedBy=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
+            db.Exec("DELETE FROM xin_gia_han WHERE duyetLuc IS NULL AND username=? COLLATE NOCASE", u["username"]);   // không còn ai chờ trả lời
+            foreach (var c in COT_TAI_KHOAN)
+                db.Exec("UPDATE " + c[0] + " SET " + c[1] + "=? WHERE " + c[1] + "=? COLLATE NOCASE", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             foreach (var c in new[] { "taoBoi", "capNhatBoi", "xoaBoi" })
                 db.Exec("UPDATE docs SET " + c + "=? WHERE " + c + "=?", u["fullname"] + " (đã xóa tài khoản)", u["username"]);
             // Quyền xem văn bản tính theo họ tên trong "Đơn vị/người xử lý": đổi họ tên của người bị xóa thành
@@ -1786,20 +1830,31 @@ static class App
     {
         var b = r.Json();
         var row = db.Query("SELECT * FROM users WHERE id=?", u["id"])[0];
-        if (!VerifyPw(S(b, "old"), (string)row["salt"], (string)row["pwhash"])) throw new HttpError(400, "Mật khẩu hiện tại không đúng");
+        // Như đăng nhập: máy quên đăng xuất cũng không dò được mật khẩu. Đếm trước khi thử, đúng thì xóa bộ đếm
+        string khoa = "mk|" + u["id"];
+        lock (fails)
+        {
+            Fail f;
+            if (DangKhoaDn(khoa, out f)) throw new HttpError(429, "Nhập sai mật khẩu hiện tại quá nhiều lần. Vui lòng thử lại sau " + Math.Ceiling((f.Until - DateTime.Now).TotalMinutes) + " phút.");
+            DemSai(khoa, MAX_LOGIN_FAIL);
+        }
+        if (!VerifyPw(S(b, "old"), (string)row["salt"], (string)row["pwhash"])) throw new HttpError(400, "Mật khẩu hiện tại không đúng (sai " + MAX_LOGIN_FAIL + " lần liên tiếp sẽ tạm khóa đổi mật khẩu 5 phút)");
+        lock (fails) fails.Remove(khoa);
         string pw = S(b, "new");
         CheckPassword(pw);
         if (PhaiDoiMk(u) && VerifyPw(pw, (string)row["salt"], (string)row["pwhash"]))
             throw new HttpError(400, "Mật khẩu mới phải khác mật khẩu mặc định");
-        string salt = NewSalt();
-        db.Exec("UPDATE users SET pwhash=?, salt=?, doiMk=0 WHERE id=?", HashPw(pw, salt), salt, u["id"]);
-        db.Exec("DELETE FROM sessions WHERE userId=? AND tokenHash<>?", u["id"], u["_tok"]);
-        Log(u, "Đổi mật khẩu", null, "");
-        return Ok();
+        string salt = NewSalt(), hash = HashPw(pw, salt);
+        return db.Tran(() =>
+        {
+            db.Exec("UPDATE users SET pwhash=?, salt=?, doiMk=0 WHERE id=?", hash, salt, u["id"]);
+            db.Exec("DELETE FROM sessions WHERE userId=? AND tokenHash<>?", u["id"], u["_tok"]);
+            Log(u, "Đổi mật khẩu", null, "");
+            return Ok();
+        });
     }
 
     // ---------- Văn bản ----------
-    // Ô "Đơn vị/người xử lý" lưu dạng "Phòng A, Nguyễn Văn An, ...": so khớp nguyên tên (không phân biệt hoa thường)
     // Đổi họ tên tài khoản -> thay tên cũ bằng tên mới trong "Đơn vị/người xử lý" của các văn bản đã giao,
     // để văn bản vẫn hiện trong "Việc của tôi". Bỏ qua nếu còn tài khoản khác trùng họ tên cũ
     // (không biết văn bản giao cho người nào). Trả về số văn bản đã cập nhật. Gọi trong lock (db.Lock).
@@ -1819,15 +1874,16 @@ static class App
                 .Select(x => CungTen(x, o) ? nw : x)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             // đổi cả capNhat: ai đang mở biểu mẫu sửa văn bản này mà bấm Lưu sẽ được báo (409), không ghi tên cũ đè lên
-            db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", string.Join(", ", parts), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"), boi, d["id"]);
-            db.Exec("UPDATE OR IGNORE phoi_hop SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], o);
-            foreach (var g in db.Query("SELECT fullname FROM giao_viec WHERE docId=?", d["id"]))
-                if (CungTen(S(g["fullname"]), o)) db.Exec("UPDATE OR IGNORE giao_viec SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], g["fullname"]);
+            db.Exec("UPDATE docs SET nguoiXL=?, capNhat=?, capNhatBoi=? WHERE id=?", string.Join(", ", parts), LucSua(), boi, d["id"]);
+            foreach (var bang in new[] { "phoi_hop", "giao_viec" })   // so tên ở đây: SQLite không so được hoa/thường của chữ có dấu
+                foreach (var g in db.Query("SELECT fullname FROM " + bang + " WHERE docId=?", d["id"]))
+                    if (CungTen(S(g["fullname"]), o)) db.Exec("UPDATE OR IGNORE " + bang + " SET fullname=? WHERE docId=? AND fullname=?", nw, d["id"], g["fullname"]);
             n++;
         }
         return n;
     }
 
+    // Ô "Đơn vị/người xử lý" lưu dạng "Phòng A, Nguyễn Văn An, ...": so khớp nguyên tên (không phân biệt hoa thường)
     static bool IsAssigned(string nguoiXL, string fullname)
     {
         string me = Nfc((fullname ?? "").Trim());
@@ -1851,16 +1907,15 @@ static class App
     {
         lock (db.Lock)
         {
-            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
-            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
-            var ds = DsXuLy(S(rows[0]["nguoiXL"]));
+            var d = LayVB(id);
+            var ds = DsXuLy(S(d["nguoiXL"]));
             int vt = ds.FindIndex(n => CungTen(n, (string)u["fullname"]));
             if (vt < 1) throw new HttpError(403, "Chỉ người phối hợp xử lý văn bản này mới báo xong phần phối hợp được");
             object xongO; var b = r.Json();
             bool xong = !b.TryGetValue("xong", out xongO) || !(xongO is bool) || (bool)xongO;
             if (xong) db.Exec("INSERT OR REPLACE INTO phoi_hop(docId, fullname, xongLuc) VALUES(?,?,?)", id, ds[vt], Now());
             else db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, ds[vt]);
-            Log(u, xong ? "Báo xong phần phối hợp" : "Bỏ báo xong phần phối hợp", id, MoTaVB(rows[0]));
+            Log(u, xong ? "Báo xong phần phối hợp" : "Bỏ báo xong phần phối hợp", id, MoTaVB(d));
         }
         return GetDoc(id);
     }
@@ -1878,13 +1933,16 @@ static class App
         var ds = new List<Dictionary<string, object>>();
         var cu = new List<Dictionary<string, object>>();
         var giaoIds = new HashSet<long>();   // đã báo "văn bản mới giao" thì không báo thêm ý kiến / gia hạn của văn bản đó
+        string vai = (string)u["role"]; bool coLD = CoLanhDao();
+        var daNop = KyDaNop();
         var giaoLuc = db.Query("SELECT docId, fullname, luc FROM giao_viec").Where(g => CungTen(S(g["fullname"]), ten)).ToLookup(g => (long)g["docId"], g => S(g["luc"]));
-        foreach (var d in db.Query("SELECT d.id, d.nam, d.soDen, d.soKyHieu, d.trichYeu, d.nguoiXL, d.taoBoi, d.taoLuc, d.trangThai, x.at AS xem, x.xemCuoi " +
+        foreach (var d in db.Query("SELECT d.id, d.nam, d.soDen, d.soKyHieu, d.trichYeu, d.nguoiXL, d.taoBoi, d.taoLuc, d.trangThai, d.loai, d.ngayDen, d.nhacThang, d.nhacQuy, d.nhac6Thang, d.nhacNam, d.trinhLuc, d.ykLuc, d.ykBoi, d.yKien, x.at AS xem, x.xemCuoi " +
             "FROM docs d LEFT JOIN doc_xem x ON x.docId=d.id AND x.username=? WHERE d.xoaLuc IS NULL", tk))
         {
             var xl = DsXuLy(S(d["nguoiXL"]));
-            bool giao = xl.Any(n => CungTen(n, ten)), cuaToi = (string)u["role"] != "canbo" && string.Equals(S(d["taoBoi"]), tk, StringComparison.OrdinalIgnoreCase);
-            if (!giao && !cuaToi) continue;
+            bool giao = xl.Any(n => CungTen(n, ten)), cuaToi = vai != "canbo" && string.Equals(S(d[vai == "lanhdao" ? "ykBoi" : "taoBoi"]), tk, StringComparison.OrdinalIgnoreCase);
+            bool choToi = vai == "lanhdao" && coLD && ChoYKien(d);
+            if (!giao && !cuaToi && !choToi) continue;
             long id = (long)d["id"];
             d["chuTri"] = xl.Count > 0 && CungTen(xl[0], ten);
             docs[id] = d;
@@ -1896,6 +1954,16 @@ static class App
             if (giao && string.CompareOrdinal(xemLuc, luc) < 0 && !DA_XONG.Contains(S(d["trangThai"])) && string.CompareOrdinal(luc, daDoc) > 0)
             { ds.Add(TB("giao", d, luc, "", "Văn bản mới giao cho bạn")); giaoIds.Add(id); }
             else if (giao && string.CompareOrdinal(luc, tu) > 0) cu.Add(TB("giao", d, luc, "", "Văn bản giao cho bạn"));
+            if (choToi) (string.CompareOrdinal(S(d["trinhLuc"]), S(d["xemCuoi"]).Length > 0 ? moc[id] : daDoc) > 0 ? ds : cu).Add(TB("trinh", d, S(d["trinhLuc"]), "", "Văn bản trình bạn cho ý kiến"));
+            if (S(d["ykLuc"]).Length > 0 && string.CompareOrdinal(S(d["ykLuc"]), tu) > 0 && !string.Equals(S(d["ykBoi"]), tk, StringComparison.OrdinalIgnoreCase))
+                (!giaoIds.Contains(id) && string.CompareOrdinal(S(d["ykLuc"]), moc[id]) > 0 ? ds : cu).Add(TB("chiDao", d, S(d["ykLuc"]), FullName(S(d["ykBoi"])), S(d["yKien"]).Length > 0 ? Short(S(d["yKien"])) : "Đã cho ý kiến chỉ đạo"));
+            // Nhắc lại mỗi ngày cho tới khi báo đã nộp: mở văn bản / đánh dấu đã đọc thì hết báo trong ngày đó
+            foreach (var bc in DsBaoCao(d, daNop, DateTime.Today))
+            {
+                string at = Today() + " 00:00:00", han = S(bc["han"]);
+                if (string.CompareOrdinal(luc, at) > 0) at = luc;   // vừa giao hôm nay
+                (string.CompareOrdinal(at, S(d["xemCuoi"]).Length > 0 ? moc[id] : daDoc) > 0 ? ds : cu).Add(TB("baoCao", d, at, "", LABEL[(string)bc["loai"]] + ((bool)bc["tre"] ? " đã quá hạn nộp " : " đến hạn nộp ") + Dmy(han)));
+            }
         }
         foreach (var y in db.Query("SELECT docId, at, username, noiDung FROM y_kien WHERE at>? AND username<>? COLLATE NOCASE", tu, tk))
         {
@@ -1910,10 +1978,27 @@ static class App
                 (!giaoIds.Contains(id) && string.CompareOrdinal(S(g["at"]), moc[id]) > 0 ? ds : cu).Add(TB("giaHan", docs[id], S(g["at"]), FullName(S(g["username"])), "Hạn xử lý " + Dmy(S(g["hanCu"])) + " → " + Dmy(S(g["hanMoi"])) +
                     (S(g["lyDo"]).Length > 0 ? " (" + Short(S(g["lyDo"])) + ")" : "")));
         }
+        // Xin gia hạn: báo mọi lãnh đạo, văn thư vào sổ văn bản đó; duyệt xong thì báo người xin (thay cho báo gia hạn chung)
+        foreach (var x in db.Query("SELECT x.*, d.id AS id2, d.nam, d.soDen, d.soKyHieu, d.trichYeu, v.xemCuoi FROM xin_gia_han x JOIN docs d ON d.id=x.docId AND d.xoaLuc IS NULL " +
+            "LEFT JOIN doc_xem v ON v.docId=d.id AND v.username=? WHERE x.duyetLuc IS NULL OR x.duyetLuc>?", tk, tu))   // đang chờ duyệt thì báo mãi, dù quá 30 ngày
+        {
+            long id = (long)x["docId"]; x["id"] = id;
+            bool toiXin = string.Equals(S(x["username"]), tk, StringComparison.OrdinalIgnoreCase);
+            string mocX = moiHon(S(x["xemCuoi"])), hanMoi = Dmy(S(x["hanMoi"]));
+            if (x["duyetLuc"] == null && !toiXin && (vai == "lanhdao" || docs.ContainsKey(id) && vai != "canbo"))
+                (string.CompareOrdinal(S(x["at"]), mocX) > 0 ? ds : cu).Add(TB("xinHan", x, S(x["at"]), FullName(S(x["username"])), "Xin gia hạn đến " + hanMoi + " (" + Short(S(x["lyDo"])) + ")"));
+            if (x["duyetLuc"] != null && toiXin && (vai != "canbo" || docs.ContainsKey(id)))
+            {
+                Predicate<Dictionary<string, object>> trung = t => S(t["loai"]) == "giaHan" && (long)t["docId"] == id && S(t["at"]) == S(x["duyetLuc"]);
+                ds.RemoveAll(trung); cu.RemoveAll(trung);
+                (string.CompareOrdinal(S(x["duyetLuc"]), mocX) > 0 ? ds : cu).Add(TB("kqHan", x, S(x["duyetLuc"]), FullName(S(x["duyetBoi"])), ((long)x["dongY"] == 1 ? "Đồng ý gia hạn đến " + hanMoi : "Không đồng ý gia hạn") +
+                    (S(x["lyDoDuyet"]).Length > 0 ? " (" + Short(S(x["lyDoDuyet"])) + ")" : "")));
+            }
+        }
         foreach (var p in db.Query("SELECT docId, fullname, xongLuc FROM phoi_hop WHERE xongLuc>?", tu))
         {
             long id = (long)p["docId"];
-            if (docs.ContainsKey(id) && ((bool)docs[id]["chuTri"] || S(docs[id]["taoBoi"]).Equals(tk, StringComparison.OrdinalIgnoreCase))
+            if (docs.ContainsKey(id) && ((bool)docs[id]["chuTri"] || vai == "lanhdao" || S(docs[id]["taoBoi"]).Equals(tk, StringComparison.OrdinalIgnoreCase))
                 && !CungTen(S(p["fullname"]), ten))
                 (string.CompareOrdinal(S(p["xongLuc"]), moc[id]) > 0 ? ds : cu).Add(TB("phoiHop", docs[id], S(p["xongLuc"]), S(p["fullname"]), "Đã xong phần phối hợp"));
         }
@@ -2014,7 +2099,7 @@ static class App
         if (d.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");   // kể cả nhật ký còn lại của văn bản đã xóa vĩnh viễn
         // Văn bản trong Thùng rác: chỉ quản trị viên thấy
         if (d[0]["xoaLuc"] != null && (string)u["role"] != "admin") throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
-        if ((string)u["role"] != "canbo") return;          // quản trị, văn thư: xem toàn bộ sổ
+        if ((string)u["role"] != "canbo") return;          // quản trị, lãnh đạo, văn thư: xem toàn bộ sổ
         if (!IsAssigned(S(d[0]["nguoiXL"]), (string)u["fullname"]))
             throw new HttpError(403, "Văn bản này không được giao cho bạn");
     }
@@ -2033,17 +2118,14 @@ static class App
             "LEFT JOIN users u ON u.username = y.username COLLATE NOCASE WHERE y.docId=? ORDER BY y.id", docId);
     }
 
-    // So khớp không phân biệt hoa/thường, khoảng trắng thừa
-    static string ChuanHoa(string v) { return NameKey(v); }
-
     static List<Dictionary<string, object>> TimTrung(Req r)
     {
-        string skh = ChuanHoa(r.Q("soKyHieu")), cq = ChuanHoa(r.Q("coQuan")), nvb = r.Q("ngayVB").Trim();
+        string skh = NameKey(r.Q("soKyHieu")), cq = NameKey(r.Q("coQuan")), nvb = r.Q("ngayVB").Trim();
         long boQua = ParseId(r.Q("id"));
         if (skh.Length == 0 || cq.Length == 0) return new List<Dictionary<string, object>>();
         // Lọc thô theo số ký hiệu trong SQL, so khớp chuẩn hóa ở đây (SQLite lower() không hạ chữ có dấu)
         return db.Query("SELECT id, nam, soDen, ngayDen, soKyHieu, ngayVB, coQuan, trichYeu FROM docs WHERE id<>? AND trim(soKyHieu)<>'' AND xoaLuc IS NULL", boQua)
-            .Where(d => ChuanHoa(S(d["soKyHieu"])) == skh && ChuanHoa(S(d["coQuan"])) == cq
+            .Where(d => NameKey(S(d["soKyHieu"])) == skh && NameKey(S(d["coQuan"])) == cq
                 && (nvb.Length == 0 || S(d["ngayVB"]).Length == 0 || S(d["ngayVB"]) == nvb))
             .Take(5).ToList();
     }
@@ -2059,12 +2141,14 @@ static class App
 
     static Resp GetDoc(long id)
     {
-        var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
-        if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
-        var d = rows[0];
+        var d = LayVB(id);
         // Tên hiển thị của người vào sổ / sửa gần nhất (tài khoản đã xóa thì giữ tên đăng nhập)
         d["taoBoiTen"] = FullName(S(d["taoBoi"]));
         d["capNhatBoiTen"] = FullName(S(d["capNhatBoi"]));
+        d["ykBoiTen"] = FullName(S(d["ykBoi"]));
+        d["xinGiaHan"] = db.Query("SELECT * FROM xin_gia_han WHERE docId=? ORDER BY id", id);
+        foreach (var x in (List<Dictionary<string, object>>)d["xinGiaHan"]) { x["fullname"] = FullName(S(x["username"])); x["duyetBoiTen"] = FullName(S(x["duyetBoi"])); }
+        ThemBaoCao(new List<Dictionary<string, object>> { d });
         d["files"] = db.Query("SELECT f.id,f.name,f.size,f.uploadedBy,f.uploadedAt,IFNULL(u.fullname,f.uploadedBy) AS uploadedByTen FROM files f LEFT JOIN users u ON u.username=f.uploadedBy WHERE f.docId=? ORDER BY f.id", id);
         // Đơn vị/người xử lý (tài khoản đang hoạt động có tên trong ô người xử lý) và lúc họ mở văn bản lần đầu
         string xl = S(d["nguoiXL"]);
@@ -2108,13 +2192,19 @@ static class App
         foreach (var f in new[] { "soKyHieu", "coQuan", "trichYeu" })
             if (S(v[f]).Length == 0) throw new HttpError(400, "Chưa nhập " + LABEL[f].ToLower());
         // Hạn báo cáo chỉ dành cho văn bản loại "Báo cáo": đổi sang loại khác thì bỏ các hạn báo cáo
-        if (!IsBaoCao(S(v["loai"]))) foreach (var f in BAO_CAO_FIELDS) v[f] = "";
+        if (!IsBaoCao(S(v["loai"]))) foreach (var f in BAO_CAO_FIELDS.Concat(NHAC_FIELDS)) v[f] = "";
+        for (int i = 0; i < NHAC_FIELDS.Length; i++)
+        {
+            int ngay, thang;
+            if (S(v[NHAC_FIELDS[i]]).Length > 0 && !TachNgayNhac(S(v[NHAC_FIELDS[i]]), KY_THANG[i], out ngay, out thang))
+                throw new HttpError(400, LABEL[NHAC_FIELDS[i]] + " không hợp lệ");
+        }
         string tt = S(v["trangThai"]);
         if (tt.Length == 0) tt = "Chờ xử lý";
         if (!STATUSES.Contains(tt)) throw new HttpError(400, "Trạng thái không hợp lệ");
         v["trangThai"] = tt;
         // Ngày hoàn thành chỉ có khi Đã xử lý / Lưu hồ sơ: tự điền hôm nay nếu trống; trạng thái khác thì xóa
-        if (tt == "Đã xử lý" || tt == "Lưu hồ sơ") { if (S(v["ngayXong"]).Length == 0) v["ngayXong"] = Today(); }
+        if (DA_XONG.Contains(tt)) { if (S(v["ngayXong"]).Length == 0) v["ngayXong"] = Today(); }
         else v["ngayXong"] = "";
         return long.Parse(S(v["ngayDen"]).Substring(0, 4));
     }
@@ -2144,6 +2234,187 @@ static class App
     }
     static string Dmy(string iso) { return iso.Length == 10 ? iso.Substring(8, 2) + "/" + iso.Substring(5, 2) + "/" + iso.Substring(0, 4) : iso; }
 
+    // ---------- Trình lãnh đạo (chỉ khi có tài khoản Lãnh đạo đang hoạt động; không có thì mọi văn bản chạy như thường) ----------
+    static bool CoLanhDao() { return db.Scalar("SELECT 1 FROM users WHERE role='lanhdao' AND active=1 LIMIT 1") != null; }
+    // Đã trình, lãnh đạo chưa cho ý kiến, chưa xử lý xong (giữ giống choYK trong www\index.html)
+    static bool ChoYKien(Dictionary<string, object> d) { return S(d["trinhLuc"]).Length > 0 && S(d["ykLuc"]).Length == 0 && !DA_XONG.Contains(S(d["trangThai"])); }
+    static void KiemTraKhoa(Dictionary<string, object> b, Dictionary<string, object> old, string role, bool choYK)
+    {
+        string[] khoa = role == "canbo" ? new[] { "hanXL", "yKien" } : choYK ? new[] { "nguoiXL", "yKien", "trangThai" }
+            : S(old["ykLuc"]).Length > 0 ? new[] { "yKien" } : new string[0];
+        foreach (var f in khoa)
+        {
+            if (!b.ContainsKey(f)) continue;
+            string moi = S(b[f]).Trim(), cu = old == null ? "" : S(old[f]);
+            if (moi == cu || (f == "trangThai" && (moi.Length == 0 || (old == null && moi == "Chờ xử lý")))) continue;
+            throw new HttpError(403, role == "canbo" ? (f == "hanXL" ? "Hạn xử lý do lãnh đạo quyết định: hãy bấm \"Xin gia hạn\" trong Chi tiết văn bản" : "Ý kiến chỉ đạo do lãnh đạo ghi")
+                : choYK ? (old == null ? "Phải trình lãnh đạo trước" : "Văn bản đang chờ lãnh đạo cho ý kiến") + ": \"" + LABEL[f] + "\" chỉ sửa được sau khi lãnh đạo cho ý kiến" : "Ý kiến chỉ đạo do lãnh đạo ghi. Cần đổi thì bấm \"Trình lại\" trong Chi tiết văn bản");
+        }
+    }
+    static Dictionary<string, object> LayVB(long id)
+    {
+        var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
+        if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
+        return rows[0];
+    }
+    static string LucSua() { return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff"); }
+
+    static Resp TrinhLanhDao(Dictionary<string, object> u, long id)
+    {
+        var d = LayVB(id);
+        if (!CoLanhDao()) throw new HttpError(400, "Chưa có tài khoản Lãnh đạo nào đang hoạt động");
+        if (DA_XONG.Contains(S(d["trangThai"]))) throw new HttpError(400, "Văn bản này đã xử lý xong");
+        if (ChoYKien(d)) throw new HttpError(409, "Văn bản này đã trình, đang chờ lãnh đạo cho ý kiến");
+        db.Exec("UPDATE docs SET trinhLuc=?, ykLuc=NULL, ykBoi=NULL, capNhat=?, capNhatBoi=? WHERE id=?", Now(), LucSua(), u["username"], id);
+        Log(u, "Trình lãnh đạo", id, MoTaVB(d));
+        return GetDoc(id);
+    }
+
+    static Resp XinGiaHan(Req r, Dictionary<string, object> u, long id)
+    {
+        var d = LayVB(id); var b = r.Json();
+        string han = S(b, "hanMoi").Trim(), lyDo = S(b, "lyDo").Trim();
+        if ((string)u["role"] != "canbo") throw new HttpError(403, "Chỉ cán bộ xử lý cần xin gia hạn; vai trò của bạn sửa hạn xử lý trực tiếp");
+        if (DA_XONG.Contains(S(d["trangThai"]))) throw new HttpError(400, "Văn bản này đã xử lý xong");
+        if (!IsDate(han) || string.CompareOrdinal(han, "2100") >= 0 || string.CompareOrdinal(han, S(d["hanXL"])) <= 0) throw new HttpError(400, "Hạn mới phải sau hạn xử lý hiện tại");
+        if (string.CompareOrdinal(han, Today()) < 0) throw new HttpError(400, "Hạn mới không được trước ngày hôm nay");
+        if (lyDo.Length == 0) throw new HttpError(400, "Chưa ghi lý do xin gia hạn");
+        if (lyDo.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
+        if (db.Scalar("SELECT 1 FROM xin_gia_han WHERE docId=? AND duyetLuc IS NULL", id) != null) throw new HttpError(409, "Văn bản này đang có đề nghị gia hạn chờ duyệt");
+        db.Exec("INSERT INTO xin_gia_han(id, docId, at, username, hanMoi, lyDo) VALUES(?,?,?,?,?,?)", MaMoi("xin_gia_han"), id, Now(), u["username"], han, lyDo);
+        Log(u, "Xin gia hạn", id, "Hạn xử lý: " + Dmy(S(d["hanXL"])) + " → " + Dmy(han) + "; Lý do: " + Short(lyDo));
+        return GetDoc(id);
+    }
+
+    // Đề nghị đang chờ mà văn bản đã xong, người xin không còn được giao, hoặc hạn mới đã bằng / dài hơn đề nghị: bỏ đề nghị,
+    // nếu không người khác không xin được và lãnh đạo bấm "Đồng ý" sẽ kéo hạn về. Trả về các dòng ghi lịch sử. v: văn bản sau khi sửa
+    static IEnumerable<string> DongXinGiaHan(long id, Dictionary<string, object> v)
+    {
+        foreach (var x in db.Query("SELECT id, username, hanMoi FROM xin_gia_han WHERE docId=? AND duyetLuc IS NULL", id))
+        {
+            string nguoi = FullName(S(x["username"]));
+            string vi = DA_XONG.Contains(S(v["trangThai"])) ? "văn bản đã xử lý xong" : !IsAssigned(S(v["nguoiXL"]), nguoi) ? "không còn được giao văn bản"
+                : string.CompareOrdinal(S(v["hanXL"]), S(x["hanMoi"])) >= 0 ? "hạn mới đã đủ" : "";
+            if (vi.Length == 0) continue;
+            db.Exec("DELETE FROM xin_gia_han WHERE id=?", x["id"]);
+            yield return "Đề nghị gia hạn của " + nguoi + " tự đóng: " + vi;
+        }
+    }
+
+    static Resp DuyetGiaHan(Req r, Dictionary<string, object> u, long id)
+    {
+        var d = LayVB(id); var b = r.Json();
+        object dy; if (!b.TryGetValue("dongY", out dy) || !(dy is bool)) throw new HttpError(400, "Lựa chọn không hợp lệ");
+        string lyDo = S(b, "lyDo").Trim();
+        if (lyDo.Length > 500) throw new HttpError(400, "Lý do dài quá 500 ký tự");
+        var ds = db.Query("SELECT * FROM xin_gia_han WHERE id=? AND docId=? AND duyetLuc IS NULL", ParseId(S(b, "id")), id);
+        if (ds.Count == 0) throw new HttpError(409, "Đề nghị gia hạn này đã được duyệt hoặc đã tự đóng");
+        var x = ds[0]; bool dongY = (bool)dy; string luc = Now(), han = S(x["hanMoi"]), nguoi = FullName(S(x["username"]));
+        db.Exec("UPDATE xin_gia_han SET duyetLuc=?, duyetBoi=?, dongY=?, lyDoDuyet=? WHERE id=?", luc, u["username"], dongY ? 1 : 0, lyDo, x["id"]);
+        if (dongY && han != S(d["hanXL"]))
+        {
+            if (S(d["hanXL"]).Length > 0) db.Exec("INSERT INTO gia_han(docId, at, username, hanCu, hanMoi, lyDo) VALUES(?,?,?,?,?,?)", id, luc, u["username"], d["hanXL"], han, S(x["lyDo"]) + " (đề nghị của " + nguoi + ")");
+            db.Exec("UPDATE docs SET hanXL=?, capNhat=?, capNhatBoi=? WHERE id=?", han, LucSua(), u["username"], id);
+        }
+        Log(u, dongY ? "Đồng ý gia hạn" : "Không đồng ý gia hạn", id, "Đề nghị của " + nguoi + ": hạn xử lý " + Dmy(S(d["hanXL"])) + " → " + Dmy(han) + (lyDo.Length > 0 ? "; " + Short(lyDo) : ""));
+        return GetDoc(id);
+    }
+
+    // ---------- Ngày chuyển (cột 8 của Sổ đăng ký văn bản đến): lần giao đầu tiên cho những người đang giữ văn bản ----------
+    static void ThemNgayChuyen(List<Dictionary<string, object>> rows)
+    {
+        var giao = db.Query("SELECT docId, fullname, luc FROM giao_viec").ToLookup(g => (long)g["docId"]);
+        foreach (var d in rows)
+            d["ngayChuyen"] = giao[(long)d["id"]].Where(g => IsAssigned(S(d["nguoiXL"]), S(g["fullname"]))).Select(g => S(g["luc"])).OrderBy(x => x, StringComparer.Ordinal).FirstOrDefault() ?? "";
+    }
+
+    // ---------- Nhắc báo cáo định kỳ ----------
+    static bool TachNgayNhac(string v, int ky, out int ngay, out int thang)
+    {
+        var m = Regex.Match(v, ky == 1 ? "^([0-9]{1,2})$" : "^([0-9]{1,2})/([0-9]{1,2})$");
+        ngay = m.Success ? int.Parse(m.Groups[1].Value) : 0; thang = m.Success && ky > 1 ? int.Parse(m.Groups[2].Value) : 1;
+        return ngay >= 1 && ngay <= 31 && thang >= 1 && thang <= ky;
+    }
+    // Hạn gần nhất trước hôm nay và hạn tới (kể cả hôm nay). Tháng thiếu ngày (31, 30, 29) thì lấy ngày cuối tháng
+    static DateTime[] HanBaoCao(string loai, string v, DateTime nay)
+    {
+        int ky = KY_THANG[Array.IndexOf(BAO_CAO_FIELDS, loai)], ngay, thang;
+        TachNgayNhac(v, ky, out ngay, out thang);
+        var dau = new DateTime(nay.Year, nay.Month - (nay.Month - 1) % ky, 1);
+        var han = new[] { -ky, 0, ky }.Select(k => dau.AddMonths(k + thang - 1)).Select(t => t.AddDays(Math.Min(ngay, DateTime.DaysInMonth(t.Year, t.Month)) - 1)).ToList();
+        int i = han.FindIndex(h => h >= nay.Date);
+        return i > 0 ? new[] { han[i - 1], han[i] } : new[] { han[0].AddMonths(-ky), han[0] };
+    }
+    static HashSet<string> KyDaNop() { return new HashSet<string>(db.Query("SELECT docId, loai, han FROM bc_xong").Select(x => x["docId"] + "|" + x["loai"] + "|" + x["han"])); }
+    // Các kỳ cần nhắc: hạn tới trong NHAC_TRUOC ngày, và hạn vừa qua chưa báo nộp (không tính kỳ trước khi nhận văn bản).
+    // Không xét trạng thái: văn bản đã xử lý vẫn phải báo cáo các kỳ sau; muốn thôi nhắc thì xóa ngày nhắc
+    static List<Dictionary<string, object>> DsBaoCao(Dictionary<string, object> d, HashSet<string> daNop, DateTime nay)
+    {
+        var ds = new List<Dictionary<string, object>>();
+        for (int i = 0; i < NHAC_FIELDS.Length; i++)
+        {
+            string v = S(d[NHAC_FIELDS[i]]), loai = BAO_CAO_FIELDS[i];
+            if (v.Length == 0) continue;
+            foreach (var h in HanBaoCao(loai, v, nay))
+            {
+                string han = h.ToString("yyyy-MM-dd");
+                if (string.CompareOrdinal(han, S(d["ngayDen"])) < 0 || (h - nay).TotalDays > NHAC_TRUOC || daNop.Contains(d["id"] + "|" + loai + "|" + han)) continue;
+                ds.Add(new Dictionary<string, object> { { "loai", loai }, { "han", han }, { "tre", h < nay } });
+            }
+        }
+        return ds;
+    }
+    static void ThemBaoCao(List<Dictionary<string, object>> rows) { var daNop = KyDaNop(); foreach (var d in rows) d["baoCao"] = DsBaoCao(d, daNop, DateTime.Today); }
+    static Resp BaoDaNop(Req r, Dictionary<string, object> u, long id)
+    {
+        var d = LayVB(id); var b = r.Json(); string loai = S(b, "loai"), han = S(b, "han");
+        if (!DsBaoCao(d, KyDaNop(), DateTime.Today).Any(x => S(x["loai"]) == loai && S(x["han"]) == han)) throw new HttpError(400, "Không có kỳ báo cáo này cần nộp (có thể người khác vừa báo đã nộp)");
+        db.Exec("INSERT INTO bc_xong(docId, loai, han, luc, username) VALUES(?,?,?,?,?)", id, loai, han, Now(), u["username"]);
+        Log(u, "Đã nộp báo cáo", id, LABEL[loai] + ", hạn " + Dmy(han));
+        return GetDoc(id);
+    }
+
+    // ---------- Danh mục hồ sơ ----------
+    static readonly Dictionary<string, string> HO_SO = new Dictionary<string, string> { {"so","Số, ký hiệu hồ sơ"},{"tieuDe","Tiêu đề hồ sơ"},{"thoiHan","Thời hạn bảo quản"},{"nguoiLap","Người lập hồ sơ"},{"ghiChu","Ghi chú"} };
+    static List<Dictionary<string, object>> DsHoSo() { return db.Query("SELECT * FROM ho_so ORDER BY so"); }
+    static Resp LuuHoSo(Req r, Dictionary<string, object> u, long id)
+    {
+        var b = r.Json(); var cu = db.Query("SELECT * FROM ho_so WHERE id=?", id);
+        if (id > 0 && cu.Count == 0) throw new HttpError(404, "Không tìm thấy hồ sơ (có thể đã bị xóa)");
+        var v = new Dictionary<string, string>();
+        foreach (var f in HO_SO)
+        {
+            v[f.Key] = Regex.Replace(S(b, f.Key).Trim(), @"\s+", " ");
+            int dai = f.Key == "tieuDe" || f.Key == "ghiChu" ? 500 : 100;
+            if (v[f.Key].Length > dai) throw new HttpError(400, f.Value + " dài quá " + dai + " ký tự");
+        }
+        foreach (var k in new[] { "so", "tieuDe" }) if (v[k].Length == 0) throw new HttpError(400, "Chưa nhập " + HO_SO[k].ToLower());
+        if (DsHoSo().Any(x => (long)x["id"] != id && NameKey(S(x["so"])) == NameKey(v["so"]))) throw new HttpError(409, "Số, ký hiệu hồ sơ \"" + v["so"] + "\" đã có trong danh mục");
+        int n = 0;
+        if (id == 0) db.Exec("INSERT INTO ho_so(id, so, tieuDe, thoiHan, nguoiLap, ghiChu) VALUES(?,?,?,?,?,?)", MaMoi("ho_so"), v["so"], v["tieuDe"], v["thoiHan"], v["nguoiLap"], v["ghiChu"]);
+        else
+        {
+            db.Exec("UPDATE ho_so SET so=?, tieuDe=?, thoiHan=?, nguoiLap=?, ghiChu=? WHERE id=?", v["so"], v["tieuDe"], v["thoiHan"], v["nguoiLap"], v["ghiChu"], id);
+            if (S(cu[0]["so"]) != v["so"])
+                foreach (var d in db.Query("SELECT id, hoSo FROM docs WHERE IFNULL(hoSo,'')<>''"))
+                    if (NameKey(S(d["hoSo"])) == NameKey(S(cu[0]["so"]))) { db.Exec("UPDATE docs SET hoSo=?, capNhat=?, capNhatBoi=? WHERE id=?", v["so"], LucSua(), u["username"], d["id"]); n++; }
+        }
+        Log(u, id == 0 ? "Thêm hồ sơ" : "Sửa hồ sơ", null, (id > 0 && S(cu[0]["so"]) != v["so"] ? cu[0]["so"] + " → " : "") + v["so"] + " – " + Short(v["tieuDe"]) + (n > 0 ? "; đổi số hồ sơ trong " + n + " văn bản" : ""));
+        return J(DsHoSo());
+    }
+    static Resp XoaHoSo(Dictionary<string, object> u, long id)
+    {
+        var cu = db.Query("SELECT * FROM ho_so WHERE id=?", id);
+        if (cu.Count == 0) throw new HttpError(404, "Không tìm thấy hồ sơ (có thể đã bị xóa)");
+        db.Exec("DELETE FROM ho_so WHERE id=?", id);
+        Log(u, "Xóa hồ sơ", null, cu[0]["so"] + " – " + Short(S(cu[0]["tieuDe"])));
+        return J(DsHoSo());
+    }
+
+    // ---------- Tệp của văn bản mật: chỉ cảnh báo, người đính kèm quyết định ----------
+    static readonly string[] MAT_THUONG = { "", "Thường" };
+    static string CanhBaoMat(string doMat) { return "Văn bản có độ \"" + doMat + "\": cần xác nhận cảnh báo về bí mật nhà nước trước khi đính kèm tệp. Hãy tải lại trang (F5) rồi làm lại."; }
+
     static Resp SaveDoc(Req r, Dictionary<string, object> u, long id)
     {
         string role = (string)u["role"];
@@ -2153,9 +2424,7 @@ static class App
             Dictionary<string, object> old = null;
             if (id > 0)
             {
-                var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
-                if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản (có thể đã bị xóa)");
-                old = rows[0];
+                old = LayVB(id);
                 // Người dùng gửi kèm "capNhat" của bản đang mở: khác bản hiện tại = đã có người sửa sau khi mở -> không ghi đè
                 if (b.ContainsKey("_capNhat") && S(b["_capNhat"]) != S(old["capNhat"]))
                 {
@@ -2165,7 +2434,9 @@ static class App
                         " (sau khi bạn mở). Để không ghi đè thay đổi của họ, hãy đóng biểu mẫu, mở lại văn bản rồi sửa lại.");
                 }
             }
-            string[] allowed = role == "canbo" ? CANBO_FIELDS : FIELDS;
+            string[] allowed = role == "canbo" ? CANBO_FIELDS : role == "lanhdao" ? LANHDAO_FIELDS : FIELDS;
+            bool coLD = CoLanhDao(), choYK = coLD && (old == null || ChoYKien(old));
+            if (coLD && role != "lanhdao") KiemTraKhoa(b, old, role, choYK);
             var v = new Dictionary<string, object>();
             foreach (var f in FIELDS) v[f] = old != null ? old[f] : null;
             foreach (var f in allowed) if (b.ContainsKey(f)) v[f] = S(b[f]).Trim();
@@ -2174,6 +2445,12 @@ static class App
                 v["nguoiXL"] = string.Join(", ", DsXuLy(S(v["nguoiXL"])).GroupBy(NameKey).Select(g => Regex.Replace(g.First(), @"\s+", " ")));
             long nam = Normalize(v, old);
             CheckAfterNgayVB(v, old);
+
+            // Lãnh đạo lưu văn bản đang trình, hoặc đổi ý kiến / người xử lý: tính là cho ý kiến lúc này
+            bool chiDao = role == "lanhdao" && (choYK || S(old["yKien"]) != S(v["yKien"]) || S(old["nguoiXL"]) != S(v["nguoiXL"]));
+            if (chiDao && S(v["yKien"]).Length == 0 && S(v["nguoiXL"]).Length == 0) throw new HttpError(400, "Chưa ghi ý kiến chỉ đạo và chưa chọn đơn vị/người xử lý");
+            if (old != null && !MAT_THUONG.Contains(S(v["doMat"])) && MAT_THUONG.Contains(S(old["doMat"])) && S(b, "_xacNhanMat") != "True"
+                && db.Scalar("SELECT 1 FROM files WHERE docId=? LIMIT 1", id) != null) throw new HttpError(409, CanhBaoMat(S(v["doMat"])));
 
             var dup = db.Query("SELECT soKyHieu, xoaLuc FROM docs WHERE nam=? AND soDen=? AND id<>?", nam, v["soDen"], id);
             if (dup.Count > 0) throw new HttpError(409, "Số đến " + v["soDen"] + " năm " + nam + " đã có (văn bản " + dup[0]["soKyHieu"] + ")" +
@@ -2184,17 +2461,17 @@ static class App
             if (id == 0)
             {
                 args.Add(Now()); args.Add(u["username"]);
-                id = MaMoi("docs"); args.Add(id);
-                db.Exec("INSERT INTO docs(nam," + string.Join(",", FIELDS) + ",taoLuc,taoBoi,id) VALUES(" + string.Join(",", Enumerable.Repeat("?", FIELDS.Length + 4)) + ")", args.ToArray());
+                id = MaMoi("docs"); args.Add(id); args.Add(coLD ? Now() : null);   // có lãnh đạo: vào sổ xong là trình
+                db.Exec("INSERT INTO docs(nam," + string.Join(",", FIELDS) + ",taoLuc,taoBoi,id,trinhLuc) VALUES(" + string.Join(",", Enumerable.Repeat("?", FIELDS.Length + 5)) + ")", args.ToArray());
                 foreach (var n in DsXuLy(S(v["nguoiXL"]))) GhiGiao(id, n, Now());
-                Log(u, "Vào sổ", id, "Số đến " + v["soDen"] + "/" + nam + " – " + v["soKyHieu"] + " – " + Short(S(v["trichYeu"])));
+                Log(u, "Vào sổ", id, "Số đến " + v["soDen"] + "/" + nam + " – " + v["soKyHieu"] + " – " + Short(S(v["trichYeu"])) + (coLD ? " (trình lãnh đạo)" : ""));
             }
             else
             {
                 var changes = new List<string>();
                 foreach (var f in FIELDS)
                     if (S(old[f]) != S(v[f])) changes.Add(LABEL[f] + ": " + Short(S(old[f])) + " → " + Short(S(v[f])));
-                if (changes.Count == 0) return GetDoc(id);
+                if (changes.Count == 0 && !chiDao) return GetDoc(id);
                 // Gia hạn: đổi Hạn xử lý đã có -> ghi hạn cũ, hạn mới và lý do (nếu có) để không mất hạn ban đầu
                 string lyDo = S(b, "lyDoGiaHan").Trim();
                 if (lyDo.Length > 500) throw new HttpError(400, "Lý do gia hạn dài quá 500 ký tự");
@@ -2206,10 +2483,15 @@ static class App
                 var phMoi = DsXuLy(S(v["nguoiXL"])).Skip(1).ToList();
                 foreach (var p in db.Query("SELECT fullname FROM phoi_hop WHERE docId=?", id))
                     if (!phMoi.Any(n => CungTen(n, S(p["fullname"])))) db.Exec("DELETE FROM phoi_hop WHERE docId=? AND fullname=?", id, p["fullname"]);
-                args.Add(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff")); args.Add(u["username"]); args.Add(id);   // có phần nghìn giây: hai lần lưu trong cùng 1 giây vẫn phân biệt được (chống ghi đè)
+                args.Add(LucSua()); args.Add(u["username"]); args.Add(id);   // có phần nghìn giây: hai lần lưu trong cùng 1 giây vẫn phân biệt được (chống ghi đè)
                 db.Exec("UPDATE docs SET nam=?," + string.Join(",", FIELDS.Select(f => f + "=?")) + ",capNhat=?,capNhatBoi=? WHERE id=?", args.ToArray());
                 foreach (var n in DsXuLy(S(v["nguoiXL"]))) if (!IsAssigned(S(old["nguoiXL"]), n)) GhiGiao(id, n, Now());   // chỉ người mới thêm; người cũ giữ mốc của mình
-                Log(u, "Sửa", id, "Số đến " + v["soDen"] + "/" + nam + ": " + string.Join("; ", changes));
+                if (chiDao) db.Exec("UPDATE docs SET ykLuc=?, ykBoi=? WHERE id=?", Now(), u["username"], id);
+                // Đang trình mà không còn lãnh đạo, văn bản đã được giao / xử lý trực tiếp: thôi trình, để có lãnh đạo trở lại không bị khóa ngược
+                else if (!coLD && ChoYKien(old) && new[] { "nguoiXL", "yKien", "trangThai" }.Any(f => S(old[f]) != S(v[f]))) db.Exec("UPDATE docs SET trinhLuc=NULL WHERE id=?", id);
+                changes.AddRange(DongXinGiaHan(id, v));
+                Log(u, chiDao ? "Lãnh đạo cho ý kiến" : "Sửa", id, "Số đến " + v["soDen"] + "/" + nam + ": " + (changes.Count > 0 ? string.Join("; ", changes) : "giữ nguyên ý kiến đã ghi") +
+                    (S(b, "_xacNhanMat") == "True" ? "; đã xác nhận cảnh báo độ mật (Internet máy chủ: " + MangMay.Ten() + ")" : ""));
             }
         }
         return GetDoc(id);
@@ -2225,10 +2507,9 @@ static class App
     {
         lock (db.Lock)
         {
-            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
-            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
+            var d = LayVB(id);
             db.Exec("UPDATE docs SET xoaLuc=?, xoaBoi=? WHERE id=?", Now(), u["username"], id);
-            Log(u, "Chuyển vào thùng rác", id, MoTaVB(rows[0]));
+            Log(u, "Chuyển vào thùng rác", id, MoTaVB(d));
         }
         return J(new Dictionary<string, object> { { "ok", true }, { "thungRac", true }, { "ngayGiu", NGAY_GIU_THUNG_RAC } });
     }
@@ -2237,11 +2518,10 @@ static class App
     {
         lock (db.Lock)
         {
-            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
-            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
-            if (rows[0]["xoaLuc"] == null) throw new HttpError(400, "Văn bản này không ở Thùng rác");
+            var d = LayVB(id);
+            if (d["xoaLuc"] == null) throw new HttpError(400, "Văn bản này không ở Thùng rác");
             db.Exec("UPDATE docs SET xoaLuc=NULL, xoaBoi=NULL WHERE id=?", id);
-            Log(u, "Khôi phục từ thùng rác", id, MoTaVB(rows[0]));
+            Log(u, "Khôi phục từ thùng rác", id, MoTaVB(d));
         }
         return GetDoc(id);
     }
@@ -2262,12 +2542,11 @@ static class App
         var giu = new List<string>();
         lock (db.Lock)
         {
-            var rows = db.Query("SELECT * FROM docs WHERE id=?", id);
-            if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
-            if (rows[0]["xoaLuc"] == null) throw new HttpError(409, "Văn bản này vừa được khôi phục khỏi Thùng rác nên không xóa vĩnh viễn.");
-            var d = rows[0];
+            var d = LayVB(id);
+            if (d["xoaLuc"] == null) throw new HttpError(409, "Văn bản này vừa được khôi phục khỏi Thùng rác nên không xóa vĩnh viễn.");
             var paths = db.Query("SELECT id FROM files WHERE docId=?", id).Select(f => FilePath((long)f["id"])).Where(File.Exists).ToList();
-            // Xóa dòng CSDL trước: lỗi CSDL thì tệp đính kèm vẫn còn nguyên
+            // Xóa dòng CSDL trước: lỗi CSDL thì tệp đính kèm vẫn còn nguyên. Không gộp với nhật ký thành một giao dịch: nhật ký ghi sau khi
+            // xóa tệp, lỗi lúc đó mà hủy giao dịch thì văn bản hiện lại nhưng đã mất tệp
             db.Exec("DELETE FROM docs WHERE id=?", id);
             foreach (var fp in paths)
             {
@@ -2278,7 +2557,7 @@ static class App
                 }
                 else giu.Add(fp.StartsWith(filesDir, StringComparison.OrdinalIgnoreCase) ? "data\\files\\" + fp.Substring(filesDir.Length).TrimStart('\\') : fp);
             }
-            string info = "Số đến " + d["soDen"] + "/" + d["nam"] + " – " + d["soKyHieu"] + " – " + Short(S(d["trichYeu"]));
+            string info = MoTaVB(d);
             if (xoaTep) info += " (xóa cả " + daXoa + " tệp đính kèm" + (loi > 0 ? ", " + loi + " tệp không xóa được" : "") + ")";
             else info += giu.Count == 0 ? " (chỉ xóa văn bản, không có tệp đính kèm)"
                                         : " (chỉ xóa văn bản, giữ lại " + giu.Count + " tệp đính kèm: " + string.Join("; ", giu) + ")";
@@ -2448,7 +2727,7 @@ static class App
     static readonly string[] DUOI_CAM = { ".exe", ".com", ".bat", ".cmd", ".msi", ".scr", ".pif", ".vbs", ".vbe", ".js", ".jse",
         ".wsf", ".wsh", ".ps1", ".hta", ".lnk", ".cpl", ".reg", ".jar", ".dll", ".msc", ".chm", ".application", ".msp",
         ".url", ".appref-ms", ".xll", ".msix", ".msixbundle", ".appx", ".appxbundle", ".appinstaller", ".scf", ".wsc", ".sct", ".mst", ".inf", ".settingcontent-ms", ".library-ms" };
-    static long SaveFile(Dictionary<string, object> u, long docId, string soDen, string name, byte[] data)
+    static long SaveFile(Dictionary<string, object> u, long docId, string soDen, string name, byte[] data, string ghiThem)
     {
         if (DUOI_CAM.Contains(Path.GetExtension(name).ToLowerInvariant()))
             throw new HttpError(400, "Không nhận tệp \"" + name + "\": tệp chương trình (" + Path.GetExtension(name).ToLowerInvariant() +
@@ -2471,7 +2750,7 @@ static class App
                 long id = MaMoi("files");
                 db.Exec("INSERT INTO files(id,docId,name,size,uploadedBy,uploadedAt,path) VALUES(?,?,?,?,?,?,?)",
                         id, docId, name, data.Length, u["username"], now.ToString("yyyy-MM-dd HH:mm:ss"), rel);
-                Log(u, "Đính kèm", docId, "Số đến " + soDen + ": " + name);
+                Log(u, "Đính kèm", docId, "Số đến " + soDen + ": " + name + ghiThem);
                 return id;
             });
         }
@@ -2485,11 +2764,13 @@ static class App
 
     static Resp Upload(Req r, Dictionary<string, object> u, long docId)
     {
-        var d = db.Query("SELECT soDen,nam FROM docs WHERE id=?", docId);
+        var d = db.Query("SELECT soDen,nam,doMat FROM docs WHERE id=?", docId);
         if (d.Count == 0) throw new HttpError(404, "Không tìm thấy văn bản");
         if (r.Body.Length == 0) throw new HttpError(400, "Tệp rỗng");
         string name = CleanName(r.Q("name"));
-        long fid = SaveFile(u, docId, d[0]["soDen"] + "/" + d[0]["nam"], name, r.Body);
+        string mat = S(d[0]["doMat"]); bool laMat = !MAT_THUONG.Contains(mat);
+        if (laMat && r.Q("xacNhan") != "1") throw new HttpError(409, CanhBaoMat(mat));
+        long fid = SaveFile(u, docId, d[0]["soDen"] + "/" + d[0]["nam"], name, r.Body, laMat ? " (độ mật: " + mat + "; đã xác nhận cảnh báo; Internet máy chủ: " + MangMay.Ten() + ")" : "");
         if (name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) ThreadPool.QueueUserWorkItem(_ => DocChuTep());
         return J(new Dictionary<string, object> { { "id", fid }, { "name", name } });
     }
@@ -2515,7 +2796,7 @@ static class App
             var rows = db.Query("SELECT f.*, d.soDen, d.nam FROM files f JOIN docs d ON d.id=f.docId WHERE f.id=?", id);
             if (rows.Count == 0) throw new HttpError(404, "Không tìm thấy tệp");
             var f = rows[0];
-            if ((string)u["role"] == "canbo" && (string)f["uploadedBy"] != (string)u["username"])
+            if (((string)u["role"] == "canbo" || (string)u["role"] == "lanhdao") && (string)f["uploadedBy"] != (string)u["username"])
                 throw new HttpError(403, "Bạn chỉ được xóa tệp do chính mình tải lên");
             string path = FilePath(id);   // lấy đường dẫn trước khi xóa dòng CSDL
             db.Exec("DELETE FROM files WHERE id=?", id);
@@ -3524,6 +3805,7 @@ static class Launcher
 
     public static void Launch(string url)
     {
+        url = url.TrimEnd('/') + "/?mang=" + MangMay.Internet();   // trang đọc để cảnh báo khi đính kèm tệp mật
         string browser = FindAppBrowser();
         if (browser != null) System.Diagnostics.Process.Start(browser, AppArgs(browser, url));
         else System.Diagnostics.Process.Start(url);   // không có trình duyệt Chromium: mở bằng trình duyệt mặc định
@@ -3659,6 +3941,23 @@ class LogWriter : TextWriter
     }
     void Trim() { if (sb.Length > 300000) sb.Remove(0, sb.Length - 200000); }
     public string Text { get { lock (sb) return sb.ToString(); } }
+}
+
+// Máy này có đang nối Internet không: hỏi Windows (Network List Manager), phần mềm không gửi gì ra ngoài. co / khong / khongRo
+static class MangMay
+{
+    public static string Internet()
+    {
+        object o = null;
+        try
+        {
+            o = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B")));
+            return (bool)o.GetType().InvokeMember("IsConnectedToInternet", System.Reflection.BindingFlags.GetProperty, null, o, null) ? "co" : "khong";
+        }
+        catch (Exception) { return "khongRo"; }   // Windows tắt dịch vụ này: trang hiện "Không xác định được"
+        finally { if (o != null) Marshal.ReleaseComObject(o); }
+    }
+    public static string Ten() { string t = Internet(); return t == "co" ? "đang kết nối" : t == "khong" ? "không" : "không xác định được"; }
 }
 
 // ===================== Biểu tượng cửa sổ phần mềm trên thanh tác vụ =====================

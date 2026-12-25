@@ -92,12 +92,13 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Tạo tài khoản QUẢN TRỊ (chỉ hiện lần đầu, khi hệ thống chưa có tài khoản nào).
    - Vào "☰ Khác" → "Sửa thông tin liên hệ" nhập "Tên cơ quan, đơn vị" (bắt buộc) và các
      thông tin khác. Tên cơ quan, đơn vị này tự hiện ở mục "Cơ quan/đơn vị" của mọi tài khoản.
-   - Vào "☰ Khác" → "Quản lý tài khoản" để tạo tài khoản cho văn thư, cán bộ (xem mục 3).
+   - Vào "☰ Khác" → "Quản lý tài khoản" để tạo tài khoản cho lãnh đạo (nếu có), văn thư, cán bộ (xem mục 3).
 
 3. TÀI KHOẢN
    Menu "☰ Khác":
      Menu chia 2 cột: cột trái là tên nhóm (chỉ là nhãn, không bấm được), cột phải là các mục:
-       Văn bản  : Nhập văn bản từ Excel (quản trị viên, văn thư), Xuất danh sách Excel, In sổ văn bản đến, Thống kê.
+       Văn bản  : Nhập văn bản từ Excel (quản trị viên, văn thư), Xuất danh sách Excel, In sổ văn bản đến,
+                  In sổ theo dõi giải quyết, Danh mục hồ sơ, Thống kê.
        Cá nhân  : Sửa thông tin cá nhân, Đổi mật khẩu.
        Quản trị (chỉ quản trị viên): Quản lý tài khoản, Sửa thông tin liên hệ, Sửa giao diện mặc định,
                   Sao lưu và Khôi phục, Thùng rác, Nhật ký hệ thống, Cập nhật phần mềm.
@@ -131,7 +132,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      dòng lỗi (sai cấu trúc tên đăng nhập, trùng tên đăng nhập hoặc họ tên với tài khoản đã có hay
      trong tệp…) hiện chữ đỏ và không được tạo. Bấm "Tạo tài khoản" để tạo các dòng hợp lệ (mỗi tài
      khoản ghi Nhật ký). Tạo xong, phần mềm nhắc Quản trị viên vào Quản lý tài khoản, bấm từng tài
-     khoản để CẬP NHẬT LẠI THÔNG TIN VÀ VAI TRÒ (VD: đổi sang Văn thư).
+     khoản để CẬP NHẬT LẠI THÔNG TIN VÀ VAI TRÒ (VD: đổi sang Văn thư, Lãnh đạo).
      MẬT KHẨU BAN ĐẦU của mọi tài khoản nhập theo danh sách là 123456. Lần đăng nhập đầu tiên, phần
      mềm BẮT BUỘC người dùng: (1) cập nhật thông tin cá nhân trong hộp "Sửa thông tin cá nhân" rồi
      bấm "Lưu thông tin"; (2) đặt mật khẩu mới trong hộp "Đổi mật khẩu mặc định" (mật khẩu mới phải
@@ -143,7 +144,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Phần "Thêm tài khoản" nằm trên, "Danh sách tài khoản" nằm dưới. Các cột tự co giãn vừa
      khung, chữ dài tự xuống dòng.
    - Mỗi trang 15 tài khoản, có số trang 1, 2, 3… bên dưới. Trang 1: Quản trị viên đứng đầu, rồi
-     Văn thư, rồi cán bộ xử lý mới tạo nhất; từ trang 2 chỉ có cán bộ xử lý, tạo mới nhất trước.
+     Lãnh đạo, Văn thư, rồi cán bộ xử lý mới tạo nhất; từ trang 2 chỉ có cán bộ xử lý, tạo mới nhất trước.
    - Cột Hoạt động: "Đang hoạt động" hoặc "Đã khóa".
    - "Cơ quan/đơn vị" của tài khoản lấy tự động từ "Tên cơ quan, đơn vị" trong Thông tin liên
      hệ; sửa ở đó thì mọi tài khoản đổi theo.
@@ -195,9 +196,23 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - HẠN BÁO CÁO (chỉ hiện khi Loại văn bản là "Báo cáo"): thêm một hàng 4 ô nằm ngay trên
      "Cơ quan ban hành" và "Người ký": Báo cáo tháng, Báo cáo quý, Báo cáo 6 tháng, Báo cáo 1 năm
      (dùng cho báo cáo định kỳ hoặc đột xuất). Mỗi ô nhập chữ tự do, tối đa 200 ký tự
-     (VD: "Trước ngày 20 hằng tháng", "Ngày 15 tháng cuối quý"); để trống ô không dùng. Nội dung
-     hiện trong bảng xem chi tiết văn bản; phần mềm không tự nhắc hạn theo các ô này. Đổi Loại văn
+     (VD: "Trước ngày 20 hằng tháng", "Ngày 15 tháng cuối quý"); để trống ô không dùng. Đổi Loại văn
      bản sang loại khác rồi Lưu thì các hạn báo cáo bị bỏ.
+   - NHẮC NỘP BÁO CÁO: dưới mỗi ô hạn báo cáo có ô chọn ngày nhắc (báo cáo quý, 6 tháng, 1 năm chọn thêm
+     tháng). Để "Không nhắc nộp" thì phần mềm không nhắc. Tháng không có ngày đã chọn (VD ngày 31) thì tính
+     ngày cuối tháng. Trước hạn 5 ngày, phần mềm nhắc ở chuông, ở bảng nhắc khi đăng nhập và ở đầu trang chi
+     tiết văn bản. Nộp xong thì mở văn bản, bấm "Đã nộp báo cáo": kỳ đó thôi nhắc, kỳ sau tự nhắc tiếp.
+     Lọc các văn bản này: ô Trạng thái → "Cần nộp báo cáo định kỳ".
+   - VĂN BẢN CÓ ĐỘ MẬT (Mật, Tối mật, Tuyệt mật): vẫn đính kèm được tệp, nhưng khi bấm Lưu phần mềm hiện bảng
+     cảnh báo, cho biết máy chủ và máy đang dùng có kết nối Internet không, rồi hỏi có tiếp tục đính kèm
+     không. Người đính kèm tự quyết định: "Không đính kèm" thì quay lại biểu mẫu, chưa lưu gì; "Vẫn đính kèm"
+     thì lưu và ghi vào Nhật ký hệ thống. Bảng này cũng hiện khi đổi văn bản đã có tệp từ Thường sang mật.
+       + Tình trạng Internet lấy từ Windows, chỉ để tham khảo. Của máy đang dùng là lúc mở phần mềm bằng
+         "Quản lý văn bản đến.exe"; mở bằng trình duyệt thường thì ghi "Không xác định được".
+       + Không phát hiện Internet cũng KHÔNG có nghĩa là được phép: tệp có nội dung bí mật nhà nước phải theo
+         đúng quy định về bảo vệ bí mật nhà nước. Tệp đính kèm còn được chép vào các bản sao lưu.
+   - SỐ, KÝ HIỆU VĂN BẢN TRẢ LỜI: ghi văn bản đã ban hành để trả lời; in ra ở Sổ theo dõi giải quyết.
+   - LƯU HỒ SƠ SỐ: chọn trong Danh mục hồ sơ (gõ vài chữ để lọc) hoặc gõ số khác vẫn được.
    - "Hạn xử lý" và "Ngày hoàn thành" chỉ được cùng ngày hoặc sau "Ngày ban hành văn bản":
      lịch khóa (mờ) các ngày trước ngày ban hành; gõ tay ngày trước đó thì ô tô đỏ và bấm Lưu
      sẽ báo "Không thể lưu thông tin… vui lòng kiểm tra lại". Chưa nhập ngày ban hành thì không
@@ -243,7 +258,29 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      nhầm); trang chi tiết hiện ai đã xong, lúc nào, và người chủ trì nhận thông báo ở chuông.
    - GIA HẠN XỬ LÝ: trong trang chi tiết, dưới "Hạn xử lý" bấm "Gia hạn", chọn hạn mới và ghi lý do
      (tối đa 500 ký tự). Mỗi lần đổi hạn (kể cả sửa ô Hạn xử lý trong biểu mẫu Sửa) đều được giữ lại:
-     hạn cũ → hạn mới, lý do, ai đổi, lúc nào.
+     hạn cũ → hạn mới, lý do, ai đổi, lúc nào. Đơn vị có tài khoản Lãnh đạo thì cán bộ bấm "Xin gia hạn"
+     (bắt buộc ghi lý do); lãnh đạo, văn thư hoặc quản trị viên mở văn bản, bấm "Đồng ý gia hạn" (hạn tự đổi)
+     hoặc "Không đồng ý" kèm lý do. Kết quả báo lại cho cán bộ ở chuông.
+     Hạn xin phải sau hạn hiện tại và từ hôm nay trở đi. Mỗi văn bản chỉ có một đề nghị chờ duyệt; đề nghị chờ duyệt nằm ở
+     chuông tới khi được trả lời. Đề nghị TỰ ĐÓNG (ghi vào Lịch sử thay đổi) khi văn bản đã xử lý xong, người xin không còn
+     được giao văn bản, hoặc hạn đã được đặt bằng hay dài hơn đề nghị.
+   - TRÌNH LÃNH ĐẠO (chỉ khi đơn vị có ít nhất một tài khoản Lãnh đạo đang hoạt động; không có thì văn thư ghi ý
+     kiến chỉ đạo, giao người xử lý trực tiếp như trước):
+       1. Văn thư vào sổ, bấm Lưu: văn bản tự trình lãnh đạo, trạng thái hiện "Chờ ý kiến". Lúc này các ô Đơn vị/
+          người xử lý, Ý kiến chỉ đạo, Trạng thái bị khóa; Hạn xử lý văn thư ghi là hạn đề xuất.
+       2. Lãnh đạo nhận thông báo ở chuông, mở văn bản, bấm "Cho ý kiến": ghi ý kiến chỉ đạo, chọn người xử lý, hạn
+          xử lý rồi Lưu. Phải có ý kiến chỉ đạo hoặc người xử lý. Có nhiều lãnh đạo thì ai cho ý kiến cũng được.
+       3. Cán bộ được giao và văn thư nhận thông báo. Văn thư vẫn chọn lại được người xử lý, trạng thái; ý kiến chỉ
+          đạo thì chỉ lãnh đạo sửa. Cần xin ý kiến lại: mở văn bản, bấm "Trình lại".
+     Xem các văn bản đang chờ: ô Trạng thái → "Chờ lãnh đạo cho ý kiến".
+     Văn bản vào sổ trước khi có tài khoản Lãnh đạo giữ nguyên như cũ; muốn trình thì mở ra, bấm "Trình lãnh đạo".
+     Khóa hoặc xóa hết tài khoản Lãnh đạo thì văn bản đang chờ ý kiến trở lại chạy như không có lãnh đạo:
+     văn thư giao trực tiếp. Văn bản đã giao trong lúc đó không phải trình lại khi có tài khoản Lãnh đạo hoạt động trở lại.
+     Nhập từ Excel: văn bản nhập vào cũng tự trình; dòng có ghi Đơn vị/người xử lý, hoặc Trạng thái khác "Chờ xử lý",
+     thì không nhập được (hai cột này trong tệp mẫu đã khóa sẵn, để trống).
+   - IN PHIẾU GIẢI QUYẾT VĂN BẢN ĐẾN (nút "In phiếu giải quyết" trong trang chi tiết; mọi tài khoản): khổ A4 dọc theo
+     Phụ lục IV Nghị định 30/2020/NĐ-CP, điền sẵn thông tin văn bản, ý kiến chỉ đạo, người xử lý, thời hạn, kết
+     quả; phần chưa có để dòng chấm ghi tay.
    - CẢNH BÁO TRÙNG (quản trị viên, văn thư): khi Lưu, nếu đã có văn bản cùng "Số, ký hiệu" và
      "Cơ quan ban hành" (không phân biệt hoa/thường, khoảng trắng thừa; cùng "Ngày ban hành" nếu cả
      hai đều có) thì hiện bảng liệt kê văn bản đó. Bấm "Xem lại" để sửa, "Vẫn lưu" để lưu tiếp.
@@ -267,10 +304,13 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Chọn tệp → xem trước: dòng lỗi (thiếu mục bắt buộc, ngày sai, số đến đã có hoặc lặp…) hiện
      chữ đỏ và không được nhập. Dòng trùng Số ký hiệu và Cơ quan ban hành với văn bản đã vào sổ hoặc với
      dòng khác trong tệp được nhắc "Có thể trùng…" (vẫn nhập được) để tránh nhập một tệp hai lần. Bấm "Nhập" để vào sổ các dòng hợp lệ (mỗi văn bản ghi Nhật ký).
+     MẤT KẾT NỐI GIỮA CHỪNG (áp dụng cả cho Nhập danh sách tài khoản): phần mềm dừng và báo còn bao nhiêu dòng chưa nhập. Khi
+     có mạng lại thì bấm "Nhập" (hoặc "Tạo") lần nữa, KHÔNG chọn lại tệp: phần mềm tự bỏ qua dòng đã vào sổ, chỉ nhập phần còn lại.
      Nhập xong: Quản trị viên / Văn thư phải vào từng văn bản vừa nhập, bấm Sửa để cập nhật
-     Đơn vị/người xử lý và Tệp đính kèm (nếu có). Mỗi lần vào trang chính, phần mềm báo số văn bản
+     Đơn vị/người xử lý (đơn vị có tài khoản Lãnh đạo thì lãnh đạo giao) và Tệp đính kèm (nếu có). Mỗi lần vào trang chính, phần mềm báo số văn bản
      chưa có Đơn vị/người xử lý (không tính văn bản đã
      xử lý / lưu hồ sơ); bấm "Xem ngay" để lọc ra các văn bản này (ô Trạng thái → "Chưa có người xử lý").
+     Tài khoản Lãnh đạo thì được báo số văn bản đang chờ mình cho ý kiến.
      Văn bản chưa có Đơn vị/người xử lý: ô này có viền đỏ ở trang chi tiết và khi bấm Sửa; chọn
      người xử lý (và Lưu) thì viền đỏ mất.
      Chỉ đọc tệp .xlsx (tệp .xls cũ: mở bằng Excel rồi "Lưu thành" .xlsx); đọc trang tính đầu tiên.
@@ -295,27 +335,37 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      "hoang liet" vẫn ra "Hoàng Liệt"; từ 2 ký tự). Văn bản khớp hiện thêm đoạn chữ trong tệp, phần
      khớp tô vàng. Chỉ tìm được PDF có lớp chữ (xuất từ Word, in ra PDF…); bản scan ảnh, PDF có mật
      khẩu thì không. Tệp PDF tải lên trước đây được phần mềm tự đọc lại khi khởi động máy chủ.
-   - CHUÔNG THÔNG BÁO (thanh tiêu đề, cạnh nút Khác): số đỏ là số thông báo mới trong 30 ngày:
+   - CHUÔNG THÔNG BÁO (thanh tiêu đề, cạnh nút Khác): số đỏ là số thông báo mới trong 30 ngày (đề nghị gia hạn chờ duyệt thì giữ tới khi trả lời):
      văn bản mới giao cho bạn (chưa mở từ lúc được giao; tính riêng từng người: người khác đã mở, hay
      văn bản được giao thêm người, không ảnh hưởng thông báo của bạn), ý kiến mới và gia hạn
-     của người khác trên văn bản của bạn, người phối hợp báo xong (gửi người chủ trì). Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
+     của người khác trên văn bản của bạn, người phối hợp báo xong (gửi người chủ trì), văn bản trình và ý kiến
+     của lãnh đạo, đề nghị gia hạn và kết quả, báo cáo định kỳ đến hạn. Số thông báo mới cũng hiện ở đầu tiêu đề
+     cửa sổ, VD "(3) Phần mềm Quản lý văn bản…", thấy được cả khi cửa sổ đang thu nhỏ. Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
      xóa số (thông báo đến sau khi bảng đã hiện vẫn được báo là mới). Chuông tự kiểm tra mỗi 60 giây. Thông báo đã đọc / đã xem không mất: bấm "Xem lại
      thông báo cũ" ở cuối bảng chuông để xem lại (30 ngày gần nhất), bấm một dòng để mở văn bản.
    - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm), nếu có văn bản giao cho bạn đã quá hạn hoặc
      đến hạn trong 24 giờ thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
      chủ, biểu tượng khay hệ thống cũng hiện thông báo "Văn bản cần xử lý gấp" (mỗi ngày một lần,
      sau 7 giờ sáng, khi có văn bản quá hạn/đến hạn); bấm vào thông báo để mở phần mềm.
-   - IN SỔ (Khác → In sổ văn bản đến; mọi tài khoản): in "Sổ đăng ký văn bản đến" theo mẫu 9 cột
+   - IN SỔ (Khác → In sổ văn bản đến; mọi tài khoản): in "Sổ đăng ký văn bản đến" theo mẫu 10 cột
      của Nghị định 30/2020/NĐ-CP, khổ A4 ngang, gồm các văn bản đang hiện theo bộ lọc, xếp theo số
-     đến; cột "Ký nhận" để trống để ký tay. Có thể chọn "Lưu dưới dạng PDF" trong bảng in.
-   - THỐNG KÊ (Khác → Thống kê; mọi tài khoản, cán bộ chỉ thấy văn bản của mình): chọn năm để xem
-     tổng số, đã xử lý, tỷ lệ đúng hạn, đang quá hạn; bảng theo tháng và theo đơn vị/người xử lý
+     đến; cột "Ngày chuyển" là ngày giao người xử lý, cột "Ký nhận" để trống để ký tay. Có thể chọn "Lưu dưới dạng
+     PDF" trong bảng in.
+   - IN SỔ THEO DÕI GIẢI QUYẾT (Khác → In sổ theo dõi giải quyết; mọi tài khoản): mẫu 7 cột của Nghị định 30/2020/
+     NĐ-CP (thời hạn, tiến độ giải quyết, số, ký hiệu văn bản trả lời…), cũng theo bộ lọc đang chọn.
+   - DANH MỤC HỒ SƠ (Khác → Danh mục hồ sơ; mọi tài khoản xem, quản trị viên và văn thư thêm, sửa, xóa): ghi số, tiêu
+     đề, thời hạn bảo quản, người lập. Bấm "Văn bản" để xem các văn bản trong hồ sơ và "In mục lục văn bản".
+     Số hồ sơ đã ghi ở văn bản mà chưa có trong danh mục cũng hiện ra để thêm vào. Đổi số hồ sơ thì văn bản
+     trong hồ sơ đổi theo; xóa hồ sơ khỏi danh mục thì văn bản vẫn giữ số đó. Tài khoản cán bộ chỉ thấy
+     văn bản của mình trong hồ sơ.
+   - THỐNG KÊ (Khác → Thống kê; mọi tài khoản, cán bộ chỉ thấy văn bản của mình): chọn năm và kỳ
+     (cả năm, từng tháng, quý, 6 tháng hoặc khoảng ngày tùy chọn, tính theo Ngày nhận) để xem tổng số, đã xử lý, tỷ lệ đúng hạn, đang quá hạn; bảng theo tháng và theo đơn vị/người xử lý
      (văn bản giao nhiều người tính cho từng người). Bấm "In thống kê" để in, "Xuất Excel" để lưu
      các bảng thống kê thành tệp .xlsx. Văn bản đã xử lý, có hạn nhưng thiếu "Ngày hoàn thành" không
      tính vào tỷ lệ đúng hạn; số văn bản này ghi ở cuối bảng.
    - TỰ LÀM MỚI: khi đang ở trang chính (không mở bảng nào), cứ 60 giây phần mềm tự kiểm tra
      văn bản mới; có văn bản mới thì danh sách tự cập nhật và báo "Có N văn bản mới giao cho bạn"
-     (cán bộ) hoặc "Có N văn bản mới vào sổ" (quản trị viên, văn thư). Màu hạn xử lý cũng tự tính lại
+     (cán bộ) hoặc "Có N văn bản mới vào sổ" (quản trị viên, lãnh đạo, văn thư). Màu hạn xử lý cũng tự tính lại
      mỗi giờ: máy mở qua đêm vẫn hiện đúng văn bản đến hạn, quá hạn.
    - CẢNH BÁO SAO LƯU (quản trị viên): khi đăng nhập, nếu quá 2 ngày chưa có bản sao lưu mới,
      sao lưu tự động bị lỗi, nơi sao lưu thêm bị lỗi (USB chưa cắm…) hoặc có tệp đính kèm không còn
@@ -329,11 +379,17 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
 
 6. PHÂN QUYỀN
    - Quản trị viên: toàn quyền; quản lý tài khoản; xóa văn bản, Thùng rác; xem nhật ký; sao lưu;
-                    sửa thông tin liên hệ; cập nhật phần mềm.
-   - Văn thư      : vào sổ, sửa văn bản, đính kèm tệp.
+                    sửa thông tin liên hệ; đặt giao diện mặc định; cập nhật phần mềm.
+   - Lãnh đạo     : xem toàn bộ sổ; cho ý kiến chỉ đạo, giao người xử lý, đặt hạn; duyệt đề nghị gia hạn; cập nhật
+                    trạng thái, kết quả, số văn bản trả lời, hồ sơ, ghi chú; đính kèm tệp, chỉ xóa được tệp do mình
+                    đính kèm. Không vào sổ, không sửa phần đăng ký văn bản, không quản trị. Có tài khoản này thì
+                    văn bản mới phải trình (xem TRÌNH LÃNH ĐẠO ở mục 4).
+   - Văn thư      : xem toàn bộ sổ; vào sổ, nhập từ Excel, sửa văn bản, giao người xử lý, đính kèm và xóa tệp, trình lãnh
+                    đạo, duyệt đề nghị gia hạn, lập danh mục hồ sơ. Không xóa văn bản.
    - Cán bộ xử lý : xem và SỬA văn bản được giao (có tên mình trong mục "Đơn vị/người xử lý"):
                     sửa được mọi mục, trừ "Đơn vị/người xử lý" (việc giao do Văn thư / Quản trị
-                    viên); đính kèm tệp, chỉ xóa được tệp do mình đính kèm. Không vào sổ văn bản
+                    viên); đơn vị có tài khoản Lãnh đạo thì không sửa "Hạn xử lý", "Ý kiến chỉ đạo", cần
+                    thêm thời gian thì xin gia hạn; đính kèm tệp, chỉ xóa được tệp do mình đính kèm. Không vào sổ văn bản
                     mới, không xóa văn bản, không xem văn bản không giao cho mình. Mọi lần sửa đều
                     ghi vào Nhật ký hệ thống.
    Người nghỉ việc / chuyển công tác: Quản lý tài khoản → "Xem chi tiết" → tích "Khóa tài
@@ -349,6 +405,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    5 phút." Đăng nhập đúng thì bộ đếm trở về 0.
    Một máy nhập sai 20 lần (dù thử nhiều tên khác nhau) thì không đăng nhập được từ máy đó trong 5 phút;
    các máy khác không ảnh hưởng.
+   Đổi mật khẩu mà nhập sai mật khẩu hiện tại 5 lần liên tiếp thì tài khoản đó không đổi được mật khẩu trong 5 phút.
    Mỗi lần đăng nhập có hiệu lực 12 giờ.
 
 7. DỮ LIỆU & SAO LƯU
@@ -420,7 +477,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      trình ("Quản lý văn bản đến.exe", www\, data\, src\...) sang chỗ mới rồi chạy phần mềm ở đó.
      Chương trình tự dùng đường dẫn mới; biểu tượng ngoài màn hình, menu Start và "Tự chạy máy
      chủ khi bật máy" tự cập nhật theo. Không cần sửa gì thêm.
-   - CẬP NHẬT PHẦN MỀM (chỉ quản trị viên; văn thư, cán bộ không thấy):
+   - CẬP NHẬT PHẦN MỀM (chỉ quản trị viên; lãnh đạo, văn thư, cán bộ không thấy):
        + Máy chủ có Internet thì tự xem có phiên bản mới sau khi khởi động 1 phút, rồi 6 giờ một lần.
          Có bản mới: Trang chính hiện thông báo kèm nội dung thay đổi, bấm "Cập nhật ngay" hoặc "Để sau"
          (hiện lại ở lần mở phần mềm sau).
@@ -494,12 +551,12 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Rê chuột hoặc dùng phím Tab tới liên kết (menu, Giới thiệu, Liên hệ, tệp đính kèm...): trình duyệt không hiện đường dẫn ở góc
      dưới cửa sổ nữa, kể cả lúc đang giữ chuột; bấm vẫn mở bình thường.
      Nút "Vào sổ văn bản" nằm ở góc dưới bên phải, ngay trên chân trang, và luôn hiện
-     khi cuộn trang (cuộn tới cuối thì dừng trên chân trang, không che bảng); tài khoản cán bộ không có nút này.
+     khi cuộn trang (cuộn tới cuối thì dừng trên chân trang, không che bảng); tài khoản lãnh đạo, cán bộ không có nút này.
      Xuất Excel: Khác → Xuất danh sách Excel (nhóm Văn bản), mọi tài khoản đều dùng được; tệp
      xuất ra theo đúng bộ lọc đang chọn trên trang chính.
      Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ). Trang
      Giới thiệu và Liên hệ cũng có nút "Vào sổ văn bản" ở góc dưới bên phải, theo đúng quyền của tài khoản. Các
-     mục cần Trang chính (tài khoản, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Thống kê,
+     mục cần Trang chính (tài khoản, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Danh mục hồ sơ, Thống kê,
      Vào sổ văn bản) tự chuyển về Trang
      chính và mở đúng chức năng. Chưa đăng nhập thì chỗ menu Khác là nút "Đăng nhập".
    - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Liên hệ, Khác) luôn ở
@@ -541,7 +598,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Chọn màu, cỡ chữ… (xem trước ngay), rồi bấm "Lưu làm giao diện mặc định": toàn bộ phần mềm
      trên mọi máy, mọi tài khoản chuyển sang giao diện này (máy đang mở tự cập nhật trong khoảng
      1 phút). "Hủy" thì không đổi gì; "Giao diện gốc của phần mềm" đưa về giao diện ban đầu.
-     Sau đó Văn thư, Cán bộ xử lý vẫn tự chỉnh lại được cho tài khoản của mình bằng nút "Giao diện" ở chân trang
+     Sau đó Lãnh đạo, Văn thư, Cán bộ xử lý vẫn tự chỉnh lại được cho tài khoản của mình bằng nút "Giao diện" ở chân trang
      (cho tới lần Quản trị viên sửa giao diện mặc định tiếp theo).
    - Giữa chân trang có đồng hồ, cập nhật từng giây, dạng:
          Hôm nay là Chủ Nhật, ngày 06/12/2026 - Bây giờ là: 00:24:10 (GMT+7)

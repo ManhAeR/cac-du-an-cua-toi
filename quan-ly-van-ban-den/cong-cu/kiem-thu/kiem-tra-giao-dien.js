@@ -21,7 +21,7 @@ function lay(ten) {
 }
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'HAN', 'hanCua', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
@@ -223,6 +223,9 @@ async function chay(){
   data = [vb(3, { soKyHieu: 'n3/cv' }), vb(4, { soKyHieu: 'KHÁC' })];
   doiChieu(dongN, daVaoSo);
   kt('Nhập lại sau mất mạng: dòng thật ra đã vào sổ thì không nhập lần nữa', dongN[2].xong === true && !dongN[3].xong && !dongN[4].xong, dongN);
+  const dongP = [1, 2, 3].map(n => ({ v: { soDen: n }, loi: [], kq: '' })), chuaNhap = dangDo(dongP); let soGoi = 0;
+  const lanP = await chayNhap(dongP, nut, 'Đang nhập', async d => { soGoi++; if (d.v.soDen > 1) throw Object.assign(new Error('hết phiên'), { status: 401 }); return 'xong'; });
+  kt('Nhập Excel hết phiên đăng nhập: dừng ngay, không loại các dòng còn lại, mở lại vẫn còn bảng', lanP === 1 && soGoi === 2 && dongP.every(d => !d.loi.length) && !dongP[1].chuaRo && !chuaNhap && dangDo(dongP) && !dangDo(dongP.slice(0, 1)), [lanP, soGoi, dongP]);
   kt('Lịch sử: dấu ngoặc kép, & trong nội dung không làm ngắt dòng sai', chuLichSu('Trích yếu: "A" năm & B; Hạn xử lý: 2026-01-02') === 'Trích yếu: ' + esc('"A" năm & B') + '<br>Hạn xử lý: 02/01/2026', chuLichSu('Trích yếu: "A" năm & B; Hạn'));
   // --- Nhắc báo cáo, tệp mật ---
   kt('Ngày nhắc báo cáo: đọc, viết thành chữ', bang([tachNhac('15/3'), tachNhac('7'), tachNhac(''), chuNhac('bcThang', '25'), chuNhac('bcQuy', '15/3'), chuNhac('bc6Thang', '10/1'), chuNhac('bcNam', '15/12'), chuNhac('bcNam', '')],

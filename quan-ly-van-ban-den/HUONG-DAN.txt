@@ -304,8 +304,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Chọn tệp → xem trước: dòng lỗi (thiếu mục bắt buộc, ngày sai, số đến đã có hoặc lặp…) hiện
      chữ đỏ và không được nhập. Dòng trùng Số ký hiệu và Cơ quan ban hành với văn bản đã vào sổ hoặc với
      dòng khác trong tệp được nhắc "Có thể trùng…" (vẫn nhập được) để tránh nhập một tệp hai lần. Bấm "Nhập" để vào sổ các dòng hợp lệ (mỗi văn bản ghi Nhật ký).
-     MẤT KẾT NỐI GIỮA CHỪNG (áp dụng cả cho Nhập danh sách tài khoản): phần mềm dừng và báo còn bao nhiêu dòng chưa nhập. Khi
-     có mạng lại thì bấm "Nhập" (hoặc "Tạo") lần nữa, KHÔNG chọn lại tệp: phần mềm tự bỏ qua dòng đã vào sổ, chỉ nhập phần còn lại.
+     MẤT KẾT NỐI, HẾT PHIÊN ĐĂNG NHẬP GIỮA CHỪNG (cả với Nhập danh sách tài khoản): phần mềm dừng và báo còn bao nhiêu dòng chưa
+     nhập. Khi có mạng, đăng nhập lại xong thì mở lại phần nhập (bảng vẫn còn nếu chưa tải lại trang), bấm "Nhập" (hoặc "Tạo") lần nữa, KHÔNG chọn lại tệp: phần mềm tự bỏ qua dòng đã vào sổ, chỉ nhập phần còn lại.
      Nhập xong: Quản trị viên / Văn thư phải vào từng văn bản vừa nhập, bấm Sửa để cập nhật
      Đơn vị/người xử lý (đơn vị có tài khoản Lãnh đạo thì lãnh đạo giao) và Tệp đính kèm (nếu có). Mỗi lần vào trang chính, phần mềm báo số văn bản
      chưa có Đơn vị/người xử lý (không tính văn bản đã

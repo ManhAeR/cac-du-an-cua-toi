@@ -1297,10 +1297,12 @@ $('#fSetup').addEventListener('submit', async e => {
   catch(err) { $('#setupMsg').textContent = err.message; }
 });
 let chuForm = '';   // tài khoản đang nhập dở form lúc hết phiên
+let nguoiTruoc = '';
 async function enter(user){
   if ($('#dlgForm').open && user.username !== chuForm) $('#dlgForm').close();   // người khác đăng nhập: không thấy nội dung của người trước
   pwBatBuoc = pfBatBuoc = null; $('#dlgPw').classList.remove('bat-buoc');   // hết phiên lúc đang bắt đổi mật khẩu: không giữ sang lần đăng nhập này
-  me = user;
+  if (user.username !== nguoiTruoc) nhapDs = nhapTk = [];   // bảng nhập Excel dở của người trước
+  me = user; nguoiTruoc = user.username;
   // Tài khoản nhập theo danh sách Excel (mật khẩu mặc định): phải cập nhật thông tin và đổi mật khẩu trước khi vào phần mềm (máy chủ cũng chặn)
   // Lần đăng nhập đầu: cập nhật thông tin cá nhân rồi đặt mật khẩu mới (bắt buộc cả hai)
   if (me.doiMk && !(await capNhatTtBatBuoc() && await doiMkBatBuoc())) return;
@@ -1408,8 +1410,8 @@ $('#cnChon').addEventListener('change', e => {
 let gioVe = -1;
 setInterval(async () => {
   if (!me || document.hidden || document.querySelector('dialog[open]')) return;
-  let moi; try { moi = await api('GET', '/api/docs'); } catch { return; }
-  if (!me || document.querySelector('dialog[open]') || (gioVe === new Date().getHours() && JSON.stringify(moi) === JSON.stringify(data))) return;
+  const coLD = coLanhDao(); let moi; try { [moi] = await Promise.all([api('GET', '/api/docs'), loadNames()]); } catch { return; }   // kèm tài khoản: máy khác vừa thêm / khóa Lãnh đạo
+  if (!me || document.querySelector('dialog[open]') || (gioVe === new Date().getHours() && coLD === coLanhDao() && JSON.stringify(moi) === JSON.stringify(data))) return;
   const cu = new Set(data.map(r => r.id)), toi = me.username.toLowerCase();
   const them = moi.filter(r => !cu.has(r.id) && String(r.taoBoi || '').toLowerCase() !== toi);
   data = moi; render();
@@ -1968,7 +1970,7 @@ const WIDE = ['trichYeu','yKien'];
 // Hàng "Trạng thái | Ngày hoàn thành | Kết quả xử lý" mỗi trường 1 cột.
 const TWO = ['coQuan','nguoiXL'];
 async function openView(id){
-  let r; try { r = await api('GET', '/api/docs/' + id); } catch(e) { return toast(e.message, true); }
+  let r; try { [r] = await Promise.all([api('GET', '/api/docs/' + id), loadNames()]); } catch(e) { return toast(e.message, true); }   // kèm tài khoản: nút Gia hạn / Xin gia hạn, Trình tùy có Lãnh đạo hay không
   const dl = deadlineInfo(r);
   // Thứ tự: cảnh báo thời hạn xử lý → Tệp đính kèm → các trường thông tin
   $('#viewBody').innerHTML = (dl ? `<div class="full dl-alert dl-alert-${dl.lv}">${iconHtml(dl.st === 'overdue' ? 'alert-triangle' : 'alarm-clock')}<b>${dl.text}</b> · ${dl.ten}: ${fmt(r[dl.k])}</div>` : '')
@@ -3199,17 +3201,19 @@ const daVaoSo = v => data.find(r => r.soDen === v.soDen && String(r.nam) === v.n
 function doiChieu(ds, tim){
   ds.filter(d => d.chuaRo).forEach(d => { d.chuaRo = false; if (tim(d.v)) { d.xong = true; d.kq = 'Đã nhập ở lần trước'; } });
 }
-// Gửi lần lượt từng dòng (văn bản, tài khoản), trả về số dòng nhập được. Dòng sai (4xx) bị loại; mất mạng thì dừng,
+// Gửi lần lượt từng dòng (văn bản, tài khoản), trả về số dòng nhập được. Dòng sai (4xx) bị loại; mất mạng, hết phiên đăng nhập (401) thì dừng,
 // dòng đó và các dòng sau vẫn nhập tiếp được khi bấm lại
+// Lần nhập trước dừng giữa chừng: mở lại thì giữ nguyên bảng để nhập tiếp, khỏi chọn lại tệp (chọn lại dễ nhập trùng)
+const dangDo = ds => ds.some(d => !d.xong && !d.loi.length && d.kq);
 async function chayNhap(ds, btn, chu, gui){
   let ok = 0;
   for (const [i, d] of ds.entries()) {
     btn.textContent = `${chu} ${i + 1}/${ds.length}…`;
     try { d.kq = await gui(d); d.xong = true; ok++; }
     catch (e) {
-      if (e.status && e.status < 500) { d.loi = [e.message]; continue; }
+      if (e.status && e.status < 500 && e.status !== 401) { d.loi = [e.message]; continue; }
       d.kq = 'Chưa nhập được: ' + e.message;
-      if (!e.status) { d.chuaRo = true; break; }
+      if (!e.status || e.status === 401) { d.chuaRo = !e.status; break; }
     }
   }
   return ok;
@@ -3225,8 +3229,11 @@ function veNhap(){
   $('#nhapChay').textContent = hop ? `Nhập ${hop} văn bản` : 'Nhập';
 }
 function moNhap(){
-  nhapDs = []; $('#nhapTen').textContent = ''; $('#nhapXem').innerHTML = ''; $('#nhapTep').value = '';
-  $('#nhapChay').disabled = true; $('#nhapChay').textContent = 'Nhập';
+  if (dangDo(nhapDs)) veNhap();
+  else {
+    nhapDs = []; $('#nhapTen').textContent = ''; $('#nhapXem').innerHTML = ''; $('#nhapTep').value = '';
+    $('#nhapChay').disabled = true; $('#nhapChay').textContent = 'Nhập';
+  }
   $('#dlgNhap').showModal();
 }
 // xóa tệp đang giữ trước khi mở cửa sổ chọn: sửa tệp Excel rồi chọn lại đúng tệp đó thì trình duyệt mới báo "change"
@@ -3249,7 +3256,7 @@ $('#nhapChay').addEventListener('click', async () => {
   veNhap(); await reload();
   const loi = ds.filter(d => d.loi.length).length, con = ds.length - ok - loi;
   thongBao(`Đã nhập ${ok} văn bản vào sổ.` + (loi ? `\n${loi} văn bản không nhập được (xem cột "Kiểm tra" trong bảng).` : '')
-    + (con ? `\n${con} văn bản CHƯA nhập do mất kết nối hoặc máy chủ báo lỗi: khi dùng lại được thì bấm "Nhập" lần nữa, không cần chọn lại tệp.` : '')
+    + (con ? `\n${con} văn bản CHƯA nhập do mất kết nối, hết phiên đăng nhập hoặc máy chủ báo lỗi: khi dùng lại được thì mở lại "Nhập văn bản từ Excel", bấm "Nhập" lần nữa, không cần chọn lại tệp.` : '')
     + (ok ? coLanhDao() ? '\n\nCác văn bản này đã được trình lãnh đạo: lãnh đạo cho ý kiến và giao Đơn vị/người xử lý.\nCó Tệp đính kèm thì mở từng văn bản, bấm Sửa để thêm.' : '\n\nViệc tiếp theo: Quản trị viên / Văn thư vào từng văn bản vừa nhập, bấm Sửa để cập nhật Đơn vị/người xử lý và Tệp đính kèm (nếu có).'
       + '\nLọc nhanh các văn bản này: ô Trạng thái → "Chưa có người xử lý".' : ''), loi || con ? 'loi' : 'ok', 'Nhập từ Excel');
 });
@@ -3363,8 +3370,11 @@ function veNhapTk(){
   $('#nhapTkChay').textContent = hop ? `Tạo ${hop} tài khoản` : 'Tạo tài khoản';
 }
 $('#btnNhapTk').addEventListener('click', () => {
-  nhapTk = []; $('#nhapTkTen').textContent = ''; $('#nhapTkXem').innerHTML = ''; $('#nhapTkTep').value = '';
-  $('#nhapTkChay').disabled = true; $('#nhapTkChay').textContent = 'Tạo tài khoản';
+  if (dangDo(nhapTk)) veNhapTk();
+  else {
+    nhapTk = []; $('#nhapTkTen').textContent = ''; $('#nhapTkXem').innerHTML = ''; $('#nhapTkTep').value = '';
+    $('#nhapTkChay').disabled = true; $('#nhapTkChay').textContent = 'Tạo tài khoản';
+  }
   $('#dlgNhapTk').showModal();
 });
 $('#nhapTkMau').addEventListener('click', () => taiTepMau(MAU_TK, [MAU_TK_VD], 'Tài khoản', 'mau-nhap-tai-khoan.xlsx'));
@@ -3388,7 +3398,7 @@ $('#nhapTkChay').addEventListener('click', async () => {
   const loi = ds.filter(d => d.loi.length).length, con = ds.length - ok - loi;
   thongBao(dam(`Đã tạo **${ok}** tài khoản (mật khẩu ban đầu: **${NHAP_TK_MK}**).`
     + (loi ? `\n${loi} tài khoản không tạo được (xem cột "Kiểm tra" trong bảng).` : '')
-    + (con ? `\n${con} tài khoản CHƯA tạo do mất kết nối hoặc máy chủ báo lỗi: khi dùng lại được thì bấm "Tạo" lần nữa, không cần chọn lại tệp.` : '')
+    + (con ? `\n${con} tài khoản CHƯA tạo do mất kết nối, hết phiên đăng nhập hoặc máy chủ báo lỗi: khi dùng lại được thì mở lại "Nhập danh sách từ Excel", bấm "Tạo" lần nữa, không cần chọn lại tệp.` : '')
     + (ok ? '\n\nCác tài khoản vừa tạo đều có vai trò **Cán bộ xử lý**. **Quản trị viên** hãy vào **Quản lý tài khoản**, bấm vào từng tài khoản để **cập nhật lại thông tin và vai trò** (VD: Văn thư, Lãnh đạo) cho đúng.'
       + '\nLần đăng nhập đầu tiên, người dùng **bắt buộc cập nhật thông tin cá nhân** và **đặt mật khẩu mới** mới dùng được phần mềm.' : '')), loi || con ? 'loi' : 'ok', 'Nhập tài khoản từ Excel');
 });

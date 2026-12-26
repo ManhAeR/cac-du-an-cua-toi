@@ -50,7 +50,8 @@ git push -q origin main; if ($LASTEXITCODE) { Dung 'push không thành công (đ
 
 Buoc 'Đăng lên GitHub'
 $gc = Join-Path $ra 'ghi-chu.txt'; [IO.File]::WriteAllText($gc, $GhiChu)
-gh release create "qlvb-v$pb" $zip --target (git rev-parse HEAD) --title "Quản lý văn bản đến $pb" --notes-file $gc; if ($LASTEXITCODE) { Dung 'không đăng được gói' }
+# --latest=false: nhãn Latest của kho dành cho trang chung tat-ca-phan-mem
+gh release create "qlvb-v$pb" $zip --latest=false --target (git rev-parse HEAD) --title "Quản lý văn bản đến $pb" --notes-file $gc; if ($LASTEXITCODE) { Dung 'không đăng được gói' }
 cmd /c 'gh release view qlvb-moi-nhat >nul 2>&1'
 if ($LASTEXITCODE) { gh release create qlvb-moi-nhat --latest=false --title 'Quản lý văn bản đến – thông tin bản mới nhất' --notes 'Phần mềm tự đọc tệp phien-ban.json ở đây để biết có bản mới. Tải phần mềm ở các bản qlvb-v….' }
 $co = "$ra\quan-ly-van-ban-den-moi-nhat.zip"; Copy-Item -LiteralPath $zip $co

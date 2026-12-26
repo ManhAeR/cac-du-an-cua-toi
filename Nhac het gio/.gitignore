@@ -1,6 +1,6 @@
 build/
 NhacHetGio.exe
-*.cu
+*.cu*
 *.moi
 trang-thai.ini
 /gio-lam.ini

@@ -193,6 +193,17 @@ static class Test
             PhaiLoi(() => CapNhat.DocThongTin("<html>", cong), "khong phai JSON");
         }
         Bang(CapNhat.PhienBan, File.ReadAllLines(args[1])[0].Split(' ')[0], "phien-ban.txt khop so trong file exe");
+        // Bản cũ còn bị giữ (đang chạy) thì chọn tên khác thay vì báo lỗi
+        string tam = Path.Combine(Path.GetTempPath(), "nhg-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tam);
+        string exe = Path.Combine(tam, "a.exe");
+        File.WriteAllText(exe + ".cu", "");
+        Bang(exe + ".cu", CapNhat.ChonTenCu(exe), "xoa duoc ban cu thi dung lai ten do");
+        File.WriteAllText(exe + ".cu", "");
+        File.SetAttributes(exe + ".cu", FileAttributes.ReadOnly); // khi xoa cung bao UnauthorizedAccessException
+        Bang(exe + ".cu1", CapNhat.ChonTenCu(exe), "khong xoa duoc ban cu thi dung ten khac");
+        File.SetAttributes(exe + ".cu", FileAttributes.Normal);
+        Directory.Delete(tam, true);
         Bang(true, CapNhat.MoiHon("1.10.0", "1.9.0"), "1.10 moi hon 1.9");
         Bang(false, CapNhat.MoiHon("1.1.0", "1.1.0"), "cung phien ban");
 

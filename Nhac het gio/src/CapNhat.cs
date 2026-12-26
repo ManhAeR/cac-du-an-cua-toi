@@ -18,7 +18,6 @@ static class CapNhat
     const int ToiDa = 20 * 1024 * 1024;
 
     static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
-    static string ExeCu { get { return Exe + ".cu"; } }
     static string ExeMoi { get { return Exe + ".moi"; } }
     public static string PhienBan { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
 
@@ -84,12 +83,23 @@ static class CapNhat
         }
     }
 
+    // Tên để cất bản cũ. File .cu của lần trước có thể còn đang chạy, không xóa được, khi đó dùng .cu1, .cu2...
+    public static string ChonTenCu(string exe)
+    {
+        for (int i = 0; ; i++)
+        {
+            string ten = exe + ".cu" + (i == 0 ? "" : i.ToString());
+            try { File.Delete(ten); return ten; }
+            catch (IOException) { if (i == 9) throw; }
+            catch (UnauthorizedAccessException) { if (i == 9) throw; }
+        }
+    }
+
     // Đổi file rồi chạy bản mới. Trả về false nếu bản mới không chạy được; khi đó bản cũ đã được đặt lại.
     public static bool ThayVaChay(string thamSo)
     {
-        File.Delete(ExeCu);
-        string exe = Exe;
-        File.Move(exe, ExeCu); // Windows cho đổi tên file .exe đang chạy
+        string exe = Exe, cu = ChonTenCu(exe);
+        File.Move(exe, cu); // Windows cho đổi tên file .exe đang chạy
         try
         {
             File.Move(ExeMoi, exe);
@@ -99,14 +109,18 @@ static class CapNhat
         catch (System.ComponentModel.Win32Exception) { }
         catch (IOException) { }
         File.Delete(exe);
-        File.Move(ExeCu, exe);
+        File.Move(cu, exe);
         return false;
     }
 
     public static void DonBanCu()
     {
-        try { File.Delete(ExeCu); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        foreach (string f in Directory.GetFiles(Path.GetDirectoryName(Exe), Path.GetFileName(Exe) + ".*"))
+        {
+            if (f != ExeMoi && !f.StartsWith(Exe + ".cu", StringComparison.OrdinalIgnoreCase)) continue;
+            try { File.Delete(f); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 }

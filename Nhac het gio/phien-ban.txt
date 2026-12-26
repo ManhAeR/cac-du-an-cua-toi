@@ -1,4 +1,7 @@
-﻿1.0.3 - 26/12/2026
+﻿1.0.4 - 26/12/2026
+- Sửa lỗi "access is denied" khi cập nhật lúc file bản cũ còn đang được dùng
+
+1.0.3 - 26/12/2026
 - Icon phần mềm mới và icon trong menu khay, các cửa sổ
 - Sắp xếp lại menu khay; "Không nhắc hôm nay" chuyển vào cửa sổ Đặt thời gian nghỉ
 - Thêm hướng dẫn sử dụng trong cửa sổ Giới thiệu & Hướng dẫn

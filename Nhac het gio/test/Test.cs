@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Windows.Forms;
 
 static class Test
 {
@@ -43,10 +47,374 @@ static class Test
         return "{\"noiDung\":\"" + Convert.ToBase64String(nd) + "\",\"chuKy\":\"" + Convert.ToBase64String(khoa.SignData(nd, "SHA256")) + "\"}";
     }
 
+    // 28/12/2026 là thứ Hai, tan làm 17:00
+    static Man Hien(LichLam lich, string gio, TrangThai tt = null, bool nhac = false, bool toanManHinh = false, bool ban = false)
+    {
+        return GiaiTri.Chon(G("2026-12-28 " + gio), lich, tt ?? new TrangThai(), nhac, toanManHinh, ban);
+    }
+
+    static void ThuGiaiTri(LichLam lich)
+    {
+        const Man ca = Man.LinhVat | Man.DongChu;
+        Bang(Man.LinhVat, Hien(lich, "09:10:00"), "ngay lam: co linh vat");
+        Bang(Man.Khong, Hien(lich, "17:00:00"), "het gio: linh vat nghi");
+        Bang(Man.Khong, GiaiTri.Chon(G("2026-12-27 09:10:00"), lich, new TrangThai(), false, false, false), "chu nhat: khong hien gi");
+        Bang(Man.Khong, Hien(lich, "09:10:00", new TrangThai { AnLinhVat = G("2026-12-28 00:00:00") }), "da an linh vat hom nay");
+        Bang(Man.LinhVat, Hien(lich, "09:10:00", new TrangThai { AnLinhVat = G("2026-12-27 00:00:00") }), "an hom qua thi hom nay hien lai");
+
+        foreach (string g in new[] { "12:00:00", "13:00:00", "14:00:00", "15:00:00", "15:00:14" }) Bang(ca, Hien(lich, g), "dong chu luc " + g);
+        foreach (string g in new[] { "11:00:00", "11:59:59", "12:00:15", "15:00:15", "16:00:00", "16:30:00" }) Bang(Man.LinhVat, Hien(lich, g), "khong co dong chu luc " + g);
+        // Không giây nào trong ngày vừa có dòng chữ vừa tới lần nhắc
+        int trung = 0;
+        for (DateTime g = G("2026-12-28 00:00:00"); g.Day == 28; g = g.AddSeconds(1))
+            if ((GiaiTri.Chon(g, lich, new TrangThai(), false, false, false) & Man.DongChu) != 0 && lich.Xet(g, new TrangThai()) != LoaiBao.Khong) trung++;
+        Bang(0, trung, "dong chu khong trung lan nhac nao");
+
+        Bang(Man.Khong, Hien(lich, "15:00:00", nhac: true, ban: true), "dang nhac thi moi thu an");
+        Bang(Man.Khong, Hien(lich, "15:00:00", toanManHinh: true, ban: true), "toan man hinh thi moi thu an");
+        Bang(Man.PhaoHoa, Hien(lich, "17:00:20", ban: true), "tat xong thi ban phao hoa");
+        Bang(Man.PhaoHoa, Hien(lich, "15:00:00", ban: true), "phao hoa thay cho dong chu va linh vat");
+
+        Bang(TamTrang.BuonNgu, GiaiTri.Xet(G("2026-12-28 08:00:00"), TimeSpan.FromHours(9)), "sang: buon ngu");
+        Bang(TamTrang.DoiBung, GiaiTri.Xet(G("2026-12-28 11:30:00"), TimeSpan.FromHours(5.5)), "trua: doi bung");
+        Bang(TamTrang.BinhThuong, GiaiTri.Xet(G("2026-12-28 13:30:00"), TimeSpan.FromHours(3.5)), "dau gio chieu");
+        Bang(TamTrang.HaoHung, GiaiTri.Xet(G("2026-12-28 15:00:00"), TimeSpan.FromHours(2)), "con 2 tieng");
+        Bang(TamTrang.PhanKhich, GiaiTri.Xet(G("2026-12-28 16:30:00"), TimeSpan.FromMinutes(30)), "con 30 phut");
+        Bang(TamTrang.PhanKhich, GiaiTri.Xet(G("2026-12-28 11:45:00"), TimeSpan.FromMinutes(15)), "lam nua ngay: sap ve quan trong hon doi bung");
+
+        var man = new Rectangle(0, 0, 1920, 1040);
+        var co = new Size(190, 200);
+        Bang(new Point(500, 300), GiaiTri.Kep(new Point(500, 300), co, man), "vi tri hop le giu nguyen");
+        Bang(new Point(1730, 840), GiaiTri.Kep(new Point(5000, 3000), co, man), "rut man hinh phu: keo ve trong man hinh");
+        Bang(new Point(0, 0), GiaiTri.Kep(new Point(-900, -50), co, man), "khong lot ra mep trai va tren");
+
+        // Cài đặt: file của bản cũ chưa có ba mục này thì coi như bật
+        string[] cu = { "KetThuc=17:00", "NgayLam=2,3,4,5,6" };
+        LichLam l = LichLam.Doc(cu);
+        Bang(true, l.LinhVat && l.DongChu && l.PhaoHoa, "file cu: bat san ca ba");
+        Bang(true, lich.LinhVat && lich.DongChu && lich.PhaoHoa, "file mac dinh: bat san ca ba");
+        l = LichLam.Doc(new[] { cu[0], cu[1], "LinhVat=0", "DongChu=0", "PhaoHoa=0" });
+        Bang(Man.Khong, Hien(l, "15:00:00", ban: true), "tat ca ba thi khong hien gi");
+        l = LichLam.Doc(new[] { cu[0], cu[1], "LinhVat=0" });
+        Bang(Man.DongChu, Hien(l, "15:00:00"), "tat rieng linh vat van con dong chu");
+        PhaiLoi(delegate { LichLam.Doc(new[] { cu[0], cu[1], "PhaoHoa=co" }); }, "PhaoHoa sai gia tri");
+
+        // Trạng thái: nhớ chỗ đặt linh vật (màn hình bên trái có tọa độ âm) và ngày đã ẩn
+        TrangThai tt = TrangThai.Doc(new TrangThai { ViTri = new Point(-1200, 35), AnLinhVat = G("2026-12-28 00:00:00") }.Ghi());
+        Bang(new Point(-1200, 35), tt.ViTri, "nho vi tri linh vat");
+        Bang(G("2026-12-28 00:00:00"), tt.AnLinhVat, "nho ngay an linh vat");
+        Bang(null, TrangThai.Doc(new TrangThai().Ghi()).ViTri, "chua keo thi khong co vi tri");
+        Bang(null, TrangThai.Doc(new[] { "ViTri=abc,1", "ViTri=5" }).ViTri, "vi tri hong thi bo qua");
+    }
+
+    static string Cau(LoaiBao loai, TrangThai tt, bool maiNghi = false) { return Slogan.Lay(loai, 30, maiNghi, tt); }
+
+    static void ThuSlogan()
+    {
+        foreach (LoaiBao loai in new[] { LoaiBao.Truoc60, LoaiBao.HetGio })
+        {
+            var tt = new TrangThai();
+            var daHien = new HashSet<string>();
+            string dau = Cau(loai, tt);
+            daHien.Add(dau);
+            for (int i = 1; i < 20; i++)
+            {
+                tt = TrangThai.Doc(tt.Ghi()); // tắt mở phần mềm giữa hai lần nhắc
+                daHien.Add(Cau(loai, tt));
+            }
+            Bang(20, daHien.Count, loai + ": 20 lan nhac la 20 cau khac nhau, ke ca khi mo lai phan mem");
+            Bang(dau, Cau(loai, tt), loai + ": het 20 cau thi quay lai cau dau");
+        }
+
+        // Nhắc trước 60 và 30 phút dùng chung một danh sách; hết giờ có danh sách riêng
+        var chung = new TrangThai { SloganTruoc = 0, SloganHetGio = 0 };
+        Bang("Còn 30 phút nữa để giả vờ bận rộn!", Cau(LoaiBao.Truoc60, chung), "cau dau danh sach nhac truoc");
+        Bang("Nhanh tay Ctrl+S kẻo mất hết công sức cả ngày!", Cau(LoaiBao.Truoc30, chung), "nhac 30 phut lay cau ke tiep");
+        Bang("Tan làm thôi! Ai ở lại nhớ tắt đèn.", Cau(LoaiBao.HetGio, chung), "het gio khong lam nhay danh sach nhac truoc");
+
+        // Số phút là số thật, không còn chỗ trống nào
+        int coPhut = 0, conCho = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            string c = Slogan.Lay(LoaiBao.Truoc30, 12, false, new TrangThai { SloganTruoc = i });
+            if (c.Contains("12 phút")) coPhut++;
+            if (c.Contains("…")) conCho++;
+        }
+        Bang(8, coPhut, "tam cau co so phut");
+        Bang(0, conCho, "khong con cho trong");
+
+        // Hôm sau nghỉ: bỏ qua đúng ba câu nói về ngày mai
+        var nghi = new TrangThai { SloganHetGio = 0 };
+        var lan = new HashSet<string>();
+        for (int i = 0; i < 17; i++) lan.Add(Cau(LoaiBao.HetGio, nghi, true));
+        Bang(17, lan.Count, "hom sau nghi: 17 cau khac nhau");
+        foreach (string c in lan) Bang(false, c.Contains(" mai"), "hom sau nghi khong hen mai: " + c);
+        Bang("Tan làm thôi! Ai ở lại nhớ tắt đèn.", Cau(LoaiBao.HetGio, nghi, true), "bo qua cau cuoi roi quay lai cau dau");
+
+        Bang(null, TrangThai.Doc(new[] { "SloganTruoc=-3", "SloganHetGio=abc" }).SloganTruoc, "vi tri cau hong thi chon lai tu dau");
+        Bang("Nhanh tay Ctrl+S kẻo mất hết công sức cả ngày!", Cau(LoaiBao.Truoc60, new TrangThai { SloganTruoc = 21 }), "vi tri vuot danh sach thi vong lai");
+    }
+
+    // Cửa sổ đặt giờ mở lúc vừa chạy phần mềm, chưa có giờ mạng nên chưa biết hôm nay là ngày nào
+    static void ThuCuaSoDatGio(LichLam lich)
+    {
+        DateTime nay = G("2026-12-28 09:00:00");
+        using (var c = new CuaSoDatGio(lich, new TrangThai { RiengHomNay = G("2026-12-28 19:30:00") }, null, false))
+        {
+            c.DatBayGio(nay);
+            Bang("True 19:30:00", c.ChiHomNay + " " + c.TanLam, "co gio mang thi hien lai Chi hom nay va gio rieng");
+            foreach (Control x in c.Controls) if (x.Text == "Mọi ngày làm việc") ((RadioButton)x).Checked = true;
+            c.DatBayGio(nay.AddSeconds(1));
+            Bang("False 17:00:00", c.ChiHomNay + " " + c.TanLam, "nguoi dung da doi thi nhip sau khong dat lai");
+        }
+        using (var c = new CuaSoDatGio(lich, new TrangThai { KhongNhac = nay.Date }, null, false))
+        {
+            c.DatBayGio(nay);
+            Bang(true, c.KhongNhac, "co gio mang thi hien lai Khong nhac hom nay");
+        }
+        using (var c = new CuaSoDatGio(lich, new TrangThai { RiengHomNay = G("2026-12-28 19:30:00") }, null, false))
+        {
+            c.Controls.OfType<OGio>().First().Text = "18:00";
+            c.DatBayGio(nay);
+            Bang("False 18:00:00", c.ChiHomNay + " " + c.TanLam, "dang go gio moi thi gio mang ve khong ghi de");
+        }
+        using (var c = new CuaSoDatGio(lich, new TrangThai { RiengHomNay = G("2026-12-27 19:30:00"), KhongNhac = G("2026-12-27 00:00:00") }, null, false))
+        {
+            c.DatBayGio(nay);
+            Bang("False False 17:00:00", c.ChiHomNay + " " + c.KhongNhac + " " + c.TanLam, "lua chon cua hom qua khong con hieu luc");
+        }
+        using (var c = new CuaSoDatGio(lich, new TrangThai { RiengHomNay = G("2026-12-28 19:30:00") }, nay, false))
+            Bang("True 19:30:00", c.ChiHomNay + " " + c.TanLam, "mo khi da co gio mang");
+    }
+
+    static void ThuGiaoDien()
+    {
+        Bang(false, TrangThai.Doc(new[] { "HomNay=26/12/2026 17:00" }).DaDatTuChay, "file cu chua co dau da dat tu chay");
+        Bang(true, TrangThai.Doc(new TrangThai { DaDatTuChay = true }.Ghi()).DaDatTuChay, "nho la da dat tu chay");
+        Bang(false, TrangThai.Doc(new TrangThai().Ghi()).DaDatTuChay, "chua dat thi ghi ra doc lai van la chua");
+        foreach (string s in new[] { "17:30", "17h30", "1730", " 17:30 " }) Bang("17:30:00", "" + OGio.Doc(s), "go gio kieu " + s);
+        Bang("07:30:00", "" + OGio.Doc("730"), "go 730");
+        Bang("17:00:00", "" + OGio.Doc("17"), "chi go so gio");
+        Bang("01:00:00 23:29:00", OGio.Doc("1:00") + " " + OGio.Doc("23:29"), "hai dau khoang cho phep");
+        foreach (string s in new[] { "", "abc", "17:3", "17:60", "24:00", "0:59", "23:30", "17:300" }) Bang("", "" + OGio.Doc(s), "gio khong hop le: " + s);
+        Bang("17:15:00 16:45:00", OGio.Buoc(new TimeSpan(17, 0, 0), 1) + " " + OGio.Buoc(new TimeSpan(17, 0, 0), -1), "nut + va - tu gio chan");
+        Bang("17:15:00 17:00:00", OGio.Buoc(new TimeSpan(17, 7, 0), 1) + " " + OGio.Buoc(new TimeSpan(17, 7, 0), -1), "nut + va - tu gio le");
+        Bang("23:29:00 01:00:00", OGio.Buoc(new TimeSpan(23, 20, 0), 1) + " " + OGio.Buoc(new TimeSpan(1, 0, 0), -1), "nut + va - dung o hai dau");
+
+        // Câu nào cũng phải nằm gọn trong bong bóng của linh vật
+        int dem = 0;
+        foreach (LoaiBao loai in new[] { LoaiBao.Truoc60, LoaiBao.HetGio })
+        {
+            var tt = new TrangThai();
+            for (int i = 0; i < 20; i++, dem++)
+            {
+                string cau = Slogan.Lay(loai, 60, false, tt);
+                using (var c = new LinhVatNoi(cau, TamTrang.PhanKhich))
+                using (var p = c.HinhChu())
+                    Bang(true, LinhVatNoi.VungChu.Contains(p.GetBounds()), "vua bong bong: " + cau);
+            }
+        }
+        Bang(40, dem, "du 40 cau");
+    }
+
+    static string Dong(IEnumerable<NgayNghi> ds) { return string.Join("|", ds.Select(n => n.Tu.ToString("dd/MM/yyyy") + "-" + n.Den.ToString("dd/MM/yyyy") + " " + n.Ten)); }
+
+    static void ThuNgayNghi(string[] ini)
+    {
+        LichLam lich = LichLam.Doc(ini);
+        List<NgayNghi> ds = NgayNghi.DocFile(ini);
+        Bang(7, ds.Count, "bay ky nghi nam 2027");
+        Bang(true, ds.All(n => n.Tu.Year == 2027), "khong con nam 2026");
+        // Số ngày nghỉ liền theo Thông báo 11483/TB-BNV và thông báo của các tỉnh
+        Bang("3,7,3,4,1,4,1", string.Join(",", ds.Select(n => lich.SoNgayNghiLien(n))), "so ngay nghi lien");
+
+        string[] f = { "KetThuc=16:30 ; gio", "Nghi=24/11/2026 ; cu", "; ghi chu", "Nghi=20/06/2027 ; Ky niem co quan", "NgayLam=2,3" };
+        Bang("01/01/2027-01/01/2027 A|20/06/2027-22/06/2027 B; C", Dong(NgayNghi.DocFile(NgayNghi.GhiFile(f, new List<NgayNghi> {
+            NgayNghi.Doc("20/06/2027-22/06/2027", "B; C"), NgayNghi.Doc("01/01/2027", "A") }))), "ghi roi doc lai, xep theo ngay");
+        Bang("KetThuc=16:30 ; gio|; ghi chu|NgayLam=2,3", string.Join("|", NgayNghi.GhiFile(f, new List<NgayNghi>())), "ghi ngay nghi giu nguyen cac muc khac");
+        Bang(1, NgayNghi.DocFile(NgayNghi.GhiFile(new[] { "KetThuc=17:00" }, ds.Take(1).ToList())).Count, "file chua co dong nao thi them");
+
+        // Máy đang dùng bản cũ: bỏ năm 2026, thay ngày lễ cũ bằng lịch mới, giữ ngày người dùng tự thêm
+        string[] cu = { "KetThuc=16:30", "NgayLam=2,3,4,5,6", "Nghi=24/11/2026 ; Van hoa", "Nghi=30/04/2027 ; x", "Nghi=03/05/2027 ; bu", "Nghi=20/06/2027 ; Ky niem co quan" };
+        DateTime nay = G("2026-12-26 00:00:00");
+        string[] moi = NgayNghi.Gop(cu, ini, nay);
+        Bang(Dong(ds.Concat(new[] { NgayNghi.Doc("20/06/2027", "Ky niem co quan") }).OrderBy(n => n.Tu)), Dong(NgayNghi.DocFile(moi)), "gop lich moi");
+        Bang("16:30:00", LichLam.Doc(moi).KetThuc.ToString(), "gop khong doi gio tan lam");
+        Bang(string.Join("|", moi), string.Join("|", NgayNghi.Gop(moi, ini, nay)), "gop hai lan nhu mot");
+        string[] sapToi = { cu[0], cu[1], "Nghi=24/11/2026 ; Van hoa", "Nghi=31/12/2026 ; Nghi rieng" };
+        Bang("31/12/2026-31/12/2026 Nghi rieng|" + Dong(ds), Dong(NgayNghi.DocFile(NgayNghi.Gop(sapToi, ini, nay))), "ngay nghi rieng con sap toi trong nam 2026 thi giu");
+        try { NgayNghi.DocFile(new[] { "Nghi=31/02/2027 ; sai" }); Bang(true, false, "ngay sai phai bao loi"); }
+        catch (FormatException e) { Bang(true, e.Message.Contains("Nghi=31/02/2027"), "bao loi neu ro dong nao sai"); }
+        Bang("1.0.5", TrangThai.Doc(new TrangThai { BanDaChay = "1.0.5" }.Ghi()).BanDaChay, "nho ban da chay");
+        Bang("", TrangThai.Doc(new string[0]).BanDaChay, "file cu chua ghi ban nao");
+        Bang(2027, TrangThai.Doc(new TrangThai { LichNghi = 2027 }.Ghi()).LichNghi, "nho da gop lich nam nao");
+
+        using (var c = new CuaSoNgayNghi(ds, lich))
+        {
+            c.Them("Hop", G("2027-03-01 00:00:00"), G("2027-03-02 00:00:00"));
+            Bang(8, c.DanhSach.Count, "them mot ngay nghi");
+            c.Xoa(c.DanhSach.FindIndex(n => n.Ten == "Hop"));
+            Bang(Dong(ds), Dong(c.DanhSach), "xoa dung ngay vua them");
+
+            Bang("True 7", c.ChotDangNhap() + " " + c.DanhSach.Count, "o ten trong thi luu nhu cu");
+            c.Controls.OfType<TextBox>().First().Text = "Quen bam Them";
+            Bang("True 8", c.ChotDangNhap() + " " + c.DanhSach.Count, "bam Luu khi chua bam Them van giu ngay vua nhap");
+            Bang("True 8", c.ChotDangNhap() + " " + c.DanhSach.Count, "khong them hai lan");
+        }
+
+        // Nhập nhiều ngày liên tiếp: "Đến hết ngày" đi theo "Từ ngày", trừ khi đã tự chọn ngày cuối
+        using (var c = new CuaSoNgayNghi(ds, lich))
+        {
+            DateTimePicker[] o = c.Controls.OfType<DateTimePicker>().ToArray();
+            DateTime homNay = o[0].Value.Date;
+            o[0].Value = G("2028-06-18 00:00:00");
+            Bang("True 8", c.ChotDangNhap() + " " + c.DanhSach.Count, "chon ngay, de trong ten, bam Luu van giu");
+            Bang("True 8", c.ChotDangNhap() + " " + c.DanhSach.Count, "ngay da them roi thi khong them nua");
+            o[0].Value = G("2028-03-05 00:00:00");
+            Bang(G("2028-03-05 00:00:00"), o[1].Value.Date, "chon ngay dau som hon lan truoc: ngay cuoi di theo");
+            o[1].Value = G("2028-03-07 00:00:00");
+            o[0].Value = G("2028-03-04 00:00:00");
+            Bang(G("2028-03-07 00:00:00"), o[1].Value.Date, "da tu chon ngay cuoi thi giu");
+            o[0].Value = G("2028-03-09 00:00:00");
+            Bang(G("2028-03-09 00:00:00"), o[1].Value.Date, "ngay cuoi khong dung truoc ngay dau");
+            Bang("True 9", c.ChotDangNhap() + " " + c.DanhSach.Count, "them lan hai");
+        }
+        using (var c = new CuaSoNgayNghi(ds, lich))
+        {
+            DateTimePicker o = c.Controls.OfType<DateTimePicker>().First();
+            DateTime cu2 = o.Value;
+            o.Value = cu2.AddDays(3);
+            o.Value = cu2;
+            Bang("True 7", c.ChotDangNhap() + " " + c.DanhSach.Count, "doi ngay roi doi lai nhu cu thi khong them");
+        }
+    }
+
+    // Màn hình thấp hoặc hẹp thì cả cửa sổ thu nhỏ theo, không mất nút, không cắt chữ
+    static void ThuVuaManHinh(string[] ini, LichLam lich)
+    {
+        float tile = Hinh.TiLe;
+        var cacCuaSo = new Dictionary<string, Func<CuaSoVua>>
+        {
+            { "dat gio", () => new CuaSoDatGio(lich, new TrangThai(), G("2026-12-28 09:00:00"), true) },
+            { "ngay nghi", () => new CuaSoNgayNghi(NgayNghi.DocFile(ini), lich) },
+            { "gioi thieu", () => new CuaSoGioiThieu("time.google.com, lúc 09:00:00 28/12/2026", new[] { "1.0.5" }) },
+            { "nhac", () => new CuaSoBao("CÒN 30 PHÚT LÀ HẾT GIỜ LÀM VIỆC", "thử", true) }
+        };
+        // Vùng làm việc tính ở tỉ lệ 100%: 1920x1080; 1366x768 phóng 125%; 1920x1080 phóng 200%; 800x600; màn hình dọc hẹp; nhỏ hơn mọi cửa sổ
+        foreach (Size co in new[] { new Size(1920, 1032), new Size(1093, 566), new Size(960, 492), new Size(800, 552), new Size(540, 900), new Size(500, 380) })
+            foreach (KeyValuePair<string, Func<CuaSoVua>> k in cacCuaSo)
+                using (CuaSoVua c = k.Value())
+                {
+                    string ten = k.Key + " o " + co.Width + "x" + co.Height + ": ";
+                    Size goc = c.Size;
+                    var vung = new Size((int)(co.Width * tile), (int)(co.Height * tile));
+                    bool vua = goc.Width <= vung.Width && goc.Height <= vung.Height;
+                    c.ThuVua(vung);
+                    Bang(true, c.Width <= vung.Width && c.Height <= vung.Height, ten + "nam gon, " + c.Size);
+                    if (vua) Bang(goc + " 1", c.Size + " " + c.Thu, ten + "du cho thi giu nguyen co");
+                    else Bang(true, c.Height >= vung.Height - 4 || c.Width >= vung.Width - 4, ten + "khong nho qua muc can, " + c.Size);
+                    foreach (Control x in c.Controls)
+                    {
+                        Bang(true, c.ClientRectangle.Contains(x.Bounds), ten + "khong bi cat: " + x.GetType().Name + " " + x.Text);
+                        if (!(x is Label) || x.Text == "") continue;
+                        Size chu = TextRenderer.MeasureText(x.Text, x.Font, new Size(x.Width, 0), TextFormatFlags.WordBreak);
+                        Bang(true, chu.Height <= x.Height + 2, ten + "du cho cho chu: " + x.Text + " " + chu + " " + x.Size);
+                    }
+                    foreach (ListView b in c.Controls.OfType<ListView>())
+                        Bang(true, b.Columns.Cast<ColumnHeader>().Sum(h => h.Width) <= b.Width, ten + "cot nam trong bang");
+                }
+    }
+
+    // Ghi dở thì file cũ phải còn nguyên
+    static void ThuGhiTep()
+    {
+        string f = Path.Combine(Path.GetTempPath(), "nhac-het-gio-" + Guid.NewGuid() + ".ini"), tam = f + ".tam";
+        try
+        {
+            LichLam.GhiTep(f, new[] { "KetThuc=16:30" });
+            LichLam.GhiTep(f, new[] { "KetThuc=17:15 ; giờ" });
+            Bang("KetThuc=17:15 ; giờ False", File.ReadAllLines(f)[0] + " " + File.Exists(tam), "ghi moi, ghi de, khong de lai file tam");
+            Directory.CreateDirectory(tam); // không ghi được file tạm
+            try { LichLam.GhiTep(f, new[] { "" }); Bang(true, false, "phai bao loi khi khong ghi duoc"); }
+            catch (UnauthorizedAccessException) { }
+            Bang("KetThuc=17:15 ; giờ", File.ReadAllLines(f)[0], "ghi loi thi file cu con nguyen");
+        }
+        finally { File.Delete(f); if (Directory.Exists(tam)) Directory.Delete(tam); }
+    }
+
+    class VeHong : CuaSoDong
+    {
+        public VeHong() : base(new Rectangle(0, 0, 10, 10)) { }
+        protected override void Ve(float giay) { throw new OutOfMemoryException(); }
+    }
+
+    static void Goi(object c, string ham, MouseButtons nut)
+    {
+        c.GetType().GetMethod(ham, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .Invoke(c, new object[] { new MouseEventArgs(nut, 1, 5, 5, 0) });
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+
+    static void ThuCuaSoNoi()
+    {
+        using (var c = new VeHong())
+        {
+            c.Show();
+            Application.DoEvents();
+            Bang(false, c.Visible, "ve loi thi tu an, khong nem loi ra ngoai");
+        }
+
+        Point? luu = null;
+        using (var c = new CuaSoLinhVat(null, p => luu = p, delegate { }))
+        {
+            Goi(c, "OnMouseDown", MouseButtons.Left);
+            Point keoToi = c.Location - new Size(60, 60);
+            c.Location = keoToi;
+            Goi(c, "OnMouseMove", MouseButtons.None); // đã thả chuột ở nơi khác, ví dụ màn hình khóa
+            Bang(keoToi, luu, "mat quyen giu chuot thi dung keo va luu cho moi");
+            Bang(keoToi, c.Location, "khong chay theo chuot nua");
+        }
+
+        using (var c = new CuaSoBao("THU", "thu", false))
+        {
+            c.Show();
+            SendMessage(c.Handle, 0xA3, (IntPtr)2, IntPtr.Zero); // WM_NCLBUTTONDBLCLK trên HTCAPTION
+            Bang(FormWindowState.Normal, c.WindowState, "bam dup khong phong to cua so nhac");
+        }
+
+        // Màn hình đổi khi cửa sổ đang mở: còn nằm gọn thì đứng yên, lọt ra ngoài thì kéo vào vùng làm việc
+        using (var c = new CuaSoBao("THU", "thu", false))
+        {
+            c.Show();
+            Rectangle vung = Screen.FromControl(c).WorkingArea;
+            Point cho = vung.Location + new Size(7, 9);
+            c.Location = cho;
+            SendMessage(c.Handle, 0x7E, IntPtr.Zero, IntPtr.Zero); // WM_DISPLAYCHANGE
+            Application.DoEvents();
+            Bang(cho, c.Location, "doi man hinh ma cua so van nam gon thi dung yen");
+            c.Location = new Point(vung.Right - 100, vung.Bottom - 100);
+            SendMessage(c.Handle, 0x1A, (IntPtr)0x2F, IntPtr.Zero); // WM_SETTINGCHANGE, SPI_SETWORKAREA
+            Application.DoEvents();
+            Bang(true, vung.Contains(c.Bounds), "vung lam viec doi thi keo cua so vao trong, " + c.Bounds);
+        }
+    }
+
+    [STAThread]
     static int Main(string[] args)
     {
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         string[] ini = File.ReadAllLines(args[0]);
         LichLam lich = LichLam.Doc(ini);
+        ThuGiaiTri(lich);
+        ThuSlogan();
+        ThuCuaSoDatGio(lich);
+        ThuGiaoDien();
+        ThuNgayNghi(ini);
+        ThuGhiTep();
+        ThuCuaSoNoi();
+        ThuVuaManHinh(ini, lich);
 
         // Mốc nhắc trong ngày làm việc (28/12/2026 là thứ Hai)
         Bang(LoaiBao.Khong, lich.Xet(G("2026-12-28 15:59:59"), new TrangThai()), "truoc 16:00");
@@ -68,6 +436,8 @@ static class Test
         Bang(LoaiBao.Khong, lich.Xet(G("2027-02-10 17:00:00"), new TrangThai()), "ngay cuoi Tet");
         Bang(LoaiBao.HetGio, lich.Xet(G("2027-02-11 17:00:00"), new TrangThai()), "di lam lai");
         Bang(LoaiBao.Khong, lich.Xet(G("2027-05-03 17:00:00"), new TrangThai()), "nghi bu 1/5");
+        Bang(LoaiBao.Khong, LichLam.Doc(LichLam.DatMuc(ini, "NgayLam", "2,3,4,5,6,7")).Xet(G("2027-05-01 17:00:00"), new TrangThai()), "lam thu Bay van nghi 1/5");
+        Bang(true, lich.CoNgayNghiNam(2026), "cuoi nam 2026 khong bao thieu lich");
         Bang(true, lich.CoNgayNghiNam(2027), "co lich nghi 2027");
         Bang(false, lich.CoNgayNghiNam(2028), "chua co lich nghi 2028");
 

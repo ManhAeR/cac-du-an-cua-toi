@@ -1,4 +1,17 @@
-﻿1.0.4 - 26/12/2026
+﻿1.0.5 - 26/12/2026
+- Linh vật đồng hồ ở góc màn hình: đếm ngược tới giờ tan làm, nét mặt và câu nói đổi theo giờ
+- Dòng chữ vui chạy ngang khi còn 5, 4, 3, 2 tiếng; pháo hoa sau khi bấm TẮT lúc hết giờ
+- Cửa sổ nhắc: đồng hồ lên trên cùng, thêm câu slogan nhiều màu lấp lánh, mỗi lần nhắc một câu khác
+- Giao diện mới: linh vật nói câu slogan trong cửa sổ nhắc, nút và công tắc bo góc, gõ giờ tan làm hoặc bấm − +
+- Biểu tượng mới hình đồng hồ báo thức; bật sẵn tự chạy cùng Windows, tắt được trong cửa sổ Đặt thời gian nghỉ
+- Cửa sổ Ngày nghỉ lễ trong năm: xem, thêm, xóa ngày nghỉ; lịch năm 2027 theo Thông báo 11483/TB-BNV
+- Mọi cửa sổ tự thu nhỏ cho vừa màn hình đang dùng, kể cả khi đổi độ phân giải hay cắm rút màn hình
+- Mở trang manh.ap.vn mỗi lần chạy phần mềm
+- Phiên bản và bản quyền gộp một dòng, ghi giống nhau ở cửa sổ nhắc và Giới thiệu
+- Bật, tắt từng phần giải trí trong cửa sổ Đặt thời gian nghỉ; tự ẩn khi trình chiếu hay xem phim toàn màn hình
+- Sửa lỗi mất "Chỉ hôm nay" và "Không nhắc hôm nay" đã chọn khi mở lại phần mềm rồi bấm Lưu
+
+1.0.4 - 26/12/2026
 - Sửa lỗi "access is denied" khi cập nhật lúc file bản cũ còn đang được dùng
 
 1.0.3 - 26/12/2026

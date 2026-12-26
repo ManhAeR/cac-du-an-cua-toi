@@ -1,11 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Reflection;
-using System.Text;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -13,8 +12,11 @@ using Microsoft.Win32;
 // Biểu tượng khay hệ thống và vòng lặp chính.
 class Khay : ApplicationContext
 {
-    const string KhoaChay = @"Software\Microsoft\Windows\CurrentVersion\Run", TenChay = "NhacHetGio", Ten = "Nhắc hết giờ";
+    const string KhoaChay = @"Software\Microsoft\Windows\CurrentVersion\Run", TenChay = "NhacHetGio";
     const ulong Phut = 60 * 1000, Gio = 60 * Phut;
+
+    [DllImport("shell32.dll")]
+    static extern void SHChangeNotify(int viec, uint co, IntPtr a, IntPtr b);
 
     static readonly string ThuMuc = Path.GetDirectoryName(Application.ExecutablePath);
     readonly string fileCaiDat = Path.Combine(ThuMuc, "gio-lam.ini"), fileTrangThai = Path.Combine(ThuMuc, "trang-thai.ini");
@@ -22,18 +24,20 @@ class Khay : ApplicationContext
     readonly EventWaitHandle goiMo;
     readonly NotifyIcon bieuTuong = new NotifyIcon();
     readonly ToolStripMenuItem dongTrangThai = new ToolStripMenuItem { Enabled = false };
-    readonly ToolStripMenuItem capNhat = new ToolStripMenuItem("Kiểm tra cập nhật", Hinh.Nho("refresh", 16));
-    readonly ToolStripMenuItem dong = new ToolStripMenuItem("Tắt phần mềm", Hinh.Nho("power", 16));
+    readonly ToolStripMenuItem capNhat = new ToolStripMenuItem("Kiểm tra cập nhật", Hinh.Nho("refresh", 18));
+    readonly ToolStripMenuItem dong = new ToolStripMenuItem("Tắt phần mềm", Hinh.Nho("power", 18));
     readonly System.Windows.Forms.Timer nhip = new System.Windows.Forms.Timer { Interval = 500 };
 
     LichLam lich;
     TrangThai tt = new TrangThai();
+    readonly GiaiTri giaiTri;
     BoNhac boNhac;
     BaoDong baoDong;
     CuaSoDatGio datGio;
     CuaSoGioiThieu gioiThieu;
+    CuaSoNgayNghi ngayNghi;
     DateTime luuLuc;
-    bool daBaoMatMang;
+    bool daBaoMatMang, daMoTrang;
 
     BanMoi banMoi;
     bool dangCapNhat, bongCapNhat;
@@ -45,20 +49,23 @@ class Khay : ApplicationContext
         this.goiMo = goiMo;
         lich = LichLam.Doc(CaiDatMacDinh());
         if (!File.Exists(fileCaiDat)) GhiFile(fileCaiDat, CaiDatMacDinh());
+        bool docDuoc = true;
         try { if (File.Exists(fileTrangThai)) tt = TrangThai.Doc(File.ReadAllLines(fileTrangThai)); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (IOException) { docDuoc = false; }
+        catch (UnauthorizedAccessException) { docDuoc = false; }
+        // Có file mà không đọc được thì coi như đã làm các việc chỉ làm một lần, kẻo đè lên lựa chọn của người dùng.
+        if (!docDuoc) tt = new TrangThai { DaDatTuChay = true, BanDaChay = CapNhat.PhienBan, LichNghi = NamLichMoi() };
+        CapNhatNgayNghi();
         boNhac = new BoNhac(lich, tt);
+        giaiTri = new GiaiTri(tt, delegate { LuuTrangThai(); });
 
-        var menu = new ContextMenuStrip();
-        int co = Hinh.TheoManHinh(16);
-        menu.ImageScalingSize = new Size(co, co);
+        var menu = new MenuBo();
         menu.Items.Add(dongTrangThai);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Đặt thời gian nghỉ", Hinh.Nho("alarm-clock", 16), delegate { MoDatGio(); });
-        menu.Items.Add("Ngày nghỉ lễ trong năm", Hinh.Nho("calendar-days", 16), delegate { Process.Start("notepad.exe", "\"" + fileCaiDat + "\""); });
+        menu.Items.Add("Đặt thời gian nghỉ", Hinh.Nho("alarm-clock", 18), delegate { MoDatGio(); });
+        menu.Items.Add("Ngày nghỉ lễ trong năm", Hinh.Nho("calendar-days", 18), delegate { MoNgayNghi(); });
+        menu.Items.Add("Giới thiệu && Hướng dẫn", Hinh.Nho("info-circle", 18), delegate { MoGioiThieu(); });
         menu.Items.Add(capNhat);
-        menu.Items.Add("Giới thiệu && Hướng dẫn", Hinh.Nho("info-circle", 16), delegate { MoGioiThieu(); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(dong);
         capNhat.Click += delegate { if (banMoi != null) HoiCai(); else KiemCapNhat(true); };
@@ -70,8 +77,21 @@ class Khay : ApplicationContext
         bieuTuong.BalloonTipClicked += delegate { if (bongCapNhat && banMoi != null && !dangCapNhat) HoiCai(); };
         bieuTuong.Visible = true;
 
+        daMoTrang = vuaCapNhat; // tự khởi động lại sau khi cập nhật thì không mở thêm lần nữa
+        string tin = vuaCapNhat ? "Đã cập nhật lên bản " + CapNhat.PhienBan + "." : "";
         if (TuChay && !LenhChay.Equals(GiaTriTuChay())) DatTuChay(true); // file .exe đã chuyển chỗ
-        if (vuaCapNhat) Bong("Đã cập nhật lên bản " + CapNhat.PhienBan + ".", ToolTipIcon.Info, false);
+        if (!tt.DaDatTuChay)
+        {
+            // Bật sẵn đúng một lần. Không ghi nhớ được thì thôi, kẻo lần nào mở cũng bật lại dù người dùng đã tắt.
+            tt.DaDatTuChay = true;
+            if (LuuTrangThai() && !TuChay && DatTuChay(true)) tin = (tin + " Phần mềm sẽ tự chạy cùng Windows. Muốn tắt, mở \"Đặt thời gian nghỉ\".").Trim();
+        }
+        if (tin != "") Bong(tin, ToolTipIcon.Info, false);
+        if (tt.BanDaChay != CapNhat.PhienBan)
+        {
+            tt.BanDaChay = CapNhat.PhienBan;
+            if (LuuTrangThai()) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED: Explorer nạp lại biểu tượng của file .exe
+        }
         nhip.Tick += delegate { Nhip(); };
         nhip.Start();
         Nhip();
@@ -95,6 +115,7 @@ class Khay : ApplicationContext
         if (g == null)
         {
             HienTrangThai("Chưa đồng bộ được giờ mạng");
+            giaiTri.An();
             if (dongHo.HoiThatBai && !daBaoMatMang)
             {
                 daBaoMatMang = true;
@@ -103,6 +124,8 @@ class Khay : ApplicationContext
             return;
         }
 
+        if (!daMoTrang) MoTrangChu();
+
         DateTime gio = g.Value;
         if (baoDong != null)
         {
@@ -110,7 +133,12 @@ class Khay : ApplicationContext
             if (baoDong.DaTat)
             {
                 if (baoDong.HoanLai) boNhac.HoanLai(gio);
-                else { boNhac.DaTat(baoDong.Loai); LuuTrangThai(); }
+                else
+                {
+                    boNhac.DaTat(baoDong.Loai);
+                    LuuTrangThai();
+                    if (baoDong.Loai == LoaiBao.HetGio) giaiTri.AnMung();
+                }
                 baoDong = null;
             }
         }
@@ -119,8 +147,11 @@ class Khay : ApplicationContext
         {
             if (baoDong != null) baoDong.Tat();
             string tieuDe = loai == LoaiBao.HetGio ? "ĐÃ HẾT GIỜ LÀM VIỆC" : "CÒN " + ConLai(gio).ToUpper() + " NỮA HẾT GIỜ";
-            baoDong = new BaoDong(loai, tieuDe, lich.Chuong, gio);
+            string slogan = Slogan.Lay(loai, PhutCon(gio), !lich.LaNgayLam(gio.AddDays(1)), tt);
+            LuuTrangThai();
+            baoDong = new BaoDong(loai, tieuDe, slogan, lich.Chuong, gio);
         }
+        giaiTri.Nhip(gio, lich, baoDong != null);
 
         // Đang đếm ngược thì không có đường nào khác để tắt cửa sổ nhắc.
         bool khoa = baoDong != null && baoDong.DangKhoa;
@@ -138,9 +169,11 @@ class Khay : ApplicationContext
         return "Còn " + ConLai(gio) + (tt.RiengHomNay.Date == gio.Date ? " (chỉ hôm nay)" : "");
     }
 
+    int PhutCon(DateTime gio) { return (int)Math.Ceiling((lich.GioTan(gio, tt).Value - gio.TimeOfDay).TotalMinutes); }
+
     string ConLai(DateTime gio)
     {
-        int phut = (int)Math.Ceiling((lich.GioTan(gio, tt).Value - gio.TimeOfDay).TotalMinutes);
+        int phut = PhutCon(gio);
         if (phut < 60) return phut + " phút";
         return phut / 60 + " tiếng" + (phut % 60 == 0 ? "" : " " + phut % 60 + " phút");
     }
@@ -155,7 +188,7 @@ class Khay : ApplicationContext
     void Bong(string s, ToolTipIcon loai, bool choCapNhat)
     {
         bongCapNhat = choCapNhat;
-        bieuTuong.ShowBalloonTip(10000, Ten, s, loai);
+        bieuTuong.ShowBalloonTip(10000, ThongTin.Ten, s, loai);
     }
 
     void BaoLoi(string s) { Bong(s, ToolTipIcon.Warning, false); }
@@ -171,15 +204,25 @@ class Khay : ApplicationContext
 
     static string[] CaiDatMacDinh() { return DocKemTheo("gio-lam.ini"); }
 
+    string[] DocCaiDat() { return File.Exists(fileCaiDat) ? File.ReadAllLines(fileCaiDat) : CaiDatMacDinh(); }
+
     bool GhiFile(string file, string[] cacDong)
     {
-        try { File.WriteAllLines(file, cacDong, Encoding.UTF8); return true; }
+        try { LichLam.GhiTep(file, cacDong); return true; }
         catch (IOException e) { BaoLoi("Không lưu được " + Path.GetFileName(file) + ": " + e.Message); }
         catch (UnauthorizedAccessException e) { BaoLoi("Không lưu được " + Path.GetFileName(file) + ": " + e.Message); }
         return false;
     }
 
-    void LuuTrangThai() { GhiFile(fileTrangThai, tt.Ghi()); }
+    bool LuuTrangThai() { return GhiFile(fileTrangThai, tt.Ghi()); }
+
+    // Trả về true nếu người dùng chọn mở gio-lam.ini để sửa
+    bool HoiMoFile(Form cha, string dau, Exception loi)
+    {
+        if (MessageBox.Show(cha, dau + "\n\n" + loi.Message + "\n\nMở file để sửa?", ThongTin.Ten, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return false;
+        using (Process.Start("notepad.exe", "\"" + fileCaiDat + "\"")) { }
+        return true;
+    }
 
     void NapCaiDatNeuDoi()
     {
@@ -215,24 +258,27 @@ class Khay : ApplicationContext
     void LuuDatGio()
     {
         DateTime? gio = dongHo.GioVN;
+        datGio.DatBayGio(gio);
         try
         {
-            string[] d = File.Exists(fileCaiDat) ? File.ReadAllLines(fileCaiDat) : CaiDatMacDinh();
-            if (!datGio.ChiHomNay) d = LichLam.DatMuc(d, "KetThuc", datGio.TanLam.ToString(@"hh\:mm"));
-            d = LichLam.DatMuc(d, "NgayLam", datGio.NgayLam);
-            d = LichLam.DatMuc(d, "NhacTruoc", datGio.NhacTruoc);
-            d = LichLam.DatMuc(d, "Chuong", datGio.Chuong ? "1" : "0");
+            string[] d = datGio.GhiVao(DocCaiDat());
             LichLam.Doc(d);
-            File.WriteAllLines(fileCaiDat, d, Encoding.UTF8);
+            LichLam.GhiTep(fileCaiDat, d);
         }
         catch (Exception e)
         {
             if (!(e is FormatException || e is IOException || e is UnauthorizedAccessException)) throw;
-            MessageBox.Show(datGio, "Chưa lưu được cài đặt.\n\n" + e.Message, Ten, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            // Mở file ra sửa thì đóng cửa sổ này: nó đang giữ giá trị cũ, lưu lại sẽ đè lên file vừa sửa
+            if (e is FormatException) { if (HoiMoFile(datGio, "Chưa lưu được cài đặt vì file gio-lam.ini có dòng viết sai.", e)) datGio.Close(); }
+            else CuaSoVua.CanhBao(datGio, "Chưa lưu được cài đặt.\n\n" + e.Message);
             return;
         }
-        tt.RiengHomNay = datGio.ChiHomNay && gio != null ? gio.Value.Date + datGio.TanLam : DateTime.MinValue;
-        tt.KhongNhac = datGio.KhongNhac && gio != null ? gio.Value.Date : DateTime.MinValue;
+        if (gio != null) // chưa có giờ mạng thì hai ô này bị khóa, giữ nguyên lựa chọn đã lưu
+        {
+            tt.RiengHomNay = datGio.ChiHomNay ? gio.Value.Date + datGio.TanLam : DateTime.MinValue;
+            tt.KhongNhac = datGio.KhongNhac ? gio.Value.Date : DateTime.MinValue;
+        }
+        if (datGio.LinhVat) tt.AnLinhVat = DateTime.MinValue; // bấm Lưu khi ô này bật là gọi linh vật ra lại
         LuuTrangThai();
         if (datGio.TuChay != TuChay) DatTuChay(datGio.TuChay);
         datGio.Close();
@@ -250,6 +296,70 @@ class Khay : ApplicationContext
         gioiThieu.Activate();
     }
 
+    // Mỗi lần chạy phần mềm mở trang chủ một lần. Chờ có giờ mạng rồi mới mở, vì lúc Windows vừa khởi động thường chưa có mạng.
+    void MoTrangChu()
+    {
+        daMoTrang = true;
+        try { using (Process.Start("https://" + ThongTin.TrangChu)) { } }
+        catch (System.ComponentModel.Win32Exception) { } // máy không có trình duyệt mặc định
+    }
+
+    // ---------- Ngày nghỉ ----------
+
+    // Mỗi khi phần mềm mang lịch nghỉ năm mới thì đưa vào file cài đặt của máy một lần. Sau đó người dùng sửa thế nào giữ thế ấy.
+    static int NamLichMoi() { return NgayNghi.DocFile(CaiDatMacDinh()).Last().Den.Year; }
+
+    void CapNhatNgayNghi()
+    {
+        try
+        {
+            int nam = NamLichMoi();
+            if (tt.LichNghi >= nam || !File.Exists(fileCaiDat)) return;
+            LichLam.GhiTep(fileCaiDat, NgayNghi.Gop(File.ReadAllLines(fileCaiDat), CaiDatMacDinh(), DateTime.Today));
+            tt.LichNghi = nam;
+            LuuTrangThai();
+        }
+        catch (FormatException) { } // NapCaiDatNeuDoi sẽ báo dòng bị lỗi
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    void MoNgayNghi()
+    {
+        if (ngayNghi == null)
+        {
+            try { ngayNghi = new CuaSoNgayNghi(NgayNghi.DocFile(DocCaiDat()), lich); }
+            catch (FormatException e)
+            {
+                HoiMoFile(null, "File gio-lam.ini có ngày nghỉ viết sai.", e);
+                return;
+            }
+            catch (Exception e)
+            {
+                if (!(e is IOException || e is UnauthorizedAccessException)) throw;
+                BaoLoi("Không đọc được ngày nghỉ trong gio-lam.ini: " + e.Message);
+                return;
+            }
+            ngayNghi.Luu += LuuNgayNghi;
+            ngayNghi.FormClosed += delegate { ngayNghi = null; };
+            ngayNghi.Show();
+        }
+        ngayNghi.Activate();
+    }
+
+    void LuuNgayNghi()
+    {
+        try { LichLam.GhiTep(fileCaiDat, NgayNghi.GhiFile(DocCaiDat(), ngayNghi.DanhSach)); }
+        catch (Exception e)
+        {
+            if (!(e is IOException || e is UnauthorizedAccessException)) throw;
+            CuaSoVua.CanhBao(ngayNghi, "Chưa lưu được ngày nghỉ.\n\n" + e.Message);
+            return;
+        }
+        ngayNghi.Close();
+        Nhip();
+    }
+
     // ---------- Tự chạy cùng Windows ----------
 
     static string LenhChay { get { return "\"" + Application.ExecutablePath + "\" --khay"; } }
@@ -261,7 +371,7 @@ class Khay : ApplicationContext
 
     static bool TuChay { get { return GiaTriTuChay() != null; } }
 
-    void DatTuChay(bool bat)
+    bool DatTuChay(bool bat)
     {
         try
         {
@@ -270,11 +380,13 @@ class Khay : ApplicationContext
                 if (bat) k.SetValue(TenChay, LenhChay);
                 else k.DeleteValue(TenChay, false);
             }
+            return true;
         }
         catch (Exception e)
         {
             if (!(e is UnauthorizedAccessException || e is System.Security.SecurityException || e is IOException)) throw;
             BaoLoi("Không đổi được cài đặt tự chạy: " + e.Message);
+            return false;
         }
     }
 
@@ -302,13 +414,13 @@ class Khay : ApplicationContext
             lanKiemToi = DongHo.Tick() + (loi == null ? 24 * Gio : Gio);
             if (loi != null)
             {
-                if (bangTay) MessageBox.Show(LoiMang(loi), Ten, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (bangTay) CuaSoVua.CanhBao(null, LoiMang(loi));
                 return;
             }
             banMoi = b;
             if (b == null)
             {
-                if (bangTay) MessageBox.Show("Bạn đang dùng bản mới nhất (" + CapNhat.PhienBan + ").", Ten, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (bangTay) MessageBox.Show("Bạn đang dùng bản mới nhất (" + CapNhat.PhienBan + ").", ThongTin.Ten, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             capNhat.Text = "Cập nhật lên bản " + b.PhienBan + "...";
@@ -329,11 +441,11 @@ class Khay : ApplicationContext
     {
         BanMoi b = banMoi;
         if (MessageBox.Show("Có bản " + b.PhienBan + " (đang dùng " + CapNhat.PhienBan + ").\n\n" + b.GhiChu + "\n\nCập nhật ngay? Phần mềm sẽ tự mở lại.",
-            Ten, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || dangCapNhat) return;
+            ThongTin.Ten, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || dangCapNhat) return;
         LamNen(delegate { CapNhat.TaiBanMoi(b); }, loi =>
         {
             if (loi == null) ThayBan();
-            else MessageBox.Show(LoiMang(loi), Ten, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            else CuaSoVua.CanhBao(null, LoiMang(loi));
         });
     }
 
@@ -349,13 +461,14 @@ class Khay : ApplicationContext
         catch (IOException e) { loi = "Không thay được file phần mềm.\n\n" + e.Message; }
         catch (UnauthorizedAccessException e) { loi = "Không thay được file phần mềm.\n\n" + e.Message; }
         Program.GiuKhoa(0);
-        MessageBox.Show(loi, Ten, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        CuaSoVua.CanhBao(null, loi);
     }
 
     protected override void ExitThreadCore()
     {
         nhip.Stop();
         if (baoDong != null) baoDong.Tat();
+        giaiTri.An();
         bieuTuong.Visible = false;
         bieuTuong.Dispose();
         base.ExitThreadCore();

@@ -75,7 +75,7 @@ try {
   Buoc 'Đăng lên GitHub'
   cmd /c "gh release view $the >nul 2>&1"
   # --latest=false: nhãn Latest của kho dành cho quan-ly-van-ban-den
-  if ($LASTEXITCODE) { gh release create $the --latest=false --title 'Nhắc hết giờ' --notes 'Tải file NhacHetGio có số phiên bản lớn nhất. Phần mềm tự đọc phien-ban.json ở đây để biết có bản mới.'; if ($LASTEXITCODE) { Dung 'không tạo được bản phát hành' } }
+  if ($LASTEXITCODE) { gh release create $the --latest=false --title 'Nhắc hết giờ' --notes 'Máy mới: tải NhacHetGio-moi-nhat.zip, giải nén rồi làm theo HUONG-DAN.txt. Phần mềm tự đọc phien-ban.json ở đây để biết có bản mới.'; if ($LASTEXITCODE) { Dung 'không tạo được bản phát hành' } }
   gh release upload $the "$ra\NhacHetGio-$pb.exe" --clobber; if ($LASTEXITCODE) { Dung 'không đăng được file exe (chạy lại lệnh này)' }
   gh release upload $the "$ra\NhacHetGio-moi-nhat.zip" --clobber; if ($LASTEXITCODE) { Dung 'không đăng được gói .zip (chạy lại lệnh này)' }
   # đăng sau cùng: phần mềm thấy số mới thì file đã có sẵn để tải

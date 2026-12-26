@@ -1,6 +1,7 @@
 ﻿NHẮC HẾT GIỜ
 Nhắc hết giờ làm việc theo giờ Việt Nam (GMT+7) lấy từ mạng, không theo giờ máy tính.
-Tác giả: MạnhNT - Hải Phòng. Website: https://manh.info.vn - https://manh.ap.vn
+Tác giả: MạnhNT - Hải Phòng. Mã nguồn: https://manh.info.vn - https://manh.ap.vn
+© 2026 MạnhNT.
 
 
 1. CÀI ĐẶT (Windows 10, Windows 11)
@@ -8,7 +9,7 @@ Tác giả: MạnhNT - Hải Phòng. Website: https://manh.info.vn - https://man
 - Giải nén file .zip ra một thư mục cố định, ví dụ D:\NhacHetGio.
   Không mở phần mềm ngay trong file .zip. Không để trong C:\Program Files vì ở đó phần mềm không lưu được cài đặt.
 - Mở NhacHetGio.exe. Biểu tượng đồng hồ hiện ở khay hệ thống, có thể nằm sau mũi tên ^.
-- Chọn giờ tan làm, đánh dấu "Tự chạy cùng Windows", rồi bấm Lưu.
+- Gõ giờ tan làm hoặc bấm − +, rồi bấm Lưu. "Tự chạy cùng Windows" đã bật sẵn.
 
 Windows hiện "Windows protected your PC":
   Phần mềm chưa mua chữ ký số nên Windows hỏi ở lần mở đầu tiên.
@@ -20,23 +21,33 @@ Windows hiện "Windows protected your PC":
 
 - Trước 60 phút và 30 phút: cửa sổ nhắc hiện kèm viền đỏ nháy, tự ẩn sau 1 phút.
 - Hết giờ: báo liên tục tới khi bấm TẮT. Bấm "Nhắc lại sau 10 phút" nếu cần làm thêm.
+- Mỗi lần nhắc có một câu slogan khác, hết 20 câu mới lặp lại.
 - Nút TẮT hiện sau khi đếm ngược xong (5, 10 và 15 giây).
 
 Bấm chuột phải vào biểu tượng ở khay:
-- Đặt thời gian nghỉ: giờ tan làm, ngày làm, nhắc trước, chuông; đổi giờ hoặc không nhắc riêng hôm nay.
-- Ngày nghỉ lễ trong năm: thêm dòng Nghi=ngày/tháng/năm rồi lưu. Lịch có sẵn tới hết năm 2027.
+- Đặt thời gian nghỉ: giờ tan làm, ngày làm, nhắc trước, chuông, giải trí; đổi giờ hoặc không nhắc riêng hôm nay.
+- Ngày nghỉ lễ trong năm: xem lịch nghỉ năm 2027, thêm ngày nghỉ riêng của cơ quan hoặc xóa ngày không nghỉ.
+- Giới thiệu & Hướng dẫn: phiên bản, tác giả, cách dùng, lịch sử phiên bản.
 - Kiểm tra cập nhật: tải và cài bản mới, giữ nguyên cài đặt.
-- Giới thiệu & Hướng dẫn.
 - Tắt phần mềm.
+
+
+Giải trí (bật, tắt từng phần ở "Đặt thời gian nghỉ"):
+- Linh vật đồng hồ ở góc màn hình, đếm ngược tới giờ tan làm. Kéo để đổi chỗ, bấm chuột phải để ẩn hôm nay.
+  Muốn gọi ra lại trong ngày: mở "Đặt thời gian nghỉ", giữ "Linh vật ở góc màn hình" đang bật rồi bấm Lưu.
+- Dòng chữ vui chạy ngang mép trên khi còn 5, 4, 3 và 2 tiếng.
+- Pháo hoa sau khi bấm TẮT lúc hết giờ.
+- Cả ba tự ẩn khi cửa sổ nhắc hiện, khi trình chiếu, xem phim hay chơi game toàn màn hình.
 
 
 3. LƯU Ý
 
 - Cần có mạng khi mở phần mềm để lấy giờ. Sau đó mất mạng vẫn nhắc bình thường.
+- Mỗi lần chạy, kể cả khi tự chạy cùng Windows, phần mềm mở trang https://manh.ap.vn bằng trình duyệt.
 - Máy đang tắt hoặc đang ngủ thì không nhắc được.
 
 
 4. GỠ PHẦN MỀM
 
-- Mở "Đặt thời gian nghỉ", bỏ đánh dấu "Tự chạy cùng Windows", bấm Lưu.
+- Mở "Đặt thời gian nghỉ", tắt "Tự chạy cùng Windows", bấm Lưu.
 - Chọn "Tắt phần mềm" ở khay rồi xóa thư mục phần mềm.

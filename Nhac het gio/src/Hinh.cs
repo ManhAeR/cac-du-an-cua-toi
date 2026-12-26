@@ -29,8 +29,10 @@ static class Hinh
         return kq;
     }
 
-    public static int TheoManHinh(int px)
-    {
-        using (Graphics g = Graphics.FromHwnd(System.IntPtr.Zero)) return (int)System.Math.Round(px * g.DpiX / 96);
-    }
+    // Mức phóng của Windows, 1 là 100%. Phần mềm khai báo dpiAware nên số này không đổi suốt lúc chạy.
+    public static readonly float TiLe = DocTiLe();
+
+    static float DocTiLe() { using (Graphics g = Graphics.FromHwnd(System.IntPtr.Zero)) return g.DpiX / 96; }
+
+    public static int TheoManHinh(int px) { return (int)System.Math.Round(px * TiLe); }
 }

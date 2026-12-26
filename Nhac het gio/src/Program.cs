@@ -4,7 +4,10 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Nhắc hết giờ")]
+[assembly: AssemblyTitle(ThongTin.Ten)]
+[assembly: AssemblyProduct(ThongTin.Ten)]
+[assembly: AssemblyCompany(ThongTin.TacGia + " - " + ThongTin.NoiO)]
+[assembly: AssemblyCopyright(ThongTin.NamBanQuyen + ThongTin.TacGia + ".")]
 
 // Tham số: --khay = vào thẳng khay, không mở cửa sổ (tự chạy cùng Windows); --vua-cap-nhat = do bản cũ gọi sau khi thay file.
 static class Program

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -17,7 +18,7 @@ static class CapNhat
     const string TenPhanMem = "nhac-het-gio";
     const int ToiDa = 20 * 1024 * 1024;
 
-    static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
+    public static string Exe { get { return Assembly.GetExecutingAssembly().Location; } }
     static string ExeMoi { get { return Exe + ".moi"; } }
     public static string PhienBan { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
 
@@ -95,19 +96,26 @@ static class CapNhat
         }
     }
 
+    [DllImport("kernel32.dll")]
+    static extern uint SetErrorMode(uint cheDo);
+
     // Đổi file rồi chạy bản mới. Trả về false nếu bản mới không chạy được; khi đó bản cũ đã được đặt lại.
-    public static bool ThayVaChay(string thamSo)
+    public static bool ThayVaChay(string exe, string thamSo)
     {
-        string exe = Exe, cu = ChonTenCu(exe);
+        string cu = ChonTenCu(exe);
         File.Move(exe, cu); // Windows cho đổi tên file .exe đang chạy
+        // Bản mới thừa hưởng chế độ này nên bị sập là thoát ngay. Không có thì Windows giữ nó lại vài giây để báo lỗi, tưởng nhầm là đang chạy tốt.
+        uint cheDoCu = SetErrorMode(0x8003);
         try
         {
-            File.Move(ExeMoi, exe);
+            File.Move(exe + ".moi", exe);
             using (Process p = Process.Start(new ProcessStartInfo(exe, thamSo) { UseShellExecute = false }))
                 if (!p.WaitForExit(4000)) return true;
         }
         catch (System.ComponentModel.Win32Exception) { }
         catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        finally { SetErrorMode(cheDoCu); }
         File.Delete(exe);
         File.Move(cu, exe);
         return false;

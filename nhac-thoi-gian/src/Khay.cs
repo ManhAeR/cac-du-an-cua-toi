@@ -459,7 +459,7 @@ class Khay : ApplicationContext
         Program.NhaKhoa();
         try
         {
-            if (CapNhat.ThayVaChay("--khay --vua-cap-nhat")) { ExitThread(); return; }
+            if (CapNhat.ThayVaChay(CapNhat.Exe, "--khay --vua-cap-nhat")) { ExitThread(); return; }
         }
         catch (IOException e) { loi = "Không thay được file phần mềm.\n\n" + e.Message; }
         catch (UnauthorizedAccessException e) { loi = "Không thay được file phần mềm.\n\n" + e.Message; }

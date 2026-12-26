@@ -364,7 +364,7 @@ class CuaSoNgayNghi : CuaSo
 
     DateTimePicker OChonNgay(string ten, int x)
     {
-        return Them(new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Font = new Font("Segoe UI", 10.5f), AccessibleName = ten }, x, 446, 116, 28);
+        return Them(new DateTimePicker { MaxDate = NgayNghi.XaNhat, Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Font = new Font("Segoe UI", 10.5f), AccessibleName = ten }, x, 446, 116, 28);
     }
 
     public void Them(string ten, DateTime tu, DateTime den)

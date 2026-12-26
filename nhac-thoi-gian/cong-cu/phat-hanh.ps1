@@ -9,7 +9,7 @@
 param([string]$GhiChu = '', [switch]$Thu, [string]$Khoa = (Join-Path $env:USERPROFILE '.qlvb-khoa\khoa-ky.xml'))
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $goc = Split-Path $PSScriptRoot; Set-Location -LiteralPath $goc
-$the = 'nhac-het-gio'; $nguon = "https://github.com/ManhAeR/cac-du-an-cua-toi/releases/download/$the"
+$the = 'nhac-het-gio'
 $fTxt = "$goc\phien-ban.txt"; $fCs = "$goc\src\PhienBan.cs"; $bom = New-Object Text.UTF8Encoding $true
 $cuTxt = [IO.File]::ReadAllText($fTxt); $cuCs = [IO.File]::ReadAllText($fCs)
 function Buoc([string]$t) { Write-Host "`n>> $t" -ForegroundColor Cyan }
@@ -31,11 +31,14 @@ if (-not $Thu) {
 
 Buoc 'Phiên bản'
 $pb = [regex]::Match($cuCs, 'AssemblyVersion\("([\d.]+)"\)').Groups[1].Value
-$tt = curl.exe -sL -m 30 -w '%{http_code}' "$nguon/phien-ban.json"
-if ($LASTEXITCODE) { Dung 'không đọc được bản đã phát hành' }
-$ma = "$tt".Substring("$tt".Length - 3); $da = $null
-if ($ma -eq '200') { $da = ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(("$tt".Substring(0, "$tt".Length - 3) | ConvertFrom-Json).noiDung)) | ConvertFrom-Json).phienBan }
-elseif ($ma -ne '404') { Dung "không đọc được bản đã phát hành (HTTP $ma)" }
+# Đọc bằng gh, không qua đường dẫn công khai: GitHub giữ bản cũ ở đó một lúc sau khi đăng, đọc phải thì số không tăng.
+$da = $null
+$tep = cmd /c "gh release view $the --json assets --jq .assets[].name 2>&1"
+if ($LASTEXITCODE) { if ("$tep" -notmatch 'release not found') { Dung "không đọc được bản đã phát hành: $tep" } }
+elseif ($tep -contains 'phien-ban.json') {
+  $tt = gh release download $the -p phien-ban.json -O -; if ($LASTEXITCODE) { Dung 'không đọc được bản đã phát hành' }
+  $da = ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(("$tt" | ConvertFrom-Json).noiDung)) | ConvertFrom-Json).phienBan
+}
 if ($da -and [version]$pb -le [version]$da) {
   if (-not $GhiChu.Trim()) { Dung "bản $pb đã phát hành rồi, cần -GhiChu cho bản tiếp theo" }
   $v = [version]$da; $so = $v.Major * 100 + $v.Minor * 10 + $v.Build + 1

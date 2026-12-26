@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 
 static class Test
@@ -503,9 +505,78 @@ static class Test
         Bang("30:00:00", CuaSoLinhVat.DemNguoc(TimeSpan.FromHours(30)), "dem nguoc qua 24 tieng khong mat ngay");
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern uint SetErrorMode(uint c);
+
+    // Thay file .exe thật trong thư mục tạm. Bản mới là chính Test.exe, chạy với tham số riêng: xem đầu Main.
+    static void ThuThayBan()
+    {
+        string tam = Path.Combine(Path.GetTempPath(), "nhg-" + Guid.NewGuid().ToString("N")), exe = Path.Combine(tam, "a.exe"), moi = exe + ".moi";
+        Directory.CreateDirectory(tam);
+        try
+        {
+            File.WriteAllText(exe, "ban cu");
+            File.WriteAllText(moi, "khong phai exe");
+            GiuBanCu(exe, "", "ban moi khong phai file exe");
+
+            File.Copy(Application.ExecutablePath, moi);
+            SetErrorMode(0); // như lúc người dùng mở bằng Explorer: Windows giữ bản bị sập lại vài giây
+            GiuBanCu(exe, "--sap", "ban moi sap ngay khi mo");
+
+            File.WriteAllText(moi, "");
+            string toi = Environment.UserDomainName + "\\" + Environment.UserName;
+            var camFile = new FileSystemAccessRule(toi, FileSystemRights.Delete, AccessControlType.Deny);
+            var camThuMuc = new FileSystemAccessRule(toi, FileSystemRights.DeleteSubdirectoriesAndFiles, AccessControlType.Deny);
+            FileSecurity f = File.GetAccessControl(moi);
+            DirectorySecurity d = Directory.GetAccessControl(tam);
+            f.AddAccessRule(camFile); File.SetAccessControl(moi, f);
+            d.AddAccessRule(camThuMuc); Directory.SetAccessControl(tam, d);
+            try { GiuBanCu(exe, "", "Windows khong cho dua ban moi vao"); }
+            finally
+            {
+                d.RemoveAccessRule(camThuMuc); Directory.SetAccessControl(tam, d);
+                f.RemoveAccessRule(camFile); File.SetAccessControl(moi, f);
+            }
+
+            File.Copy(Application.ExecutablePath, moi, true);
+            Bang(true, CapNhat.ThayVaChay(exe, "--cho"), "ban moi chay duoc");
+            Bang("ban cu", File.ReadAllText(exe + ".cu"), "ban moi chay duoc: ban cu cat o .cu");
+        }
+        finally
+        {
+            File.WriteAllText(Path.Combine(tam, "xong"), ""); // cho bản "--cho" thoát
+            for (int i = 0; ; i++)
+            {
+                try { File.Delete(exe); break; } // còn chạy thì chưa xóa được
+                catch (Exception) { if (i == 50) throw; Thread.Sleep(100); }
+            }
+            Directory.Delete(tam, true);
+        }
+    }
+
+    static void GiuBanCu(string exe, string thamSo, string ten)
+    {
+        try { Bang(false, CapNhat.ThayVaChay(exe, thamSo), ten + ": bao khong thay duoc"); }
+        catch (Exception e) { Bang("", e.GetType().Name, ten + ": khong duoc nem loi"); }
+        Bang("ban cu", File.Exists(exe) && new FileInfo(exe).Length < 100 ? File.ReadAllText(exe) : "khong con", ten + ": ban cu con nguyen");
+        // Trả về như trước để trường hợp sau không bị ảnh hưởng
+        for (int i = 0; i < 50; i++)
+        {
+            try { File.WriteAllText(exe, "ban cu"); File.Delete(exe + ".cu"); return; }
+            catch (Exception) { Thread.Sleep(100); }
+        }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
+        if (args[0] == "--sap") throw new InvalidOperationException("Co y sap de thu cap nhat, khong phai loi.");
+        if (args[0] == "--cho")
+        {
+            string xong = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "xong");
+            for (int i = 0; i < 300 && !File.Exists(xong); i++) Thread.Sleep(100);
+            return 0;
+        }
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         string[] ini = File.ReadAllLines(args[0]);
         LichLam lich = LichLam.Doc(ini);
@@ -515,6 +586,7 @@ static class Test
         ThuGiaoDien();
         ThuNgayNghi(ini);
         ThuGhiTep();
+        ThuThayBan();
         ThuCuaSoNoi();
         ThuVuaManHinh(ini, lich);
         ThuCaDem(ini, lich);
@@ -633,6 +705,8 @@ static class Test
         PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=17:00" }), "thieu NgayLam");
         PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=17:00", "NgayLam=2", "Nghi=31/02/2027" }), "ngay khong ton tai");
         PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=17:00", "NgayLam=2", "Nghi=10/02/2027-04/02/2027" }), "khoang nguoc");
+        PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=17:00", "NgayLam=2", "Nghi=01/01/2101" }), "nam qua xa");
+        Bang(true, LichLam.Doc(new[] { "KetThuc=17:00", "NgayLam=2", "Nghi=31/12/2100" }).CoNgayNghiNam(2100), "nam xa nhat con nhan");
         PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=17:00", "NgayLam=2", "Ngi=01/01/2027" }), "go sai ten muc");
 
         // Gói tin NTP: 3976214400 giây từ 1900 là 2026-01-01 00:00:00 UTC

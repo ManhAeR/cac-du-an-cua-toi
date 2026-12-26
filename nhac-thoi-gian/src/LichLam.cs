@@ -11,6 +11,9 @@ enum LoaiBao { Khong, Truoc60, Truoc30, HetGio }
 // Một kỳ nghỉ, ứng với một dòng "Nghi=từ-đến ; tên" trong gio-lam.ini
 class NgayNghi
 {
+    // Xa hơn chắc chắn là gõ nhầm; năm 9999 còn làm vòng lặp cộng ngày bị tràn.
+    public static readonly DateTime XaNhat = new DateTime(2100, 12, 31);
+
     public DateTime Tu, Den;
     public string Ten = "";
 
@@ -22,6 +25,7 @@ class NgayNghi
         DateTime tu = LichLam.DocTheoMau(hai[0].Trim(), "d/M/yyyy", loi);
         DateTime den = hai.Length == 2 ? LichLam.DocTheoMau(hai[1].Trim(), "d/M/yyyy", loi) : tu;
         if (den < tu) throw new FormatException("ngày cuối đứng trước ngày đầu");
+        if (den > XaNhat) throw new FormatException("ngày không được sau năm " + XaNhat.Year);
         return new NgayNghi { Tu = tu, Den = den, Ten = ten };
     }
 

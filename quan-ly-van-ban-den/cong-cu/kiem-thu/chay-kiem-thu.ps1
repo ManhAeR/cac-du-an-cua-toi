@@ -276,6 +276,15 @@ try {
   [void](Api $vt PUT "/api/docs/$id1" @{ ghiChu = 'đổi để ETag đổi' })
   Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 200) 'có thay đổi -> 200 dữ liệu mới'
   Check ((Api $cb GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 200) 'ETag riêng từng tài khoản'
+  # Trình duyệt luôn nhận bản nén (dùng chung cho mọi người xem cả sổ): phải đúng bằng bản không nén, kể cả ngay sau khi có người lưu
+  function So($w, [switch]$Nen) {
+    $q = [Net.HttpWebRequest]::Create("$B/api/docs"); $q.CookieContainer = $w.Cookies; if ($Nen) { $q.AutomaticDecompression = 'GZip' }
+    $k = $q.GetResponse(); try { (New-Object IO.StreamReader($k.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd() } finally { $k.Close() }
+  }
+  $s1 = So $ad -Nen
+  Check ($s1.StartsWith('[{') -and $s1 -ceq (So $ad) -and (So $vt -Nen) -ceq $s1) 'danh sách nén giống hệt bản không nén, văn thư nhận cùng cả sổ'
+  [void](Api $vt PUT "/api/docs/$id1" @{ ghiChu = 'đổi để bản nén đổi' })
+  $s2 = So $ad -Nen; Check ($s2.Contains('đổi để bản nén đổi') -and $s2 -ceq (So $ad)) 'lưu xong: danh sách nén là dữ liệu mới'
   # Danh sách dùng chung trong bộ nhớ: xem chuông không được để lại dấu vết trong đó
   $cot = { (@((Api $ad GET '/api/docs').json)[0].PSObject.Properties.Name | Sort-Object) -join ',' }; $truoc = & $cot
   [void](Api $cb GET '/api/thong-bao'); [void](Api $vt GET '/api/thong-bao'); Check ((& $cot) -eq $truoc) 'xem chuông không làm đổi danh sách văn bản'
@@ -285,6 +294,7 @@ try {
   Nhom 'Thông tin liên hệ'
   Check ((Api $ad PUT '/api/contact' @{ coQuan = @{ ten = '  ' }; vanThu = @{} }).code -eq 400) 'thiếu tên cơ quan -> 400'
   Check ((Api $ad PUT '/api/contact' @{ coQuan = @{ ten = 'Đơn vị thử' }; vanThu = @{} }).code -eq 200) 'lưu thông tin liên hệ'
+  Check ((Api (Phien) GET '/api/contact').json.coQuan.ten -eq 'Đơn vị thử') 'GET /api/contact: ai cũng đọc được, kể cả chưa đăng nhập'
   Check ((Api $vt PUT '/api/contact' @{ coQuan = @{ ten = 'X' }; vanThu = @{} }).code -eq 403) 'văn thư sửa liên hệ -> 403'
 
   Nhom 'Sao lưu'
@@ -432,6 +442,17 @@ try {
   Check ((Api $gm DELETE "/api/y-kien/$ykg").code -eq 200) 'lần lưu bị lỗi không chuyển ý kiến sang tên đăng nhập mới (vẫn xóa được ý kiến của mình)'
   Check ((Api $ad PUT "/api/users/$gmId" @{ chucDanh = 'Không được ghi'; password = '12' }).code -eq 400) 'sửa chức danh kèm mật khẩu quá ngắn -> 400'
   Check (-not (Api $ad GET "/api/users/$gmId").json.chucDanh) 'lần lưu bị lỗi không ghi chức danh'
+
+  # Quản trị viên tự đổi cả hai tên trong một lần lưu: "sửa gần nhất" phải theo tên đăng nhập mới
+  [void](Api $ad POST '/api/users' @{ username = 'tst_tudoi_1'; fullname = 'Quản Trị Tự Đổi'; password = $pw; role = 'admin' })
+  $td = Phien; [void](Api $td POST '/api/login' @{ username = 'tst_tudoi_1'; password = $pw })
+  $tdId = (@((Api $ad GET '/api/users').json) | Where-Object { $_.username -eq 'tst_tudoi_1' }).id
+  $idt = (Api $vt POST '/api/docs' @{ soDen = 914; ngayDen = $nay; soKyHieu = '914/T'; coQuan = 'Đơn vị Thử'; trichYeu = 'Thử tự đổi tên'; nguoiXL = 'Quản Trị Tự Đổi' }).json.id
+  $s3 = So $cb -Nen; Check ((So $ad -Nen).Contains('Thử tự đổi tên') -and -not $s3.Contains('Thử tự đổi tên') -and $s3 -ceq (So $cb)) 'danh sách nén của cán bộ không có văn bản của người khác'
+  $r = Api $td PUT "/api/users/$tdId" @{ username = 'tst_tudoi_2'; fullname = 'Quản Trị Tên Mới' }
+  $x = (Api $ad GET "/api/docs/$idt").json
+  Check ($r.code -eq 200 -and $x.nguoiXL -eq 'Quản Trị Tên Mới' -and $x.capNhatBoiTen -eq 'Quản Trị Tên Mới') "tự đổi cả tên đăng nhập lẫn họ tên: văn bản hiện đúng người sửa gần nhất (được $($x.capNhatBoiTen))"
+  [void](Api $ad DELETE "/api/docs/$idt"); [void](Api $ad DELETE "/api/docs/$($idt)?tep=xoa"); [void](Api $ad DELETE "/api/users/$tdId")
 
   Nhom 'Họ tên có dấu phẩy, tên trong lịch sử gia hạn'
   Check ((Api $ad POST '/api/users' @{ username = 'tst_dauphay_1'; fullname = 'Nguyễn A, Trần B'; password = $pw; role = 'canbo' }).code -eq 400) 'tạo tài khoản có họ tên chứa dấu phẩy -> 400'
@@ -680,6 +701,10 @@ try {
   # Cùng dung lượng nhưng nội dung khác: vẫn phải chép và giữ bản trước
   Start-Sleep -Milliseconds 1100; [IO.File]::WriteAllText($td.FullName, 'BỊ sửa ngoài phần mềm'); (Get-Item -LiteralPath $td.FullName).LastWriteTimeUtc = (Get-Date).ToUniversalTime().AddMinutes(10); [void](Api $ad POST '/api/backup')
   Check ([IO.File]::ReadAllText($sao) -ceq 'BỊ sửa ngoài phần mềm' -and @(BanGiu).Count -eq 2) 'cùng dung lượng, khác nội dung: vẫn sao lưu và giữ bản trước'
+  # Không sao lưu được CSDL (tệp đếm số bị khóa ghi): tệp đính kèm mới vẫn phải được chép vào nơi sao lưu
+  $stt = Get-Item (Join-Path $tmp 'data\backup\so_thu_tu.txt'); $stt.IsReadOnly = $true
+  [void](Tai $ad 'khi-sao-luu-loi.pdf'); $ma = (Api $ad POST '/api/backup').code; $stt.IsReadOnly = $false
+  Check ($ma -eq 500 -and @(Get-ChildItem (Join-Path $tmp 'data\backup\Tep_dinh_kem') -Recurse -Filter '*khi-sao-luu-loi.pdf').Count -eq 1) "sao lưu CSDL lỗi ($ma): tệp đính kèm mới vẫn được sao lưu"
   [IO.File]::WriteAllBytes($td.FullName, $tep)
   # Đính kèm mà không ghi được nhật ký (ổ đầy đúng lúc đó): không được lưu nửa chừng, nếu không người dùng tải lại sẽ thành hai tệp
   $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)); $tDb = $asm.GetType('Db')

@@ -467,6 +467,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - TỆP ĐÍNH KÈM cũng được sao lưu: mỗi lần sao lưu (và mỗi giờ khi máy chủ chạy) phần mềm chép các
      tệp mới / đã đổi từ data\files sang data\backup\Tep_dinh_kem (giữ nguyên thư mục năm\ngày).
      Tệp đã xóa trong phần mềm vẫn được giữ trong bản sao (lấy lại được nếu xóa nhầm).
+     Sao lưu cơ sở dữ liệu bị lỗi thì tệp đính kèm vẫn được chép.
      Tệp trong data\files bị sửa hoặc hỏng ngoài phần mềm: bản sao trước đó vẫn giữ trong Tep_dinh_kem, tên có
      thêm ".cu-<ngày giờ>" (bỏ đuôi này là mở được), và nhật ký máy chủ (data\nhat-ky-may-chu.txt) ghi lại.
      Bản sao trong data\backup nằm CÙNG ổ cứng với dữ liệu: nên chọn "Sao lưu thêm" sang ổ đĩa khác
@@ -510,8 +511,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
          quan thì bỏ phần đó). Lấy từ Thông tin cá nhân; tự cập nhật ngay khi sửa thông tin cá
          nhân / thông tin liên hệ, khi quay lại cửa sổ và mỗi phút một lần.
        + Chưa đăng nhập: "Phần mềm Quản lý văn bản được tạo bởi MạnhNT - SĐT: 0973.032.890".
-   - Phông chữ: Roboto, đi kèm phần mềm tại www\assets\fonts (giấy phép miễn phí SIL OFL, xem
-     OFL.txt). Mọi máy trong mạng LAN hiển thị cùng một phông, không cần cài phông trên từng máy.
+   - Phông chữ đi kèm phần mềm tại www\assets\fonts (giấy phép miễn phí SIL OFL, xem OFL.txt), mỗi kiểu
+     giao diện một phông (xem KIỂU GIAO DIỆN bên dưới). Mọi máy trong mạng LAN hiển thị cùng một phông, không cần cài phông trên từng máy.
    - Chi tiết văn bản đến > Tệp đính kèm: mỗi tệp hiện kích thước, thời gian và người đính kèm.
        Xem trực tiếp  : mở tệp phủ kín cửa sổ phần mềm (tự co giãn theo cửa sổ), góc phải trên có
                         nút "In văn bản" và "Đóng" (hoặc nhấn Esc). Xem được PDF, ảnh, TXT;
@@ -635,7 +636,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      "TẤT CẢ ĐẠT" hoặc danh sách mục LỖI. Thêm -Exe <đường dẫn> để thử một tệp exe khác.
    - Kiểm thử phần xử lý của giao diện (ngày tháng, lọc, sắp xếp, đọc / ghi Excel), không cần build; máy có Node.js:
        node cong-cu\kiem-thu\kiem-tra-giao-dien.js
-   - Kiểm thử tự cập nhật (khoảng 2 phút, cần Node.js): cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
+   - Kiểm thử tự cập nhật (khoảng 3 phút, cần Node.js): cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
    - Phát hành bản mới lên GitHub: cong-cu\phat-hanh.ps1 (cách dùng ghi ở đầu tệp). Khóa ký nằm ở
      <thư mục người dùng>\.qlvb-khoa\khoa-ky.xml, chỉ có trên máy phát hành: hãy chép một bản ra USB cất kỹ. Mất khóa thì
      các máy chủ không nhận bản mới nữa, phải chép tay; lộ khóa thì người khác giả được bản cập nhật.

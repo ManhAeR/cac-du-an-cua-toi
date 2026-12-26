@@ -881,13 +881,11 @@ static class App
                 catch (HttpError e) { res = Err(e.Status, e.Message); }
                 catch (DbError e) { Console.WriteLine("[CSDL] " + e.Message); res = Err(500, LoiRo(e) ?? "Lỗi cơ sở dữ liệu: " + e.Message); }
                 catch (Exception e) { Console.WriteLine("[LỖI] " + e); res = Err(500, LoiRo(e) ?? "Lỗi máy chủ: " + e.Message); }
-                if (req != null && res.Body.Length > 1024 && (req.H("Accept-Encoding") ?? "").Contains("gzip")
+                if (req != null && res.Body.Length > 1024 && NhanGzip(req) && !res.Headers.Contains(DA_NEN)
                     && (res.Type.StartsWith("application/json") || res.Type.StartsWith("text/") || res.Type.Contains("javascript")))
                 {
-                    var ms = new MemoryStream();
-                    using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, true)) gz.Write(res.Body, 0, res.Body.Length);
-                    res.Body = ms.ToArray();
-                    res.Headers.Add("Content-Encoding: gzip"); res.Headers.Add("Vary: Accept-Encoding");
+                    res.Body = Nen(res.Body);
+                    res.Headers.Add(DA_NEN); res.Headers.Add("Vary: Accept-Encoding");
                 }
                 using (res.Luong) Write(s, res);
                 if (req == null)
@@ -998,6 +996,14 @@ static class App
     }
 
     // ---------- Tiện ích ----------
+    const string DA_NEN = "Content-Encoding: gzip";
+    static bool NhanGzip(Req r) { return (r.H("Accept-Encoding") ?? "").Contains("gzip"); }
+    static byte[] Nen(byte[] b)
+    {
+        var ms = new MemoryStream();
+        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, true)) gz.Write(b, 0, b.Length);
+        return ms.ToArray();
+    }
     static Resp J(object o) { var r = new Resp(); r.Body = Encoding.UTF8.GetBytes(Json.Serialize(o)); return r; }
     static Resp Ok() { return J(new Dictionary<string, object> { { "ok", true } }); }
     // Lỗi hay gặp của ổ đĩa, tệp: nói bằng tiếng Việt, không lộ đường dẫn trên máy chủ (chi tiết có trong nhật ký máy chủ); lỗi khác -> null
@@ -1219,17 +1225,28 @@ static class App
         {
             if (seg.Length == 1 && m == "GET")
             {
-                string etag = "\"" + KhoaSo() + "-" + u["id"] + "\"";
+                string khoa = KhoaSo(), etag = "\"" + khoa + "-" + u["id"] + "\"";
                 if (r.H("If-None-Match") == etag)
                 {
                     var nm = new Resp { Status = 304 };
                     nm.Headers.Add("ETag: " + etag); nm.Headers.Add("Cache-Control: private, no-cache");
                     return nm;
                 }
-                ILookup<long, Dictionary<string, object>> giao; var rows = DocSo(out giao);
+                Resp ds; ILookup<long, Dictionary<string, object>> giao;
                 if ((string)u["role"] == "canbo")
-                    rows = rows.Where(d => IsAssigned(S(d["nguoiXL"]), (string)u["fullname"])).ToList();
-                var ds = J(rows);
+                    ds = J(DocSo(out giao).Where(d => IsAssigned(S(d["nguoiXL"]), (string)u["fullname"])).ToList());
+                else if (!NhanGzip(r)) ds = J(DocSo(out giao));
+                else
+                {
+                    // Cả sổ giống nhau với mọi người: chuyển JSON và nén một lần cho mỗi lần dữ liệu đổi (sổ lớn, nhiều máy cùng tải lại)
+                    ds = new Resp();
+                    lock (khoaNen)
+                    {
+                        if (khoa != nenKhoa) { nenSo = Nen(J(DocSo(out giao)).Body); nenKhoa = khoa; }
+                        ds.Body = nenSo;
+                    }
+                    ds.Headers.Add(DA_NEN); ds.Headers.Add("Vary: Accept-Encoding");
+                }
                 ds.Headers.Add("ETag: " + etag); ds.Headers.Add("Cache-Control: private, no-cache");
                 return ds;
             }
@@ -1770,7 +1787,7 @@ static class App
             if (fn != (string)old["fullname"])
             {
                 changes.Insert(0, "họ tên → " + fn);
-                int n = RenameAssignee((string)old["fullname"], fn, id, S(me["username"]));
+                int n = RenameAssignee((string)old["fullname"], fn, id, id == (long)me["id"] ? un : S(me["username"]));
                 if (n > 0) changes.Insert(1, "đồng bộ tên mới vào " + n + " văn bản đã giao");
             }
             if (role != (string)old["role"]) changes.Add("vai trò → " + role);
@@ -1922,6 +1939,7 @@ static class App
     }
 
     static string KhoaSo() { return db.DoiSo() + "-" + phienKhoiPhuc + "-" + Today(); }   // có ngày: danh sách nhắc báo cáo đổi theo ngày
+    static readonly object khoaNen = new object(); static string nenKhoa; static byte[] nenSo;   // GET /api/docs đã nén
     static string soKhoa; static List<Dictionary<string, object>> soDs; static ILookup<long, Dictionary<string, object>> soGiao;
     // Cả sổ (trừ Thùng rác) và các lần giao việc theo văn bản. Đọc một lần cho mỗi lần dữ liệu đổi rồi mọi người dùng chung: KHÔNG được sửa các dòng trả về
     static List<Dictionary<string, object>> DocSo(out ILookup<long, Dictionary<string, object>> giao)
@@ -2995,10 +3013,13 @@ static class App
     // Sao lưu CSDL rồi tệp đính kèm, nơi sao lưu thêm (ngoài backupLock: chép sang USB có thể mất nhiều phút)
     public static string Backup(string giu = null)
     {
-        string name = SaoLuuCsdl(giu);
-        try { DongBoTep(); } catch (Exception e) { Log("Lỗi sao lưu tệp đính kèm: " + e.Message); }
-        try { DongBoNoiThem(name); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
-        return name;
+        string name = null;
+        try { return name = SaoLuuCsdl(giu); }
+        finally   // CSDL sao lưu lỗi thì tệp đính kèm vẫn phải được chép
+        {
+            try { DongBoTep(); } catch (Exception e) { Log("Lỗi sao lưu tệp đính kèm: " + e.Message); }
+            try { DongBoNoiThem(name); } catch (Exception e) { Log("Lỗi sao lưu thêm: " + e.Message); }
+        }
     }
 
     // giu: tệp không được dọn khi giữ 30 bản gần nhất (bản sao lưu đang dùng để khôi phục)

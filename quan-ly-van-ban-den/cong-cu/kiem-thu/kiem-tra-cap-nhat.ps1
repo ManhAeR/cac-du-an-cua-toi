@@ -1,7 +1,7 @@
 ﻿# =====================================================================================
 #  KIỂM THỬ TỰ CẬP NHẬT – chạy:  powershell -ExecutionPolicy Bypass -File cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
 #  Dựng exe thử từ src\ với KHÓA THỬ và máy chủ tải giả trên máy này (node), trong thư mục tạm. Không vào Internet,
-#  không đụng khóa thật, data\ thật hay máy chủ đang chạy. Khoảng 1–2 phút.  -Chi <tên nhóm>: chỉ chạy một nhóm.
+#  không đụng khóa thật, data\ thật hay máy chủ đang chạy. Khoảng 3 phút.  -Chi <tên nhóm>: chỉ chạy một nhóm.
 # =====================================================================================
 param([string]$Chi = '', [int]$Cong = 19000)
 $ErrorActionPreference = 'Stop'

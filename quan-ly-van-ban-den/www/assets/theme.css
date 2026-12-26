@@ -260,7 +260,7 @@ button .ico, .btn .ico, button img{pointer-events:none}
 .steps li span{grid-column:1 / -1;margin-top:8px;color:var(--muted);font-size:.93em}
 dl.info{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px}
 dl.info dt{color:var(--muted)}
-dl.info dd{margin:0;font-weight:500}
+dl.info dd{margin:0;font-weight:500;overflow-wrap:anywhere}   /* thư điện tử, trang web dài: xuống dòng, không đẩy trang tràn ngang */
 details.faq{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);padding:12px 16px;margin-bottom:8px}
 details.faq summary{cursor:pointer;font-weight:600}
 details.faq p{margin:8px 0 0;color:var(--muted)}

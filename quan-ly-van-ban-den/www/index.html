@@ -395,7 +395,8 @@
   .hs-t{width:100%;border-collapse:collapse}
   .hs-t th,.hs-t td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
   .hs-t .c{text-align:center;white-space:nowrap}
-  .hs-t .c button{margin:1px 2px}
+  .hs-t .c button{margin:1px 2px;white-space:nowrap}
+  @media(max-width:880px){.hs-t td.c{white-space:normal}}   /* cửa sổ "Hẹp": các nút thao tác xuống dòng thay vì phải cuộn ngang */
   @media(max-width:700px){.hs-t{font-size:.9em} .hs-t :is(th,td):nth-child(3):not(:last-child), #dlgHS .dlg-b > .hs-t :is(th,td):nth-child(4){display:none}}
   #dlgHS h4{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:16px 0 8px}
   .tk-top{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
@@ -853,7 +854,7 @@
   <div class="dlg-f"><button type="button" data-close>Đóng</button></div>
 </dialog>
 
-<!-- Sao lưu và Khôi phục (chỉ quản trị viên) -->
+<!-- Cập nhật phần mềm (chỉ quản trị viên) -->
 <dialog id="dlgCapNhat">
   <div class="dlg-h"><span><img class="ico" src="/assets/icons/refresh.svg" alt="">Cập nhật phần mềm</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
@@ -870,6 +871,8 @@
   <div class="dlg-f"><button type="button" data-close>Đóng</button><button type="button" id="cnTep" data-ico="folder-open">Cài từ tệp</button><button type="button" id="cnKiem" data-ico="search">Kiểm tra ngay</button><button type="button" class="pri" id="cnCai" data-ico="download">Cập nhật ngay</button></div>
   <input type="file" id="cnChon" accept=".zip" hidden>
 </dialog>
+
+<!-- Sao lưu và Khôi phục (chỉ quản trị viên) -->
 <dialog id="dlgBackup">
   <div class="dlg-h"><span><img class="ico" src="/assets/icons/database-backup.svg" alt="">Sao lưu và Khôi phục</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
@@ -914,7 +917,7 @@
 
 <!-- Thùng rác (chỉ quản trị viên): văn bản đã xóa, giữ 30 ngày -->
 <dialog id="dlgTR">
-  <div class="dlg-h"><span><img class="ico" src="/assets/icons/trash-2.svg" alt="">Thùng rác</span><button type="button" data-close title="Đóng" aria-label="Đóng">✕</button></div>
+  <div class="dlg-h"><span><img class="ico" src="/assets/icons/trash-2.svg" alt="">Thùng rác</span><button type="button" data-close title="Đóng" aria-label="Đóng"><img class="ico solo" src="/assets/icons/close.svg" alt=""></button></div>
   <div class="dlg-b">
     <p class="muted" id="trNote" style="margin-top:0"></p>
     <table id="trTable">

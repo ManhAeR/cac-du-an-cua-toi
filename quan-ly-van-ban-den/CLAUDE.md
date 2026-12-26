@@ -16,13 +16,13 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 - Chỉ dùng API có trong .NET Framework 4.x + các assembly đang tham chiếu trong `build.bat` (System.Web.Extensions, System.Windows.Forms, System.Drawing). Không NuGet, không thư viện ngoài.
 - Không dùng thư viện JS/CSS từ CDN — phải chạy được khi không có Internet.
 - Mọi endpoint API (`/api/*` trong `App.Route`) phải có test. Bộ test: `cong-cu/kiem-thu/chay-kiem-thu.ps1` (PowerShell gọi API trên máy chủ tạm với dữ liệu trống, không chạy trên `data/` thật; `-Exe <đường dẫn>` để thử một bản exe khác); thêm mục mới vào đó, nhớ gửi header `X-VBD: 1` cho yêu cầu khác GET.
-- Tự cập nhật có bộ thử riêng: `cong-cu/kiem-thu/kiem-tra-cap-nhat.ps1` (khóa thử, máy chủ tải giả, bản mới hỏng, mất điện; khoảng 2 phút). Sửa `CapNhat.cs`, `App.VaoXuLy` hay các API `cap-nhat`, `may-tram`, `trang-thai` thì phải chạy.
+- Tự cập nhật có bộ thử riêng: `cong-cu/kiem-thu/kiem-tra-cap-nhat.ps1` (khóa thử, máy chủ tải giả, bản mới hỏng, mất điện; khoảng 3 phút). Sửa `CapNhat.cs`, `App.VaoXuLy` hay các API `cap-nhat`, `may-tram`, `trang-thai` thì phải chạy.
 - Logic trong `www/index.html` (ngày, lọc, sắp xếp, Excel) có test: `node cong-cu/kiem-thu/kiem-tra-giao-dien.js` (lấy hàm cấp ngoài cùng theo tên, chạy trong Edge không cửa sổ). Mã QR: `node cong-cu/kiem-thu/kiem-tra-qr.js`. Hộp thoại và menu khay: `cong-cu/kiem-thu/kiem-tra-cua-so.ps1` (có cửa sổ nhỏ hiện lên khoảng 30 giây).
 - Xử lý lỗi theo mẫu sẵn có trong `Server.cs`:
   - Lỗi phía người dùng: `throw new HttpError(status, "<thông báo tiếng Việt>")` (400 dữ liệu sai, 401 chưa đăng nhập, 403 không có quyền, 404, 413). Vòng xử lý yêu cầu tự chuyển thành `Err(status, msg)` → JSON `{"error": "..."}`.
   - Lỗi SQLite đi qua `DbError`; lỗi khác được bắt chung và trả 500 — không nuốt lỗi im lặng trong handler.
   - Lỗi nền (sao lưu, mở thư mục…) ghi nhật ký bằng `App.Log(...)` / `Console.WriteLine("[" + LogNow() + "] ...")`.
-- Danh sách văn bản (`DocSo`) đọc một lần rồi mọi yêu cầu dùng chung trong bộ nhớ: không sửa các dòng trả về; dữ liệu mới gắn thêm phải làm đổi `KhoaSo` (ghi bằng `db.Exec`, không `ExecPhu`).
+- Danh sách văn bản (`DocSo`) đọc một lần rồi mọi yêu cầu dùng chung trong bộ nhớ: không sửa các dòng trả về; dữ liệu mới gắn thêm phải làm đổi `KhoaSo` (ghi bằng `db.Exec`, không `ExecPhu`). Trừ cán bộ, mọi người nhận chung một bản đã nén (`nenSo`): không gắn dữ liệu riêng của từng người vào danh sách này.
 - SQL luôn dùng tham số `?` qua `db.Exec/Query/Scalar`, không nối chuỗi giá trị vào câu lệnh.
 - Thao tác thay đổi dữ liệu phải ghi nhật ký người dùng bằng `Log(u, "<hành động>", docId, "<chi tiết>")`.
 - Kiểm tra quyền bằng hàm kiểm tra vai trò sẵn có trước khi thực hiện thao tác quản trị.

@@ -50,7 +50,13 @@ function Bam($h, $chu) { $n = Nut $h $chu; if (!$n) { throw "không thấy nút 
 function Chu($h) { ([W]::Kids($h) | % { [W]::Text($_) } | ? { $_ }) -join ' | ' }
 # Mở menu khay: gửi đúng thông điệp Windows gửi cho biểu tượng khi bấm chuột phải
 function Khay($p, $dir, $msg = 0x205) { $k = ((Get-Content "$dir\data\khay-he-thong.txt")[0]) -split ' '; [void][W]::PostMessage([IntPtr][long]$k[0], 0x800, [IntPtr][int]$k[1], [IntPtr]$msg) }
-function Menu($p, $dir) { Khay $p $dir; Cho { [W]::Top($p.Id) | ? { [W]::Cls($_) -like '*20808*' } | select -First 1 } }
+# Cửa sổ khác bật lên đúng lúc đó (các bộ thử khác chạy cùng khi phát hành) thì menu tự đóng: mở lại, tối đa 3 lần
+function Menu($p, $dir) {
+  foreach ($lan in 1..3) {
+    Khay $p $dir; $m = Cho { [W]::Top($p.Id) | ? { [W]::Cls($_) -like '*20808*' } | select -First 1 } 3000
+    if ($m) { return $m }; Write-Host "  (menu khay chưa hiện, mở lại: lần $lan)"
+  }
+}
 function Chon($p, $dir, $mau) {
   $m = Menu $p $dir; if (!$m) { throw 'không mở được menu khay' }
   $i = [W]::Items($m) | ? { $_[0] -like $mau } | select -First 1; if (!$i) { throw "không thấy mục $mau" }

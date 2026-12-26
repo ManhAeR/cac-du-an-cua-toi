@@ -201,7 +201,7 @@ static class CheDoMay
     static string Tep { get { return Path.Combine(Dir, "che-do.txt"); } }
     static bool CoWww { get { return Directory.Exists(Path.Combine(Dir, "www")); } }
 
-    static string DaLuu()
+    internal static string DaLuu()
     {
         try
         {

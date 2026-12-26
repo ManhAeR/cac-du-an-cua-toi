@@ -210,6 +210,11 @@ try {
     Check ((MoTram $m.B) -eq $tot) 'lấy bản mới từ máy chủ và tự thay'
     Check ((MoTram $m.B) -eq $tot -and -not (Test-Path "$mt\$TEPEXE.cu") -and -not (Test-Path "$mt\$TEPEXE.moi")) 'mở lần sau: dọn bản cũ, không tải lại'
     Check (-not (Test-Path "$mt\data")) 'không tạo gì thêm trên máy trạm'
+    # giải nén cả gói (có www) trên máy trạm: theo lựa chọn đã ghi nhớ, không theo thư mục www
+    foreach ($x in @('may-tram', $tot, 'máy trạm có thư mục www: vẫn tự cập nhật'), @('may-chu', $cu, 'thư mục của máy chủ: máy trạm không thay tệp')) {
+      $mt = "$TAM\may $($x[0]) www"; New-Item -ItemType Directory "$mt\www" | Out-Null; Copy-Item "$TAM\exe\cu.exe" "$mt\$TEPEXE"; Set-Content "$mt\che-do.txt" $x[0]
+      Check ((MoTram $m.B) -eq $x[1]) $x[2]
+    }
   }
 
   Nhom 'Tệp đang tải lên' {

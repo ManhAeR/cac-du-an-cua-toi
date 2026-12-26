@@ -535,7 +535,7 @@ static class CapNhat
     // Lỗi gì cũng bỏ qua, lần mở sau thử lại: cập nhật không được làm người dùng mất cửa sổ đang dùng
     public static void MayTram(string url)
     {
-        if (Directory.Exists(Path.Combine(Root, "www"))) return;   // thư mục của máy chủ: có đường cập nhật riêng
+        if (Directory.Exists(Path.Combine(Root, "www")) && CheDoMay.DaLuu() != CheDoMay.TRAM) return;   // thư mục của máy chủ: có đường cập nhật riêng (máy trạm giải nén cả gói cũng có www)
         string moiExe = Exe + ".moi", cuExe = Exe + ".cu";
         try
         {

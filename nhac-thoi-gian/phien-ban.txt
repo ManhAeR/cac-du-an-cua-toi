@@ -1,4 +1,8 @@
-﻿1.0.6 - 26/12/2026
+﻿1.0.7 - 27/12/2026
+- Cập nhật an toàn hơn: bản mới không cài được hoặc sập ngay khi mở thì phần mềm tự quay về bản đang dùng
+- Ngày nghỉ gõ nhầm năm quá xa (sau 2100) thì báo dòng sai, không còn làm phần mềm không mở được
+
+1.0.6 - 26/12/2026
 - Hỗ trợ ca đêm: giờ tan làm đặt được từ 00:00 đến 23:59, nhắc và đếm ngược chạy qua nửa đêm
 - Tan làm trước 09:00 là ca bắt đầu từ hôm trước; ngày làm và ngày nghỉ lễ chọn theo ngày bắt đầu ca
 - "Chỉ hôm nay", "Không nhắc hôm nay" và ẩn linh vật giữ hiệu lực cho cả ca, kể cả khi đã qua nửa đêm

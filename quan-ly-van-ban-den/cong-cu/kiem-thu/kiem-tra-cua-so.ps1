@@ -13,7 +13,8 @@ $ten = Split-Path $Exe -Leaf
 $tmp = Join-Path $env:TEMP ('qlvb-cua-so-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $d = "$tmp\may"; New-Item -ItemType Directory $d | Out-Null
 Copy-Item $Exe $d; Copy-Item (Join-Path (Split-Path $Exe) 'www') $d -Recurse
-$cong = Get-Random -Minimum 19100 -Maximum 19900; $ts = "$cong", 'local', '--khong-mo-app', '--khong-bieu-tuong'
+$cong = Get-Random -Minimum 19400 -Maximum 19900;   # 19000–19399: kiem-tra-cap-nhat.ps1, hai bộ chạy cùng lúc khi phát hành
+$ts = "$cong", 'local', '--khong-mo-app', '--khong-bieu-tuong'
 $script:sai = 0; $script:dat = 0; $chay = New-Object System.Collections.ArrayList
 function Check($ok, $t) { if ($ok) { $script:dat++; Write-Host "  ĐẠT  $t" -ForegroundColor Green } else { $script:sai++; Write-Host "  SAI  $t" -ForegroundColor Red } }
 function Mo($a) { $p = Start-Process (Join-Path $d $ten) -ArgumentList $a -WorkingDirectory $d -PassThru; [void]$chay.Add($p); $p }

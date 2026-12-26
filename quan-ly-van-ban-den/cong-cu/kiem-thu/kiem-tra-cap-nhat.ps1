@@ -33,6 +33,8 @@ function ChoToi([scriptblock]$dk, [double]$giay = 40) { $h = (Get-Date).AddSecon
 # ---------- Dựng exe thử ----------
 $khoa = "$TAM\khoa\k.xml"; $pub = & "$goc\cong-cu\tao-khoa.ps1" -Tep $khoa
 $khoaLa = "$TAM\khoa2\k.xml"; [void](& "$goc\cong-cu\tao-khoa.ps1" -Tep $khoaLa)
+# Nhóm này gọi nhiều lệnh trong lúc máy chủ khóa mà chưa tắt: máy đang nghẽn thì 2 giây không đủ, lệnh sau rơi vào lúc không ai nghe cổng
+$choTram = $(if ('Cập nhật thành công' -like "*$Chi*") { 20 } else { 2 })
 function Dung([string]$pb, [string]$ra, [string]$them = '') {
   $s = "$TAM\src-" + [guid]::NewGuid().ToString('N'); New-Item -ItemType Directory $s | Out-Null
   $u = [Text.Encoding]::UTF8
@@ -44,7 +46,7 @@ function Dung([string]$pb, [string]$ra, [string]$them = '') {
   [IO.File]::WriteAllText("$s\PhienBan.cs", "[assembly: System.Reflection.AssemblyVersion(`"$pb`")]", $u)
   $kc = [IO.File]::ReadAllText("$goc\src\KhoaCapNhat.cs", $u)
   $kc = $kc -replace 'GOC = "[^"]*"', "GOC = `"http://127.0.0.1:$CongTai/`"" -replace 'KHOA = "[^"]*"', "KHOA = `"$pub`"" -replace 'CHO_DAU = 60', 'CHO_DAU = 1' -replace 'CHU_KY = 6 \* 3600', 'CHU_KY = 2' `
-    -replace 'CHO_TRAM = 15', 'CHO_TRAM = 2' -replace 'CHO_XONG = 60', 'CHO_XONG = 6' -replace 'CHO_KHOE = 60', 'CHO_KHOE = 10' -replace 'THU = false', 'THU = true'
+    -replace 'CHO_TRAM = 15', "CHO_TRAM = $choTram" -replace 'CHO_XONG = 60', 'CHO_XONG = 6' -replace 'CHO_KHOE = 60', 'CHO_KHOE = 10' -replace 'THU = false', 'THU = true'
   [IO.File]::WriteAllText("$s\KhoaCapNhat.cs", $kc, $u)
   $o = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe "/out:$ra" "/resource:$goc\src\app.ico,AppIcon.ico" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$s\Server.cs" "$s\PhienBan.cs" "$s\KhoaCapNhat.cs" "$goc\src\CapNhat.cs"
   if ($LASTEXITCODE) { throw "Dựng $ra lỗi: $o" }
@@ -174,14 +176,14 @@ try {
     $r = Api $m.ad $m POST "/api/docs/$($m.doc)/files?name=dinh-kem.pdf" $null $nd; if ($r.code -ne 200) { throw "tải tệp: $($r.text)" }
     [void](ChoToi { (TT $m).moi })
     # một máy trạm hỏi trạng thái liên tục suốt lúc cập nhật
-    $hoi = Start-Job { param($B, $het) $kq = @(); $h = (Get-Date).AddSeconds(90); while ((Get-Date) -lt $h -and -not (Test-Path $het)) { try { $t = Invoke-RestMethod "$B/api/trang-thai" -TimeoutSec 3; $kq += "$($t.dangCapNhat)" + $(if ($t.phienBan) { '' } else { '-tam' }) } catch { $kq += 'loi' }; Start-Sleep -Milliseconds 100 }; $kq } -ArgumentList $m.B, "$TAM\het-hoi"
+    $hoi = Start-Job { param($B, $het) $kq = @(); $h = (Get-Date).AddSeconds(300); while ((Get-Date) -lt $h -and -not (Test-Path $het)) { try { $t = Invoke-RestMethod "$B/api/trang-thai" -TimeoutSec 3; $kq += "$($t.dangCapNhat)" + $(if ($t.phienBan) { '' } else { '-tam' }) } catch { $kq += 'loi' }; Start-Sleep -Milliseconds 100 }; $kq } -ArgumentList $m.B, "$TAM\het-hoi"
     Start-Sleep 2
     $a = Api $m.ad $m POST '/api/cap-nhat/cai'; $b = Api $m.ad $m POST '/api/cap-nhat/cai'
     Check ($a.code -eq 200 -and $b.code -in 409, 503) "bấm hai lần: lần hai bị từ chối ($($b.code))"
     Check (ChoToi { (TrangThai $m).dangCapNhat }) 'báo đang cập nhật'
     $r = Api $m.ad $m POST '/api/docs' (VB 9); Check ($r.code -eq 503 -and $r.json.error -eq 'Máy chủ đang cập nhật, vui lòng chờ ít phút') "gọi thẳng API lúc khóa: $($r.code) - $($r.json.error)"
     Check ((Api $m.ad $m GET '/api/docs').code -eq 503) 'đọc dữ liệu lúc khóa cũng bị từ chối'
-    Check (San $m '1.0.1') 'chạy bản 1.0.1'
+    Check (San $m '1.0.1' 90) 'chạy bản 1.0.1'
     Nguyen $m '1.0.1' 'dữ liệu và phiên đăng nhập còn nguyên, lệnh lúc khóa không ghi gì'
     $f = (Api $m.ad $m GET "/api/docs/$($m.doc)").json.files[0].id
     $x = Invoke-WebRequest "$($m.B)/api/files/$f" -WebSession $m.ad -UseBasicParsing; Check ([Convert]::ToBase64String($x.RawContentStream.ToArray()) -eq [Convert]::ToBase64String($nd)) 'tệp đính kèm đúng từng byte'

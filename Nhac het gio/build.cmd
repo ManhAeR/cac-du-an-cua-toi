@@ -9,10 +9,11 @@ build\Test.exe src\gio-lam.ini phien-ban.txt || exit /b 1
 set KEM=/resource:src\app.ico,app.ico /resource:src\gio-lam.ini,gio-lam.ini /resource:phien-ban.txt,phien-ban.txt
 for %%f in (src\hinh\*.png) do set KEM=!KEM! /resource:%%f,%%~nxf
 "%CSC%" /nologo /codepage:65001 /target:winexe /win32manifest:src\app.manifest /win32icon:src\app.ico !KEM! /out:build\NhacHetGio.exe src\*.cs || exit /b 1
+del /q NhacHetGio.exe.cu 2>nul
+move /y build\NhacHetGio.exe NhacHetGio.exe >nul 2>nul && goto xong
 rem Phan mem dang chay thi Windows khong cho ghi de, nhung cho doi ten.
-del /q NhacHetGio.exe.cu 2>nul
 if exist NhacHetGio.exe.cu (echo Hay tat phan mem dang chay roi dung lai. & exit /b 1)
-if exist NhacHetGio.exe ren NhacHetGio.exe NhacHetGio.exe.cu
+ren NhacHetGio.exe NhacHetGio.exe.cu || exit /b 1
 move /y build\NhacHetGio.exe NhacHetGio.exe >nul || exit /b 1
-del /q NhacHetGio.exe.cu 2>nul
+:xong
 echo Da tao NhacHetGio.exe

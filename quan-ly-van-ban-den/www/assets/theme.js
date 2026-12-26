@@ -265,7 +265,8 @@ else if (!location.pathname.startsWith('/khung/')) {
   // giao diện tự chỉnh của từng máy (ghi kèm md = mã mặc định lúc chỉnh) bị bỏ, mọi máy chuyển sang mặc định mới.
   const KEY_MD = 'vbd_theme_md';
   let md = { s: {}, t: '' };
-  try { const x = JSON.parse(localStorage.getItem(KEY_MD)); if (x && x.s) md = { s: x.s, t: x.t || '' }; } catch (e) {}
+  const docMd = () => { try { const x = JSON.parse(localStorage.getItem(KEY_MD)); if (x && x.s) md = { s: x.s, t: x.t || '' }; } catch (e) {} };
+  docMd();
   // Chuyển giá trị Độ rộng cửa sổ của bản cũ (1100 = Hẹp; 1500 "Vừa" đã bỏ → Vừa màn hình)
   const chuan = s => { s.width = s.width === '1100' || s.width === 'half' ? 'half' : 'none'; return s; };
   const macDinh = () => chuan(Object.assign({}, DEFAULTS, md.s));
@@ -336,7 +337,7 @@ else if (!location.pathname.startsWith('/khung/')) {
   apply(cur);
   darkMq.addEventListener && darkMq.addEventListener('change', () => { if (cur.mode === 'auto') apply(cur); });
   // Trang khác cùng máy (khung ngoài / trang trong khung, tab khác) vừa đổi giao diện: áp dụng ngay, không chờ lần hỏi máy chủ
-  window.addEventListener('storage', e => { if ((e.key === KEY || e.key === KEY_MD) && !suaMacDinh) { cur = load(); apply(cur); sync(); } });
+  window.addEventListener('storage', e => { if ((e.key === KEY || e.key === KEY_MD) && !suaMacDinh) { docMd(); cur = load(); apply(cur); sync(); } });
 
   // suaMacDinh = true: bảng cài đặt đang mở ở chế độ "Sửa giao diện mặc định" (quản trị viên), chỉnh trên bản nháp `nhap`
   let suaMacDinh = false, nhap = null;
@@ -538,9 +539,12 @@ else if (!location.pathname.startsWith('/khung/')) {
     ['thungrac', 'Thùng rác', 'trash-2', '#64748b', 1],
     ['log', 'Nhật ký hệ thống', 'logs', '#16a34a', 1],
     ['capnhat', 'Cập nhật phần mềm', 'refresh', '#0284c7', 1],
-    ['#', ''],   // nhóm không tên: mục chiếm cả hàng (gộp ô)
+    ['#', ''],   // nhóm không tên: các mục nằm chung một hàng, chiếm cả bề ngang (gộp ô)
+    ['huongdan', 'Hướng dẫn sử dụng', 'book-open-text', '#0891b2', 0],   // nội dung theo vai trò: www/huong-dan
     ['logout', 'Đăng xuất', 'log-out', '#dc2626', 0],
   ];
+  // Vai trò được thấy một mục: 0 mọi tài khoản, 1 quản trị viên, 2 quản trị viên và văn thư
+  const duocThay = (m, vai) => !m[4] || vai === 'admin' || (m[4] === 2 && vai === 'vanthu');
   // Trang Giới thiệu, Liên hệ (<body data-vao-so>): nút "Vào sổ văn bản" ở góc dưới bên phải giống Trang chính
   async function ganNutVaoSo() {
     if (!document.body.hasAttribute('data-vao-so')) return;
@@ -664,7 +668,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     if (cat) { el.title = t; el.dataset.tuTip = '1'; } else if (el.dataset.tuTip) { el.removeAttribute('title'); delete el.dataset.tuTip; }
   };
   document.addEventListener('mouseover', e => {
-    if (e.target.matches && e.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), textarea')) return tipOnhap(e.target);
+    if (e.target.matches && e.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=password]), textarea')) return tipOnhap(e.target);
     for (let el = e.target; el && el.nodeType === 1 && el !== document.body; el = el.parentElement) {
       if (el.id === 'docTable') return;
       if (getComputedStyle(el).textOverflow !== 'ellipsis') continue;
@@ -751,6 +755,6 @@ else if (!location.pathname.startsWith('/khung/')) {
   window.addEventListener('resize', veCuon, { passive: true });
 
   // taiLai(): gọi sau khi đăng nhập / đăng xuất; luuNgay(): gọi trước khi đăng xuất (gửi nốt thay đổi chưa lưu)
-  window.VbdTheme = { menuKhac: MENU_KHAC, suaMacDinh: moSuaMacDinh,
+  window.VbdTheme = { menuKhac: MENU_KHAC, duocThay, suaMacDinh: moSuaMacDinh,
     taiLai: kiemTraMacDinh, luuNgay: guiNgay };
 })();

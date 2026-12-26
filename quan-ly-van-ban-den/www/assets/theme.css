@@ -73,13 +73,13 @@ h1,h2,h3,h4{line-height:1.25}
 .chuong .so{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 .chuong-list{width:min(380px,92vw);max-height:min(460px,70vh);overflow:auto}
 .chuong-list .tb-dau{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px 8px;border-bottom:1px solid var(--line)}
-.site-header .chuong-list .tb-dau button{width:auto;display:inline-block;padding:4px 8px;color:var(--pri);font-size:.9em}
+.site-header .chuong-list .tb-dau button{width:auto;display:inline-block;padding:4px 8px;color:var(--pri-ink);font-size:.9em}
 .site-header .chuong-list .tb-muc{display:flex;gap:10px;align-items:flex-start;white-space:normal;padding:8px 10px}
 .chuong-list .tb-muc>span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .chuong-list .tb-muc b{font-weight:600;overflow-wrap:anywhere}
 .chuong-list .tb-muc small{color:var(--muted);overflow-wrap:anywhere}
 .chuong-list .tb-trong{margin:0;padding:14px 10px;color:var(--muted)}
-.site-header .chuong-list .tb-xem-cu{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;padding:8px 10px;border-top:1px solid var(--line);color:var(--pri);font-size:.9em}
+.site-header .chuong-list .tb-xem-cu{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;padding:8px 10px;border-top:1px solid var(--line);color:var(--pri-ink);font-size:.9em}
 .chuong-list .tb-cu{opacity:.72}
 .chuong-list .tb-cu b{font-weight:500}
 .menu-list{position:absolute;right:0;top:110%;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:45;min-width:220px;padding:4px}
@@ -177,7 +177,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 :root[data-mode=dark][data-header=light] :is(.site-header,.site-footer){--card:#fff;--line:#e5e7eb;--text:#1d1f24;--muted:#6b7280;--input:#fff;--hover:#eef2f7;--pri-soft:var(--pri-soft-l);--pri-ink:var(--pri-ink-l)}
 :root[data-header=light] .site-footer{background:var(--card);color:var(--text);border-top:3px solid var(--pri);box-shadow:0 -1px 3px rgba(0,0,0,.05)}
 :root[data-header=light] .footer-links a,:root[data-header=light] .footer-links button{color:var(--pri-ink)}
-:root[data-header=light] .footer-links a:hover,:root[data-header=light] .footer-links button:hover{color:var(--pri)}
+:root[data-header=light] .footer-links a:hover,:root[data-header=light] .footer-links button:hover{color:var(--text)}
 :root[data-footer=fixed] .site-footer{position:fixed;left:0;right:0;bottom:0;z-index:50}
 :root[data-footer=fixed] body{padding-bottom:var(--footer-h)}
 
@@ -301,7 +301,7 @@ details.faq p{margin:8px 0 0;color:var(--muted)}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 
 /* Thanh tiêu đề / chân trang: bỏ viền vàng dày, thay bằng vạch mảnh + bóng nhẹ */
-:root .site-header{border-bottom-width:2px;box-shadow:0 2px 10px rgba(16,24,40,.12);position:relative;z-index:5}
+:root .site-header{border-bottom-width:2px;box-shadow:0 2px 10px rgba(16,24,40,.12);position:relative;z-index:60}   /* trên chân trang (50): menu Khác của quản trị viên dài hơn khung giữa */
 :root .site-footer{border-top-width:2px}
 :root .site-nav a,:root .site-header :is(button,.btn){border-color:transparent;border-radius:999px;padding-left:14px;padding-right:14px;transition:background var(--ease),box-shadow var(--ease)}
 :root .site-nav a.active{background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
@@ -316,7 +316,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .mn-g + .mn-g{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}
 .mn-nhom{display:flex;align-items:center;padding:0 8px;margin-right:4px;border-right:1px solid var(--line);
   color:var(--muted);font-size:.86em;font-weight:600;white-space:nowrap;cursor:default;user-select:none}
-.mn-g > .mn-ds:only-child{grid-column:1/-1}
+.mn-g > .mn-ds:only-child{grid-column:1/-1;display:flex}
 
 /* Nút: chữ đậm vừa, chuyển màu mượt, vòng sáng khi chọn bằng bàn phím */
 button,.btn{font-weight:500;box-shadow:var(--sh-1);transition:background var(--ease),border-color var(--ease),box-shadow var(--ease),color var(--ease)}
@@ -512,7 +512,8 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 :root[data-bento]{
   --bg:#f8fafc; --card:#fff; --input:#fff; --text:#0f172a; --muted:#64748b;
   --line:rgba(15,23,42,.09); --thead:rgba(15,23,42,.03); --hover:rgba(56,189,248,.09); --chip:#eef2f7;
-  --grad:linear-gradient(120deg,#0ea5e9,#6366f1);
+  --grad:linear-gradient(120deg,#0270aa,#4f46e5);   /* nền dưới chữ trắng: tương phản ≥ 4,5:1, kể cả khi rê chuột (sáng thêm 8%) */
+  --grad-chu:var(--grad);   /* chữ và biểu tượng tô chuyển màu; nền tối dùng dải sáng hơn (bên dưới) */
   --glass:rgba(255,255,255,.7); --o-kinh:rgba(255,255,255,.62);
   --spot:rgba(56,189,248,.14); --luoi:rgba(15,23,42,.045);
   --sh-card:0 1px 2px rgba(15,23,42,.04),0 18px 40px -24px rgba(15,23,42,.25);
@@ -520,6 +521,7 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
   --aurora-1:rgba(56,189,248,.18); --aurora-2:rgba(129,140,248,.16); --aurora-3:rgba(52,211,153,.12);
 }
 :root[data-bento][data-mode=dark]{
+  --grad-chu:linear-gradient(120deg,#0ea5e9,#6366f1);
   --bg:#07090f; --card:#0d1119; --input:#0b0f17; --text:#e6edf7; --muted:#8c98ad;
   --line:rgba(255,255,255,.08); --thead:rgba(255,255,255,.03); --hover:rgba(56,189,248,.08); --chip:rgba(255,255,255,.06);
   --glass:rgba(10,13,20,.62); --o-kinh:rgba(255,255,255,.035);
@@ -561,7 +563,7 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 :root[data-bento][data-mode=dark] :is(.site-header,.site-footer){
   --card:#0d1119;--line:rgba(255,255,255,.08);--text:#e6edf7;--muted:#8c98ad;--input:rgba(255,255,255,.04);--hover:rgba(255,255,255,.07);
   --pri-soft:rgba(56,189,248,.12);--pri-ink:#7dd3fc;--glass:rgba(10,13,20,.62);--chip:rgba(255,255,255,.05)}
-:root[data-bento] .site-header h1{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+:root[data-bento] .site-header h1{background:var(--grad-chu);-webkit-background-clip:text;background-clip:text;color:transparent}
 
 /* Nút chính, hộp thoại, ô nhập */
 :root[data-bento] :is(button.pri,.btn.pri){background:var(--grad);box-shadow:0 10px 24px -10px rgba(14,165,233,.7)}
@@ -585,8 +587,8 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
 :root[data-bento] .hero::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;
   background:linear-gradient(90deg,#38bdf8,#818cf8,#34d399)}
 :root[data-bento] .hero h2{text-transform:none;letter-spacing:-.02em;font-weight:800;color:transparent;
-  background:var(--grad);-webkit-background-clip:text;background-clip:text}
-:root[data-bento] .hero-ico{background:var(--grad)}
+  background:var(--grad-chu);-webkit-background-clip:text;background-clip:text}
+:root[data-bento] .hero-ico{background:var(--grad-chu)}
 :root[data-bento] .hero p{color:var(--muted);opacity:1}
 :root[data-bento] .hero .btn{background:var(--grad);color:#fff;border-color:transparent}
 :root[data-bento] .hero .btn:hover{background:var(--grad);filter:brightness(1.08)}

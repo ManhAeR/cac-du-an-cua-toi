@@ -5,6 +5,9 @@ Chương trình chạy trong mạng nội bộ, KHÔNG cần Internet và KHÔNG
 Nếu máy chủ có Internet, phần mềm tự xem có phiên bản mới không (tắt được, xem mục 7).
 Không cần cài thêm phần mềm: dùng .NET Framework và SQLite có sẵn trong Windows 10/11.
 
+Tệp này là hướng dẫn đầy đủ, gồm cả cài đặt máy chủ, máy trạm. Hướng dẫn ngắn cho từng vai trò có ngay trong phần mềm:
+đăng nhập rồi vào "☰ Khác" → "Hướng dẫn sử dụng".
+
 YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần có thể thiếu):
    - Microsoft .NET Framework 4.5 trở lên (khuyên dùng 4.8) – cần cho cả máy chủ và máy trạm.
        Tải về: https://dotnet.microsoft.com/download/dotnet-framework/net48
@@ -70,8 +73,6 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                                         không dùng được)
    - Đóng cửa sổ phần mềm KHÔNG tắt máy chủ. Bấm đúp "Quản lý văn bản đến.exe"
      lần nữa chỉ mở lại cửa sổ.
-   - Lần đầu, Windows có thể hỏi "Cho phép truy cập mạng" (Tường lửa): chọn
-     "Private networks / Mạng riêng" rồi bấm Allow để các máy khác vào được.
    - Cổng mặc định là 8080. Muốn đổi cổng: tạo shortcut của "Quản lý văn bản đến.exe", chuột phải
      shortcut > Properties, ở ô Target thêm số cổng vào cuối (sau dấu nháy kép), ví dụ:
      "E:\Phan mem\Quản lý văn bản đến.exe" 8090
@@ -102,7 +103,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        Cá nhân  : Sửa thông tin cá nhân, Đổi mật khẩu.
        Quản trị (chỉ quản trị viên): Quản lý tài khoản, Sửa thông tin liên hệ, Sửa giao diện mặc định,
                   Sao lưu và Khôi phục, Thùng rác, Nhật ký hệ thống, Cập nhật phần mềm.
-       Hàng cuối (cả hàng): Đăng xuất.
+       Hàng cuối: Hướng dẫn sử dụng (nội dung theo vai trò của tài khoản đang đăng nhập; quản trị viên bấm
+                  các nút ở đầu trang để xem hướng dẫn của cả bốn vai trò), Đăng xuất.
    (Đổi màu sắc, cỡ chữ… bằng nút "🎨 Giao diện" ở chân trang – xem mục 8.)
 
    a) Thêm tài khoản ("☰ Khác" → "Quản lý tài khoản" → khung "Thêm tài khoản")
@@ -249,7 +251,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      thay đổi văn bản đó, bấm Lưu sẽ báo "Văn bản này vừa được … sửa lúc …" và KHÔNG ghi đè thay
      đổi của họ. Đóng biểu mẫu, mở lại văn bản để xem nội dung mới rồi sửa lại.
    - TỆP ĐÍNH KÈM không nhận tệp chương trình (.exe, .bat, .cmd, .msi, .vbs, .js, .ps1, .lnk…)
-     vì có thể chứa mã độc. Cần gửi kèm thì nén thành tệp .zip.
+     vì có thể chứa mã độc. Cần gửi kèm thì nén thành tệp .zip. Tệp rỗng (0 byte) và tệp trên 100 MB cũng bị bỏ qua,
+     có báo tên tệp; các tệp khác chọn cùng lúc vẫn được nhận.
    - ĐÃ XEM (cuối bảng xem chi tiết): liệt kê đơn vị/người xử lý đã mở văn bản (lúc nào) và
      người chưa xem.
    - CHỦ TRÌ / PHỐI HỢP: giao nhiều người thì người đứng ĐẦU trong ô "Đơn vị/người xử lý" là người
@@ -327,14 +330,14 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Rê chuột vào dòng thì nền đậm hơn một chút. Tệp Excel xuất ra cũng đánh dấu theo màu như trên.
    - Các dòng cao bằng nhau, nội dung căn giữa ô. Chữ dài bị cắt có "…" và "Xem thêm" để mở rộng.
    - Ô lọc ở trên bảng: theo năm (ô "— Theo năm —", để trống là mọi năm), loại văn bản, trạng thái / mức hạn xử lý / chưa có người xử lý, độ khẩn, khoảng ngày,
-     "Chỉ hiện văn bản có tên bạn".
+     "Việc của tôi" (chỉ hiện văn bản có tên bạn; tài khoản cán bộ không có ô này vì chỉ thấy văn bản của mình).
    - Bấm tiêu đề cột để sắp xếp (bấm lần nữa: đảo chiều): chữ xếp theo thứ tự tiếng Việt, số ký hiệu xếp theo giá trị
      số (2/CV trước 10/CV), Độ mật / Độ khẩn / Trạng thái xếp theo mức.
    - Ô TÌM KIẾM không phân biệt dấu và chữ hoa/thường: gõ "bao cao" vẫn ra "Báo cáo".
    - TÌM TRONG TỆP PDF: ô tìm kiếm tìm cả chữ trong tệp PDF đính kèm (không phân biệt dấu, VD gõ
      "hoang liet" vẫn ra "Hoàng Liệt"; từ 2 ký tự). Văn bản khớp hiện thêm đoạn chữ trong tệp, phần
      khớp tô vàng. Chỉ tìm được PDF có lớp chữ (xuất từ Word, in ra PDF…); bản scan ảnh, PDF có mật
-     khẩu thì không. Tệp PDF tải lên trước đây được phần mềm tự đọc lại khi khởi động máy chủ.
+     khẩu, PDF trên 50 MB thì không. Tệp PDF tải lên trước đây được phần mềm tự đọc lại khi khởi động máy chủ.
    - CHUÔNG THÔNG BÁO (thanh tiêu đề, cạnh nút Khác): số đỏ là số thông báo mới trong 30 ngày (đề nghị gia hạn chờ duyệt thì giữ tới khi trả lời):
      văn bản mới giao cho bạn (chưa mở từ lúc được giao; tính riêng từng người: người khác đã mở, hay
      văn bản được giao thêm người, không ảnh hưởng thông báo của bạn), ý kiến mới và gia hạn
@@ -343,8 +346,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      cửa sổ, VD "(3) Phần mềm Quản lý văn bản…", thấy được cả khi cửa sổ đang thu nhỏ. Bấm một dòng để mở văn bản; "Đánh dấu đã đọc" để
      xóa số (thông báo đến sau khi bảng đã hiện vẫn được báo là mới). Chuông tự kiểm tra mỗi 60 giây. Thông báo đã đọc / đã xem không mất: bấm "Xem lại
      thông báo cũ" ở cuối bảng chuông để xem lại (30 ngày gần nhất), bấm một dòng để mở văn bản.
-   - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm), nếu có văn bản giao cho bạn đã quá hạn hoặc
-     đến hạn trong 24 giờ thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
+   - NHẮC HẠN: sau khi đăng nhập (mỗi ngày một lần trong mỗi lần mở cửa sổ phần mềm), nếu có văn bản giao cho bạn đã quá hạn,
+     đến hạn trong 24 giờ hoặc có báo cáo định kỳ cần nộp thì hiện bảng nhắc; bấm "Xem ngay" để lọc đúng các văn bản đó. Trên máy
      chủ, biểu tượng khay hệ thống cũng hiện thông báo "Văn bản cần xử lý gấp" (mỗi ngày một lần,
      sau 7 giờ sáng, khi có văn bản quá hạn/đến hạn); bấm vào thông báo để mở phần mềm.
    - IN SỔ (Khác → In sổ văn bản đến; mọi tài khoản): in "Sổ đăng ký văn bản đến" theo mẫu 10 cột
@@ -353,6 +356,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      PDF" trong bảng in.
    - IN SỔ THEO DÕI GIẢI QUYẾT (Khác → In sổ theo dõi giải quyết; mọi tài khoản): mẫu 7 cột của Nghị định 30/2020/
      NĐ-CP (thời hạn, tiến độ giải quyết, số, ký hiệu văn bản trả lời…), cũng theo bộ lọc đang chọn.
+     In cả hai loại sổ gồm nhiều năm thì số đến ghi kèm năm (VD: từ số 900/2025 đến số 5/2026).
    - DANH MỤC HỒ SƠ (Khác → Danh mục hồ sơ; mọi tài khoản xem, quản trị viên và văn thư thêm, sửa, xóa): ghi số, tiêu
      đề, thời hạn bảo quản, người lập. Bấm "Văn bản" để xem các văn bản trong hồ sơ và "In mục lục văn bản".
      Số hồ sơ đã ghi ở văn bản mà chưa có trong danh mục cũng hiện ra để thêm vào. Đổi số hồ sơ thì văn bản
@@ -463,6 +467,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - TỆP ĐÍNH KÈM cũng được sao lưu: mỗi lần sao lưu (và mỗi giờ khi máy chủ chạy) phần mềm chép các
      tệp mới / đã đổi từ data\files sang data\backup\Tep_dinh_kem (giữ nguyên thư mục năm\ngày).
      Tệp đã xóa trong phần mềm vẫn được giữ trong bản sao (lấy lại được nếu xóa nhầm).
+     Tệp trong data\files bị sửa hoặc hỏng ngoài phần mềm: bản sao trước đó vẫn giữ trong Tep_dinh_kem, tên có
+     thêm ".cu-<ngày giờ>" (bỏ đuôi này là mở được), và nhật ký máy chủ (data\nhat-ky-may-chu.txt) ghi lại.
      Bản sao trong data\backup nằm CÙNG ổ cứng với dữ liệu: nên chọn "Sao lưu thêm" sang ổ đĩa khác
      hoặc ổ USB (xem trên) để phòng hỏng ổ cứng.
    - Lấy lại tệp đính kèm bị mất: tắt máy chủ, chép nội dung thư mục Tep_dinh_kem (trong data\backup
@@ -511,7 +517,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                         nút "In văn bản" và "Đóng" (hoặc nhấn Esc). Xem được PDF, ảnh, TXT;
                         loại khác (Word, Excel...) có nút tải về để mở.
        Mở đường dẫn   : trên máy chủ mở thư mục data\files (chọn sẵn tệp); trên máy trạm hiện
-                        đường dẫn nơi lưu tệp trên máy chủ, có nút "Chép đường dẫn".
+                        đường dẫn nơi lưu tệp trên máy chủ, có nút "Chép đường dẫn". Chỉ mở để xem hoặc
+                        chép ra nơi khác: đừng sửa tệp ngay trong thư mục này.
    - MỜI CÀ PHÊ: nút "Mời cà phê" ở chân trang (góc dưới bên phải, cạnh nút Giao diện) mở trang
      mời tác giả MạnhNT một ly cà phê (tự nguyện): chọn mức 1 / 2 / 4 ly hoặc gõ số ly, số tiền; nhập
      tên, lời nhắn. Phần mềm tự tạo mã VietQR (chuẩn NAPAS 247) chuyển khoản vào MB Bank, số tài khoản
@@ -543,7 +550,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      hiện mũi tên ⌄/⌃ cho khỏi tràn sang cột bên; rê chuột vào mũi tên để thấy chữ.
      Bảng Danh sách tài khoản và các bảng trong Thống kê tự chia cột vừa khít cửa sổ (không phải cuộn ngang):
      rộng thì các cột giãn đều; hẹp thì cột dài nhất co trước, chữ dài thu gọn "…" – rê chuột vào để xem đầy đủ.
-     Ở cả hai kiểu giao diện: khối nội dung nổi bằng bóng nhẹ, nút/nhãn bo tròn, ô nhập sáng viền khi chọn,
+     Ở mọi kiểu giao diện: khối nội dung nổi bằng bóng nhẹ, nút/nhãn bo tròn, ô nhập sáng viền khi chọn,
      hộp thoại có nền mờ phía sau; dòng sắp đến hạn/quá hạn tô nền nhạt (vạch màu đầu dòng vẫn đậm).
      8 ô thống kê ở Trang chính mỗi ô một màu viền, hai ô liền nhau không trùng hoặc gần màu.
      Chuyển trang (Trang chính, Giới thiệu, Liên hệ...): nội dung mờ đi rồi hiện dần trang mới cho mượt;
@@ -554,16 +561,16 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      khi cuộn trang (cuộn tới cuối thì dừng trên chân trang, không che bảng); tài khoản lãnh đạo, cán bộ không có nút này.
      Xuất Excel: Khác → Xuất danh sách Excel (nhóm Văn bản), mọi tài khoản đều dùng được; tệp
      xuất ra theo đúng bộ lọc đang chọn trên trang chính.
-     Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ). Trang
+     Menu Khác nằm trên thanh tiêu đề chung nên dùng được ở mọi trang (Trang chính, Giới thiệu, Liên hệ, Hướng dẫn sử dụng). Trang
      Giới thiệu và Liên hệ cũng có nút "Vào sổ văn bản" ở góc dưới bên phải, theo đúng quyền của tài khoản. Các
-     mục cần Trang chính (tài khoản, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Danh mục hồ sơ, Thống kê,
+     mục cần Trang chính (tài khoản, thông tin cá nhân, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Danh mục hồ sơ, Thống kê,
      Vào sổ văn bản) tự chuyển về Trang
      chính và mở đúng chức năng. Chưa đăng nhập thì chỗ menu Khác là nút "Đăng nhập".
    - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Liên hệ, Khác) luôn ở
      trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
        + Đăng nhập: hiện thành cửa sổ nổi giữa màn hình (dưới nút Đăng nhập có liên kết Giới thiệu · Liên
          hệ để xem khi chưa đăng nhập). Ở Trang chính, chưa đăng nhập thì không đóng được cửa sổ này.
-       + Vào sổ văn bản, Chi tiết, Sửa văn bản, Quản lý tài khoản, Nhật ký hệ thống, Thống kê trải đầy
+       + Vào sổ văn bản, Chi tiết, Sửa văn bản, Quản lý tài khoản, Nhật ký hệ thống, Danh mục hồ sơ, Thùng rác, Thống kê trải đầy
          khoảng giữa. Hộp hỏi / thông báo nhỏ (Đồng ý – Hủy, xác nhận xóa) vẫn nổi.
        + Nhập văn bản từ Excel, Sửa thông tin cá nhân, Đổi mật khẩu, Sửa thông tin liên hệ, Cập nhật phần mềm, Sao lưu và
          Khôi phục, Sửa giao diện: cửa sổ nổi rộng bằng cửa sổ "Hẹp"; khi cửa sổ app đang ở "Hẹp" thì
@@ -604,14 +611,16 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
          Hôm nay là Chủ Nhật, ngày 06/12/2026 - Bây giờ là: 00:24:10 (GMT+7)
      (Lưu ý: thời gian hiển thị theo đồng hồ trên thiết bị của người dùng.)
    - Phiên bản phần mềm, họ tên và vai trò người đang đăng nhập hiện ở tiêu đề cửa sổ (thanh tiêu đề trang không còn lời chào).
-   - Các trang:  /  (Trang chính),  /gioi-thieu/,  /lien-he/   – nằm trong thư mục www\
+   - Các trang:  /  (Trang chính),  /gioi-thieu/,  /lien-he/,  /huong-dan/,  /moi-ca-phe/   – nằm trong thư mục www\
      Khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập): www\khung\index.html
    - Giao diện dùng chung:  www\assets\theme.css  (màu, bố cục)
-                            www\assets\theme.js   (menu điều hướng NAV, chân trang FOOTER, đồng hồ,
+                            www\assets\theme.js   (menu điều hướng NAV, menu Khác MENU_KHAC, chân trang FOOTER, đồng hồ,
                                                    bảng cài đặt giao diện, bảng thông báo)
    - Thêm trang mới: tạo thư mục trong www\ (ví dụ www\chinh-sach\) với tệp index.html, chép phần
      <head> từ trang gioi-thieu (nạp theme.js, theme.css), chỉ viết phần nội dung <main>: thanh tiêu đề và
      chân trang có sẵn ở khung ngoài. Muốn có trên menu thì thêm vào NAV (www\assets\theme.js).
+   - Sửa hướng dẫn theo vai trò: www\huong-dan\index.html, mỗi phần ghi data-vai="..." là các vai trò được thấy.
+     Thêm hoặc đổi tên mục của menu Khác thì sửa cả ở đây (kiem-tra-giao-dien.js báo sai nếu thiếu).
    - Thông tin liên hệ của đơn vị: đăng nhập tài khoản quản trị, vào "☰ Khác" → "Sửa thông tin
      liên hệ" (hoặc trang Liên hệ, bấm "✏️ Sửa"). "Tên cơ quan, đơn vị" là bắt buộc.
 
@@ -643,7 +652,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      rồi mở phần mềm, máy chủ đang chạy thì chỉ mở phần mềm.
      Biểu tượng bị xóa sẽ tự được tạo lại mỗi khi chạy phần mềm.
    - MÁY TRẠM: chỉ cần chép riêng tệp "Quản lý văn bản đến.exe" sang máy đó (KHÔNG chép thư mục
-     www, data), để ở chỗ cố định (ví dụ trong thư mục C:\PhanMem), bấm đúp và nhập địa chỉ máy chủ như
+     www, data), để ở chỗ cố định (ví dụ trong thư mục C:\PhanMem), bấm đúp, chọn "Máy trạm" rồi nhập địa chỉ máy chủ như
      dòng "Máy khác trong mạng" (xem ở máy chủ: chuột phải biểu tượng khay hệ thống > Thông tin
      máy chủ và nhật ký). Biểu tượng được tạo, phần mềm tự mở. Dán cả địa chỉ chép từ trình duyệt (có
      http:// và phần sau dấu "/") cũng được. Thư mục đặt phần mềm có tên tiếng Việt có dấu vẫn tạo được biểu tượng.

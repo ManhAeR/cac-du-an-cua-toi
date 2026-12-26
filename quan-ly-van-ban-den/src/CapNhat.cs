@@ -73,7 +73,7 @@ static class CapNhat
     }
 
     static string Bam(Stream s) { using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(s)).Replace("-", ""); }
-    static string Bam(string tep) { using (var s = File.OpenRead(tep)) return Bam(s); }
+    public static string Bam(string tep) { using (var s = File.OpenRead(tep)) return Bam(s); }
 
     // Giải nén gói vào thư mục dich, kiểm tra từng tệp theo danh sách đã ký
     public static BanMoi GiaiNen(string goi, string dich)

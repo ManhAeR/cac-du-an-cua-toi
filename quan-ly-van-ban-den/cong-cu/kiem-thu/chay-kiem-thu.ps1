@@ -271,11 +271,14 @@ try {
   $et = $r.headers['ETag']
   Check ($r.code -eq 200 -and $et) 'GET /api/docs có ETag'
   Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 304) 'không đổi gì -> 304'
-  [void](Api $cb GET "/api/docs/$id1"); [void](Api (Phien) POST '/api/login' @{ username = 'tst_canbo_1'; password = $pw }); [void](Api $cb POST '/api/thong-bao/da-doc')
-  Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 304) 'người khác chỉ mở xem, đăng nhập, đánh dấu đã đọc: sổ không đổi -> vẫn 304'
+  [void](Api $cb GET "/api/docs/$id1"); [void](Api (Phien) POST '/api/login' @{ username = 'tst_canbo_1'; password = $pw }); [void](Api $cb POST '/api/thong-bao/da-doc'); [void](Api $cb PUT '/api/theme/me' @{})
+  Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 304) 'người khác chỉ mở xem, đăng nhập, đánh dấu đã đọc, đổi giao diện: sổ không đổi -> vẫn 304'
   [void](Api $vt PUT "/api/docs/$id1" @{ ghiChu = 'đổi để ETag đổi' })
   Check ((Api $ad GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 200) 'có thay đổi -> 200 dữ liệu mới'
   Check ((Api $cb GET '/api/docs' $null @{ 'If-None-Match' = $et }).code -eq 200) 'ETag riêng từng tài khoản'
+  # Danh sách dùng chung trong bộ nhớ: xem chuông không được để lại dấu vết trong đó
+  $cot = { (@((Api $ad GET '/api/docs').json)[0].PSObject.Properties.Name | Sort-Object) -join ',' }; $truoc = & $cot
+  [void](Api $cb GET '/api/thong-bao'); [void](Api $vt GET '/api/thong-bao'); Check ((& $cot) -eq $truoc) 'xem chuông không làm đổi danh sách văn bản'
   $r = Api $ad GET '/' $null @{ 'Accept-Encoding' = 'gzip' }
   Check ($r.headers['Content-Encoding'] -eq 'gzip') 'trang chính được nén gzip'
 
@@ -662,6 +665,22 @@ try {
   [void](Api $ad POST '/api/backup'); Check ("$((Api $ad GET '/api/me').json.canhBao)" -like '*1 tệp đính kèm không còn*') 'Trang chính: cảnh báo quản trị viên có tệp bị thiếu'
   [void](New-Item -ItemType Directory -Force $td.DirectoryName); [IO.File]::WriteAllBytes($td.FullName, $tep)
   Check ((Api $ad GET '/api/backups').json.tep.thieu -eq 0 -and "$((Api $ad GET '/api/me').json.canhBao)" -notlike '*không còn*') 'chép tệp về: hết cảnh báo'
+  # Tệp gốc bị sửa ngay trên đĩa (Mở đường dẫn rồi sửa, mã độc, ổ đĩa lỗi): sao lưu không được làm mất bản trước đó
+  $sao = Join-Path $tmp ('data\backup\Tep_dinh_kem' + $td.FullName.Substring((Join-Path $tmp 'data\files').Length))
+  function BanGiu { Get-ChildItem (Split-Path $sao) -File | Where-Object { $_.Name -like "$($td.Name).cu-*" } }
+  [void](Api $ad POST '/api/backup'); [IO.File]::WriteAllText($td.FullName, 'bị sửa ngoài phần mềm'); [void](Api $ad POST '/api/backup')
+  $giu = @(BanGiu)
+  Check ([IO.File]::ReadAllText($sao) -eq 'bị sửa ngoài phần mềm' -and $giu.Count -eq 1 -and [IO.File]::ReadAllText($giu[0].FullName) -eq 'abc') 'tệp gốc bị sửa: bản sao lưu trước đó vẫn còn'
+  # USB (FAT, exFAT) ghi giờ tệp thô hơn ổ cứng: bản sao cũ hơn chưa tới 2 giây vẫn là một tệp, không chép lại mỗi giờ
+  (Get-Item -LiteralPath $sao).LastWriteTimeUtc = (Get-Item -LiteralPath $td.FullName).LastWriteTimeUtc.AddSeconds(-1.5); [void](Api $ad POST '/api/backup')
+  Check (@(BanGiu).Count -eq 1) 'giờ tệp lệch dưới 2 giây: không chép lại, không sinh thêm bản giữ'
+  # Chỉ đổi giờ (chép dữ liệu sang máy khác bằng công cụ không giữ giờ tệp), nội dung y nguyên: không chép lại, không giữ thêm bản
+  (Get-Item -LiteralPath $td.FullName).LastWriteTimeUtc = (Get-Date).ToUniversalTime().AddMinutes(5); [void](Api $ad POST '/api/backup')
+  Check (@(BanGiu).Count -eq 1 -and (Get-Item -LiteralPath $sao).LastWriteTimeUtc -eq (Get-Item -LiteralPath $td.FullName).LastWriteTimeUtc) 'tệp chỉ đổi giờ, nội dung y nguyên: không sinh thêm bản giữ'
+  # Cùng dung lượng nhưng nội dung khác: vẫn phải chép và giữ bản trước
+  Start-Sleep -Milliseconds 1100; [IO.File]::WriteAllText($td.FullName, 'BỊ sửa ngoài phần mềm'); (Get-Item -LiteralPath $td.FullName).LastWriteTimeUtc = (Get-Date).ToUniversalTime().AddMinutes(10); [void](Api $ad POST '/api/backup')
+  Check ([IO.File]::ReadAllText($sao) -ceq 'BỊ sửa ngoài phần mềm' -and @(BanGiu).Count -eq 2) 'cùng dung lượng, khác nội dung: vẫn sao lưu và giữ bản trước'
+  [IO.File]::WriteAllBytes($td.FullName, $tep)
   # Đính kèm mà không ghi được nhật ký (ổ đầy đúng lúc đó): không được lưu nửa chừng, nếu không người dùng tải lại sẽ thành hai tệp
   $asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)); $tDb = $asm.GetType('Db')
   $db = [Activator]::CreateInstance($tDb, [object[]]@([string](Join-Path $tmp 'data\vanban.db')))

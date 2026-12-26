@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn sử dụng – Quản lý văn bản</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+details.faq :is(ol,ul){margin:8px 0 0;padding-left:24px;line-height:1.6}
+details.faq li{margin:3px 0}
+#hdChon{margin-bottom:8px}
+@media(max-width:560px){#hdChon{grid-auto-flow:row}#hdChon button{border-right:none}}
+</style>
+</head>
+<body>
+<!-- Thanh tiêu đề, menu Khác và chân trang nằm ở khung ngoài (/khung/): trang này chỉ có phần nội dung.
+     data-vai="admin lanhdao vanthu canbo": chỉ các vai trò này thấy phần đó; không ghi data-vai thì ai cũng thấy.
+     Thêm / đổi tên mục của menu Khác thì sửa cả ở đây (kiem-tra-giao-dien.js đối chiếu từng vai trò với menu).
+     Hướng dẫn đầy đủ, kể cả cài đặt máy chủ: HUONG-DAN.txt. -->
+
+<main>
+  <section class="hero">
+    <h2 class="hero-h"><span class="hero-ico" style="--i:url(/assets/icons/book-open-text.svg)" aria-hidden="true"></span>Hướng dẫn sử dụng</h2>
+    <p id="hdDanhCho">Đăng nhập để xem hướng dẫn dành cho vai trò của bạn.</p>
+  </section>
+
+  <div id="hdQuanTri" hidden>
+    <div class="seg" id="hdChon" role="group" aria-label="Xem hướng dẫn của vai trò">
+      <button type="button" data-xem="admin"><img class="ico" src="/assets/icons/role-admin.svg" alt="">Quản trị viên</button>
+      <button type="button" data-xem="lanhdao"><img class="ico" src="/assets/icons/role-lanhdao.svg" alt="">Lãnh đạo</button>
+      <button type="button" data-xem="vanthu"><img class="ico" src="/assets/icons/role-vanthu.svg" alt="">Văn thư</button>
+      <button type="button" data-xem="canbo"><img class="ico" src="/assets/icons/role-canbo.svg" alt="">Cán bộ xử lý</button>
+    </div>
+    <p class="muted">Quản trị viên xem được hướng dẫn của cả bốn vai trò. Các tài khoản khác chỉ thấy phần của mình.</p>
+  </div>
+
+  <!-- ===== Việc chính theo vai trò ===== -->
+  <section data-vai="admin">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/list-ordered.svg" alt="">Việc chính của quản trị viên</h2>
+    <ol class="steps">
+      <li><b>Khai báo đơn vị</b><span>Vào “Khác → Sửa thông tin liên hệ”, nhập tên cơ quan, đơn vị.</span></li>
+      <li><b>Tạo tài khoản</b><span>Vào “Khác → Quản lý tài khoản”, tạo tài khoản và chọn đúng vai trò cho từng người.</span></li>
+      <li><b>Giữ an toàn dữ liệu</b><span>Chọn thêm nơi sao lưu ở ổ đĩa khác hoặc USB, xem ngay khi có cảnh báo đỏ trên Trang chính.</span></li>
+      <li><b>Cập nhật phần mềm</b><span>Có thông báo phiên bản mới thì chọn lúc ít người dùng rồi bấm “Cập nhật ngay”.</span></li>
+    </ol>
+    <p class="muted">Quản trị viên cũng làm được mọi việc của văn thư: xem phần “Vào sổ và giao việc”.</p>
+  </section>
+
+  <section data-vai="lanhdao">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/list-ordered.svg" alt="">Việc chính của lãnh đạo</h2>
+    <ol class="steps">
+      <li><b>Nhận văn bản trình</b><span>Chuông báo văn bản mới trình. Khi vào phần mềm, bảng nhắc cho biết còn bao nhiêu văn bản chờ ý kiến.</span></li>
+      <li><b>Cho ý kiến</b><span>Mở văn bản, bấm “Cho ý kiến”, ghi ý kiến chỉ đạo, chọn người xử lý và hạn xử lý rồi bấm “Lưu”.</span></li>
+      <li><b>Duyệt gia hạn</b><span>Cán bộ xin thêm thời gian: mở văn bản, bấm “Đồng ý gia hạn” hoặc “Không đồng ý”.</span></li>
+      <li><b>Theo dõi</b><span>Xem các ô “Sắp đến hạn”, “Quá hạn” trên Trang chính và mục Thống kê.</span></li>
+    </ol>
+  </section>
+
+  <section data-vai="vanthu">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/list-ordered.svg" alt="">Việc chính của văn thư</h2>
+    <ol class="steps">
+      <li><b>Vào sổ</b><span>Bấm “Vào sổ văn bản” ở góc dưới bên phải, nhập thông tin và đính kèm bản scan.</span></li>
+      <li><b>Giao việc hoặc trình</b><span>Đơn vị có tài khoản Lãnh đạo thì văn bản tự trình khi lưu. Không có thì chọn luôn người xử lý và hạn.</span></li>
+      <li><b>Theo dõi hạn</b><span>Xem các ô “Sắp đến hạn”, “Quá hạn”, nhắc người xử lý, duyệt đề nghị gia hạn.</span></li>
+      <li><b>Lưu hồ sơ</b><span>Văn bản xong thì chuyển sang “Lưu hồ sơ”, ghi số hồ sơ. Cuối kỳ in sổ.</span></li>
+    </ol>
+  </section>
+
+  <section data-vai="canbo">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/list-ordered.svg" alt="">Việc chính của cán bộ xử lý</h2>
+    <ol class="steps">
+      <li><b>Nhận việc</b><span>Chuông báo văn bản mới giao. Trang chính chỉ hiện các văn bản có tên bạn.</span></li>
+      <li><b>Đọc văn bản</b><span>Bấm “Xem” ở cuối dòng để đọc ý kiến chỉ đạo, hạn xử lý và tệp đính kèm.</span></li>
+      <li><b>Báo tiến độ</b><span>Bấm “Sửa”, chuyển trạng thái sang “Đang xử lý”. Cần trao đổi thì ghi ở mục “Ý kiến trao đổi”.</span></li>
+      <li><b>Báo kết quả</b><span>Xong việc: chuyển sang “Đã xử lý”, ghi kết quả, đính kèm tệp kết quả rồi bấm “Lưu”.</span></li>
+    </ol>
+  </section>
+
+  <!-- ===== Bắt đầu: phần duy nhất hiện khi chưa đăng nhập là mục Đăng nhập ===== -->
+  <h2 class="section-title"><img class="ico" src="/assets/icons/log-in.svg" alt="">Tài khoản của bạn</h2>
+  <details class="faq">
+    <summary>Đăng nhập</summary>
+    <ul>
+      <li>Nhập tên đăng nhập (ví dụ <code>mnt_manh_123</code>) và mật khẩu do quản trị viên cấp.</li>
+      <li>Tài khoản có mật khẩu ban đầu <code>123456</code>: lần đầu đăng nhập phải cập nhật thông tin cá nhân và đặt mật khẩu mới thì mới dùng được phần mềm.</li>
+      <li>Nhập sai 5 lần liên tiếp thì tài khoản tạm khóa 5 phút trên máy đó.</li>
+      <li>Mỗi lần đăng nhập dùng được 12 giờ. Quên mật khẩu thì liên hệ quản trị viên để đặt lại.</li>
+    </ul>
+  </details>
+  <div data-vai="admin lanhdao vanthu canbo">
+    <details class="faq">
+      <summary>Đổi mật khẩu, sửa thông tin cá nhân, đăng xuất</summary>
+      <ul>
+        <li><b>Khác → Đổi mật khẩu</b>: nhập mật khẩu hiện tại rồi mật khẩu mới, ít nhất 6 ký tự.</li>
+        <li><b>Khác → Sửa thông tin cá nhân</b>: sửa họ tên, ngày sinh, chức danh, chức vụ, số điện thoại, thư điện tử… Tên đăng nhập và vai trò do quản trị viên cấp.</li>
+        <li><b>Khác → Đăng xuất</b>: nên bấm khi rời máy dùng chung.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Đổi màu sắc, cỡ chữ</summary>
+      <p>Bấm “Giao diện” ở góc dưới bên phải để chọn màu, chế độ sáng hoặc tối, cỡ chữ, độ rộng cửa sổ. Lựa chọn được lưu theo tài khoản, sang máy khác vẫn giữ nguyên.</p>
+    </details>
+  </div>
+
+  <!-- ===== Lãnh đạo ===== -->
+  <section data-vai="lanhdao">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/pencil.svg" alt="">Cho ý kiến và chỉ đạo</h2>
+    <details class="faq" open>
+      <summary>Cho ý kiến văn bản trình</summary>
+      <ol>
+        <li>Bấm chuông rồi bấm vào văn bản, hoặc chọn ô Trạng thái → “Chờ lãnh đạo cho ý kiến” để xem tất cả văn bản đang chờ.</li>
+        <li>Bấm “Cho ý kiến”.</li>
+        <li>Ghi “Ý kiến chỉ đạo/phân công”, chọn “Đơn vị/người xử lý” và “Hạn xử lý”. Phải có ít nhất ý kiến chỉ đạo hoặc người xử lý.</li>
+        <li>Bấm “Lưu”. Cán bộ được giao và văn thư nhận thông báo ở chuông.</li>
+      </ol>
+      <p>Có nhiều lãnh đạo thì ai cho ý kiến cũng được. Chọn nhiều người xử lý thì người đứng đầu là chủ trì, những người sau phối hợp.</p>
+    </details>
+    <details class="faq">
+      <summary>Duyệt đề nghị gia hạn</summary>
+      <p>Mở văn bản, xem hạn mới và lý do cán bộ xin. Bấm “Đồng ý gia hạn” thì hạn xử lý tự đổi; bấm “Không đồng ý” thì ghi lý do. Cán bộ nhận kết quả ở chuông.</p>
+    </details>
+    <details class="faq">
+      <summary>Sửa ý kiến, đổi người xử lý, đổi hạn</summary>
+      <p>Mở văn bản, bấm “Sửa”. Lãnh đạo sửa được ý kiến chỉ đạo, người xử lý, hạn xử lý, trạng thái, kết quả, số văn bản trả lời, số hồ sơ, ghi chú và đính kèm tệp. Phần đăng ký văn bản (số đến, ngày nhận, trích yếu…) do văn thư ghi.</p>
+    </details>
+  </section>
+
+  <!-- ===== Văn thư, quản trị viên ===== -->
+  <section data-vai="admin vanthu">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/file-plus.svg" alt="">Vào sổ và giao việc</h2>
+    <details class="faq">
+      <summary>Vào sổ một văn bản</summary>
+      <ol>
+        <li>Bấm “Vào sổ văn bản” ở góc dưới bên phải.</li>
+        <li>Phần mềm tự điền số đến tiếp theo của năm. Nhập các mục có dấu *: Ngày nhận, Số, ký hiệu, Cơ quan ban hành, Trích yếu.</li>
+        <li>Bấm “Chọn tệp đính kèm…” để thêm bản scan, tối đa 100 MB mỗi tệp, chọn được nhiều tệp cùng lúc.</li>
+        <li>Chọn “Đơn vị/người xử lý” và “Hạn xử lý” rồi bấm “Lưu”.</li>
+      </ol>
+      <p>Văn bản trùng số, ký hiệu và cơ quan ban hành với văn bản đã có thì phần mềm hỏi lại trước khi lưu.</p>
+    </details>
+    <details class="faq">
+      <summary>Giao việc, trình lãnh đạo</summary>
+      <ul>
+        <li><b>Đơn vị không có tài khoản Lãnh đạo:</b> văn thư ghi ý kiến chỉ đạo, chọn người xử lý và hạn ngay khi vào sổ.</li>
+        <li><b>Đơn vị có tài khoản Lãnh đạo:</b> bấm “Lưu” là văn bản tự trình. Người xử lý, ý kiến chỉ đạo, trạng thái bị khóa cho tới khi lãnh đạo cho ý kiến; hạn văn thư ghi là hạn đề xuất.</li>
+        <li>Cần xin ý kiến lại thì mở văn bản, bấm “Trình lại”.</li>
+        <li>Chọn nhiều người thì người đứng đầu là chủ trì, những người sau phối hợp.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Nhập nhiều văn bản từ Excel</summary>
+      <ol>
+        <li>Vào <b>Khác → Nhập văn bản từ Excel</b>, bấm “Tải tệp mẫu”.</li>
+        <li>Nhập mỗi văn bản một dòng, giữ nguyên hàng tiêu đề cột.</li>
+        <li>Chọn tệp để xem trước. Dòng chữ đỏ là dòng lỗi, sẽ không được nhập.</li>
+        <li>Bấm “Nhập”. Sau đó mở từng văn bản, bấm “Sửa” để thêm người xử lý và tệp đính kèm.</li>
+      </ol>
+      <p>Mất mạng giữa chừng thì mở lại phần nhập và bấm “Nhập” lần nữa, không chọn lại tệp: phần mềm tự bỏ qua dòng đã vào sổ.</p>
+    </details>
+    <details class="faq">
+      <summary>Văn bản có độ mật</summary>
+      <p>Vẫn đính kèm được tệp, nhưng khi lưu phần mềm cảnh báo, cho biết tình trạng Internet của máy và hỏi lại. Tệp có nội dung bí mật nhà nước phải theo đúng quy định về bảo vệ bí mật nhà nước, kể cả khi máy không có Internet.</p>
+    </details>
+    <details class="faq">
+      <summary>Báo cáo định kỳ</summary>
+      <p>Chọn Loại văn bản là “Báo cáo” thì hiện thêm hạn báo cáo tháng, quý, 6 tháng, 1 năm. Chọn ngày nhắc để phần mềm nhắc trước hạn 5 ngày.</p>
+    </details>
+    <details class="faq">
+      <summary>Gia hạn và duyệt gia hạn</summary>
+      <p>Mở văn bản, bấm “Gia hạn” để đổi hạn và ghi lý do. Cán bộ xin gia hạn thì bấm “Đồng ý gia hạn” hoặc “Không đồng ý”. Mọi lần đổi hạn đều được giữ lại.</p>
+    </details>
+    <details class="faq">
+      <summary>Lập danh mục hồ sơ</summary>
+      <p>Vào <b>Khác → Danh mục hồ sơ</b> để thêm, sửa, xóa hồ sơ: số, tiêu đề, thời hạn bảo quản, người lập. Khi sửa văn bản, chọn hồ sơ ở ô “Lưu hồ sơ số”.</p>
+    </details>
+    <p class="muted" data-vai="vanthu">Văn thư không xóa được văn bản. Vào sổ nhầm thì sửa lại, hoặc nhờ quản trị viên xóa.</p>
+  </section>
+
+  <!-- ===== Cán bộ xử lý ===== -->
+  <section data-vai="canbo">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/pencil.svg" alt="">Xử lý văn bản được giao</h2>
+    <details class="faq" open>
+      <summary>Cập nhật tiến độ và kết quả</summary>
+      <ol>
+        <li>Bấm “Xem” ở văn bản, rồi bấm “Sửa”.</li>
+        <li>Chọn trạng thái “Đang xử lý” hoặc “Đã xử lý”. Chọn “Đã xử lý” thì ngày hoàn thành tự điền hôm nay, sửa được.</li>
+        <li>Ghi “Kết quả xử lý” và “Số, ký hiệu văn bản trả lời” nếu có.</li>
+        <li>Bấm “Chọn tệp đính kèm…” để thêm tệp kết quả, rồi bấm “Lưu”.</li>
+      </ol>
+      <p>Bạn chỉ xóa được tệp do chính mình đính kèm.</p>
+    </details>
+    <details class="faq">
+      <summary>Cần thêm thời gian</summary>
+      <ul>
+        <li><b>Đơn vị có tài khoản Lãnh đạo:</b> mở văn bản, bấm “Xin gia hạn”, chọn hạn mới và ghi lý do. Kết quả báo lại ở chuông.</li>
+        <li><b>Đơn vị không có tài khoản Lãnh đạo:</b> mở văn bản, bấm “Gia hạn”, chọn hạn mới và ghi lý do.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Mục nào không sửa được?</summary>
+      <p>Bạn không đổi được “Đơn vị/người xử lý”. Đơn vị có tài khoản Lãnh đạo thì cả “Hạn xử lý” và “Ý kiến chỉ đạo” cũng do lãnh đạo quyết định.</p>
+    </details>
+    <details class="faq">
+      <summary>Không thấy văn bản được giao</summary>
+      <p>Bạn chỉ thấy văn bản có họ tên của mình ở mục “Đơn vị/người xử lý”. Bấm “Xóa lọc” trên Trang chính, vẫn không thấy thì báo văn thư kiểm tra lại người xử lý.</p>
+    </details>
+  </section>
+
+  <!-- ===== Chung cho mọi vai trò ===== -->
+  <section data-vai="admin lanhdao vanthu canbo">
+    <h2 class="section-title"><span class="ico" style="--i:url(/assets/icons/search.svg);--c:#16a34a" aria-hidden="true"></span>Theo dõi và tra cứu</h2>
+    <details class="faq">
+      <summary>Tìm và lọc văn bản</summary>
+      <ul>
+        <li>Ô tìm kiếm không phân biệt dấu và chữ hoa, thường: gõ “bao cao” vẫn ra “Báo cáo”. Tìm được cả chữ trong tệp PDF, trừ bản scan ảnh và PDF có mật khẩu.</li>
+        <li>Lọc theo năm, loại văn bản, trạng thái, độ khẩn, khoảng ngày nhận.<span data-vai="admin lanhdao vanthu"> Tích “Việc của tôi” để chỉ xem văn bản giao cho mình.</span></li>
+        <li>Bấm một ô thống kê ở đầu trang để lọc nhanh, bấm tiêu đề cột để sắp xếp. Bấm “Xóa lọc” để xem lại tất cả.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Màu của hạn xử lý</summary>
+      <ul>
+        <li><b>Xanh:</b> còn hơn 72 giờ.</li>
+        <li><b>Vàng:</b> sắp đến hạn, còn không quá 72 giờ.</li>
+        <li><b>Đỏ:</b> còn không quá 24 giờ hoặc đã quá hạn.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Chuông thông báo và nhắc hạn</summary>
+      <p>Số đỏ trên chuông là số thông báo mới. Bấm một dòng để mở văn bản, bấm “Đánh dấu đã đọc” để xóa số, bấm “Xem lại thông báo cũ” để xem 30 ngày gần nhất. Khi đăng nhập, phần mềm nhắc văn bản giao cho bạn đã quá hạn, đến hạn hoặc có báo cáo cần nộp.</p>
+    </details>
+    <details class="faq">
+      <summary>Trong trang chi tiết văn bản có gì?</summary>
+      <ul>
+        <li><b>Tệp đính kèm:</b> bấm “Xem trực tiếp” để đọc và in PDF, ảnh, tệp TXT ngay trong phần mềm.</li>
+        <li><b>Ý kiến trao đổi:</b> ghi tiến độ, hỏi đáp; những người liên quan nhận thông báo.</li>
+        <li><b>Báo xong phần phối hợp:</b> dành cho người phối hợp khi đã làm xong phần mình.</li>
+        <li><b>Đã nộp báo cáo:</b> hiện khi đến kỳ báo cáo; nộp xong thì bấm để thôi nhắc kỳ đó.</li>
+        <li><b>Đã xem, Lịch sử thay đổi:</b> biết ai đã mở văn bản, ai sửa gì, lúc nào.</li>
+        <li><b>In phiếu giải quyết:</b> in phiếu theo mẫu Nghị định 30/2020/NĐ-CP.</li>
+      </ul>
+    </details>
+
+    <h2 class="section-title"><span class="ico" style="--i:url(/assets/icons/bar-chart.svg);--c:#7c3aed" aria-hidden="true"></span>In sổ, hồ sơ, thống kê</h2>
+    <p class="muted" data-vai="canbo">Các mục dưới đây chỉ gồm văn bản được giao cho bạn.</p>
+    <details class="faq">
+      <summary>In sổ và xuất Excel</summary>
+      <ul>
+        <li>Lọc đúng các văn bản cần lấy trên Trang chính trước. Muốn lấy cả sổ thì bấm “Xóa lọc”.</li>
+        <li><b>Khác → In sổ văn bản đến</b>: sổ đăng ký theo mẫu Nghị định 30/2020/NĐ-CP.</li>
+        <li><b>Khác → In sổ theo dõi giải quyết</b>: thời hạn, tiến độ, văn bản trả lời.</li>
+        <li><b>Khác → Xuất danh sách Excel</b>: lưu danh sách thành tệp .xlsx.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Xem hồ sơ và thống kê</summary>
+      <ul>
+        <li><b>Khác → Danh mục hồ sơ</b>: bấm “Văn bản” để xem các văn bản trong hồ sơ, rồi “In mục lục văn bản” nếu cần.</li>
+        <li><b>Khác → Thống kê</b>: chọn năm, tháng, quý, 6 tháng hoặc khoảng ngày để xem số văn bản, tỷ lệ đúng hạn, số quá hạn; in hoặc xuất Excel được.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ===== Quản trị ===== -->
+  <section data-vai="admin">
+    <h2 class="section-title"><img class="ico" src="/assets/icons/shield-check.svg" alt="">Quản trị phần mềm</h2>
+    <details class="faq">
+      <summary>Tạo, sửa, khóa tài khoản</summary>
+      <ul>
+        <li><b>Khác → Quản lý tài khoản</b>: nhập tên đăng nhập, họ tên, vai trò, mật khẩu ban đầu rồi bấm “Thêm tài khoản”.</li>
+        <li>Tạo nhiều người cùng lúc: bấm “Nhập danh sách từ Excel”. Các tài khoản này là Cán bộ xử lý, mật khẩu ban đầu 123456; cần vai trò khác thì mở từng tài khoản để đổi.</li>
+        <li>Bấm “Xem chi tiết” để sửa thông tin, đổi vai trò, đặt lại mật khẩu.</li>
+        <li>Người nghỉ việc, chuyển công tác: tích “Khóa tài khoản”. Văn bản và nhật ký của người đó vẫn được giữ.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Khi nào tạo tài khoản Lãnh đạo?</summary>
+      <p>Chỉ cần một tài khoản Lãnh đạo đang hoạt động thì mọi văn bản mới vào sổ phải trình lãnh đạo cho ý kiến. Đơn vị muốn văn thư giao việc trực tiếp thì không tạo, hoặc khóa tài khoản này.</p>
+    </details>
+    <details class="faq">
+      <summary>Xóa và khôi phục văn bản</summary>
+      <p>Mở văn bản, bấm “Xóa”: văn bản vào <b>Khác → Thùng rác</b>, giữ 30 ngày rồi tự xóa vĩnh viễn. Trong thời gian đó bấm “Khôi phục” để đưa lại vào sổ. Số đến của văn bản trong Thùng rác vẫn bị giữ, chưa dùng lại được.</p>
+    </details>
+    <details class="faq">
+      <summary>Sao lưu và khôi phục dữ liệu</summary>
+      <ul>
+        <li>Phần mềm tự sao lưu mỗi ngày và mỗi khi tắt máy chủ, giữ 30 bản gần nhất.</li>
+        <li><b>Khác → Sao lưu và Khôi phục</b>: chỉ bấm được trên chính máy chủ. Nên chọn “Sao lưu thêm” sang ổ đĩa khác hoặc USB để phòng hỏng ổ cứng.</li>
+        <li>Khôi phục sẽ thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong bản sao lưu. Phần mềm tự sao lưu dữ liệu hiện tại trước, sau đó mọi người phải đăng nhập lại.</li>
+        <li>Đừng sửa tệp ngay trong thư mục data\files. Nếu tệp ở đó bị sửa hoặc hỏng, bản trước đó vẫn còn trong data\backup\Tep_dinh_kem, tên có thêm “.cu-” và ngày giờ.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Cập nhật phần mềm</summary>
+      <p>Vào <b>Khác → Cập nhật phần mềm</b>, bấm “Kiểm tra ngay”. Máy chủ không có Internet thì tải gói cập nhật ở máy khác, chép tệp .zip qua USB rồi bấm “Cài từ tệp”. Mọi máy tạm dừng khoảng 1 phút trong lúc cập nhật; phần mềm tự sao lưu trước.</p>
+    </details>
+    <details class="faq">
+      <summary>Thông tin đơn vị, giao diện chung, nhật ký</summary>
+      <ul>
+        <li><b>Khác → Sửa thông tin liên hệ</b>: tên cơ quan, đơn vị hiện trên bản in và ở mọi tài khoản.</li>
+        <li><b>Khác → Sửa giao diện mặc định</b>: áp dụng cho mọi máy, mọi tài khoản. Sau đó từng người vẫn tự chỉnh lại được.</li>
+        <li><b>Khác → Nhật ký hệ thống</b>: xem ai đã làm gì, lúc nào, kể cả các lần đăng nhập sai.</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>Cài thêm máy trạm</summary>
+      <p>Chép riêng tệp <b>Quản lý văn bản đến.exe</b> sang máy đó, bấm đúp, chọn “Máy trạm” rồi nhập địa chỉ máy chủ. Xem địa chỉ trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Hướng dẫn cài đặt đầy đủ nằm ở tệp HUONG-DAN.txt trong thư mục phần mềm.</p>
+    </details>
+  </section>
+
+  <p class="muted" style="margin-top:20px">Chưa tìm thấy điều cần biết? Xem “Câu hỏi thường gặp” và thông tin hỗ trợ ở trang <a href="/lien-he/">Liên hệ</a>.</p>
+</main>
+
+<script>
+const VAI = { admin: 'quản trị viên', lanhdao: 'lãnh đạo', vanthu: 'văn thư', canbo: 'cán bộ xử lý' };
+// Chỉ hiện các phần dành cho một vai trò (vai trống: chưa đăng nhập)
+function locVai(goc, vai) {
+  goc.querySelectorAll('[data-vai]').forEach(e => { e.hidden = !e.dataset.vai.split(' ').includes(vai); });
+}
+function xem(vai) {
+  locVai(document, vai);
+  if (VAI[vai]) document.getElementById('hdDanhCho').textContent = 'Dành cho ' + VAI[vai] + '. Bấm vào từng mục để xem cách làm.';
+  document.querySelectorAll('[data-xem]').forEach(b => { b.classList.toggle('on', b.dataset.xem === vai); b.setAttribute('aria-pressed', b.dataset.xem === vai); });
+}
+xem('');
+document.getElementById('hdChon').addEventListener('click', e => { const b = e.target.closest('[data-xem]'); if (b) xem(b.dataset.xem); });
+fetch('/api/me', { cache: 'no-store' }).then(r => r.json()).then(({ user }) => {
+  if (!user) return;
+  document.getElementById('hdQuanTri').hidden = user.role !== 'admin';
+  xem(user.role);
+}).catch(() => { document.getElementById('hdDanhCho').textContent = 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi mở lại trang này.'; });
+</script>
+</body>
+</html>

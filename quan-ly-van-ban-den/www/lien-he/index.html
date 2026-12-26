@@ -71,11 +71,11 @@
   </details>
   <details class="faq">
     <summary><span class="ico" style="--i:url(/assets/icons/download.svg);--c:#64748b" aria-hidden="true"></span>Cài phần mềm lên máy trạm như thế nào?</summary>
-    <p>Chép riêng tệp <b>Quản lý văn bản đến.exe</b> sang máy trạm rồi bấm đúp để chạy, nhập địa chỉ máy chủ (Ví dụ: <code>192.168.1.10:8080</code>). Địa chỉ này xem trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Phần mềm tự tạo biểu tượng “Quản lý văn bản” ngoài màn hình; lần sau chỉ cần bấm đúp biểu tượng đó. Muốn đổi địa chỉ máy chủ thì chạy lại tệp đó trên máy trạm.</p>
+    <p>Chép riêng tệp <b>Quản lý văn bản đến.exe</b> sang máy trạm rồi bấm đúp để chạy, chọn “Máy trạm”, nhập địa chỉ máy chủ (Ví dụ: <code>192.168.1.10:8080</code>). Địa chỉ này xem trên máy chủ: chuột phải biểu tượng ở khay hệ thống → “Thông tin máy chủ và nhật ký”. Phần mềm tự tạo biểu tượng “Quản lý văn bản” ngoài màn hình; lần sau chỉ cần bấm đúp biểu tượng đó. Muốn đổi địa chỉ máy chủ thì chạy lại tệp đó trên máy trạm.</p>
   </details>
   <details class="faq">
     <summary><span class="ico" style="--i:url(/assets/icons/alarm-clock.svg);--c:#ea580c" aria-hidden="true"></span>Màu ở cột “Hạn xử lý” có ý nghĩa gì?</summary>
-    <p><b style="color:#16a34a">Xanh</b>: còn hơn 72 giờ. <b style="color:#ca8a04">Vàng</b>: sắp đến hạn (còn 24–72 giờ). <b style="color:#dc2626">Đỏ</b>: đến hạn (còn dưới 24 giờ) hoặc đã quá hạn. Văn bản đã xử lý hoặc đã lưu hồ sơ thì không cảnh báo. Bấm các ô thống kê “Sắp đến hạn”, “Đến hạn”, “Quá hạn” ở đầu trang để lọc nhanh.</p>
+    <p><b style="color:#16a34a">Xanh</b>: còn hơn 72 giờ. <b style="color:#ca8a04">Vàng</b>: sắp đến hạn (còn không quá 72 giờ). <b style="color:#dc2626">Đỏ</b>: đến hạn (còn không quá 24 giờ) hoặc đã quá hạn. Văn bản đã xử lý hoặc đã lưu hồ sơ thì không cảnh báo. Bấm các ô thống kê “Sắp đến hạn”, “Đến hạn”, “Quá hạn” ở đầu trang để lọc nhanh.</p>
   </details>
   <details class="faq">
     <summary><img class="ico" src="/assets/icons/pencil.svg" alt="">Cán bộ xử lý cập nhật kết quả xử lý ở đâu?</summary>
@@ -152,7 +152,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 function value(k, v){
   if (!v) return '<span class="muted">Chưa cập nhật</span>';
   if (k === 'email') return `<a href="mailto:${esc(v)}">${esc(v)}</a>`;
-  if (k === 'dienThoai') return `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}">${esc(v)}</a>`;
+  if (k === 'dienThoai') return `<a href="tel:${esc(v.split(/[,;/]|\s[-–]\s/)[0].replace(/[^\d+]/g, ''))}">${esc(v)}</a>`;   // ô ghi nhiều số: gọi số đầu
   return esc(v);
 }
 function render(){

@@ -1,0 +1,584 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T02:35:25.826Z",
+  "title": "Design System: Quản lý văn bản đến",
+  "extensions": {
+    "colorMeta": {
+      "xanh-dam": {
+        "role": "primary",
+        "displayName": "Xanh đậm",
+        "canonical": "#0270aa",
+        "tonalRamp": [
+          "oklch(15% 0.049 242)",
+          "oklch(27% 0.086 242)",
+          "oklch(38% 0.111 242)",
+          "oklch(50% 0.124 242)",
+          "oklch(61% 0.124 242)",
+          "oklch(73% 0.105 242)",
+          "oklch(84% 0.062 242)",
+          "oklch(95% 0.025 242)"
+        ]
+      },
+      "cham-dam": {
+        "role": "primary",
+        "displayName": "Chàm đậm",
+        "canonical": "#4f46e5",
+        "tonalRamp": [
+          "oklch(15% 0.092 277)",
+          "oklch(27% 0.161 277)",
+          "oklch(38% 0.207 277)",
+          "oklch(50% 0.230 277)",
+          "oklch(61% 0.230 277)",
+          "oklch(73% 0.196 277)",
+          "oklch(84% 0.115 277)",
+          "oklch(95% 0.046 277)"
+        ]
+      },
+      "xanh-troi": {
+        "role": "primary",
+        "displayName": "Xanh trời",
+        "canonical": "#0ea5e9",
+        "tonalRamp": [
+          "oklch(15% 0.059 237)",
+          "oklch(27% 0.104 237)",
+          "oklch(38% 0.133 237)",
+          "oklch(50% 0.148 237)",
+          "oklch(61% 0.148 237)",
+          "oklch(73% 0.126 237)",
+          "oklch(84% 0.074 237)",
+          "oklch(95% 0.030 237)"
+        ]
+      },
+      "cham": {
+        "role": "primary",
+        "displayName": "Chàm",
+        "canonical": "#6366f1",
+        "tonalRamp": [
+          "oklch(15% 0.082 277)",
+          "oklch(27% 0.143 277)",
+          "oklch(38% 0.184 277)",
+          "oklch(50% 0.204 277)",
+          "oklch(61% 0.204 277)",
+          "oklch(73% 0.173 277)",
+          "oklch(84% 0.102 277)",
+          "oklch(95% 0.041 277)"
+        ]
+      },
+      "troi-sang": {
+        "role": "primary",
+        "displayName": "Trời sáng",
+        "canonical": "#38bdf8",
+        "tonalRamp": [
+          "oklch(15% 0.056 233)",
+          "oklch(27% 0.097 233)",
+          "oklch(38% 0.125 233)",
+          "oklch(50% 0.139 233)",
+          "oklch(61% 0.139 233)",
+          "oklch(73% 0.118 233)",
+          "oklch(84% 0.069 233)",
+          "oklch(95% 0.028 233)"
+        ]
+      },
+      "cham-sang": {
+        "role": "tertiary",
+        "displayName": "Chàm sáng",
+        "canonical": "#818cf8",
+        "tonalRamp": [
+          "oklch(15% 0.063 277)",
+          "oklch(27% 0.111 277)",
+          "oklch(38% 0.142 277)",
+          "oklch(50% 0.158 277)",
+          "oklch(61% 0.158 277)",
+          "oklch(73% 0.135 277)",
+          "oklch(84% 0.079 277)",
+          "oklch(95% 0.032 277)"
+        ]
+      },
+      "ngoc": {
+        "role": "tertiary",
+        "displayName": "Ngọc",
+        "canonical": "#34d399",
+        "tonalRamp": [
+          "oklch(15% 0.061 163)",
+          "oklch(27% 0.107 163)",
+          "oklch(38% 0.138 163)",
+          "oklch(50% 0.153 163)",
+          "oklch(61% 0.153 163)",
+          "oklch(73% 0.130 163)",
+          "oklch(84% 0.077 163)",
+          "oklch(95% 0.031 163)"
+        ]
+      },
+      "chu-dao": {
+        "role": "secondary",
+        "displayName": "Màu chủ đạo của tài khoản",
+        "canonical": "#15803d",
+        "tonalRamp": [
+          "oklch(15% 0.055 150)",
+          "oklch(27% 0.096 150)",
+          "oklch(38% 0.123 150)",
+          "oklch(50% 0.137 150)",
+          "oklch(61% 0.137 150)",
+          "oklch(73% 0.117 150)",
+          "oklch(84% 0.069 150)",
+          "oklch(95% 0.027 150)"
+        ]
+      },
+      "ho-phach": {
+        "role": "secondary",
+        "displayName": "Hổ phách",
+        "canonical": "#fbb040",
+        "tonalRamp": [
+          "oklch(15% 0.060 73)",
+          "oklch(27% 0.105 73)",
+          "oklch(38% 0.135 73)",
+          "oklch(50% 0.150 73)",
+          "oklch(61% 0.150 73)",
+          "oklch(73% 0.127 73)",
+          "oklch(84% 0.075 73)",
+          "oklch(95% 0.030 73)"
+        ]
+      },
+      "man-chin": {
+        "role": "secondary",
+        "displayName": "Mận chín",
+        "canonical": "#5c0718",
+        "tonalRamp": [
+          "oklch(15% 0.046 18)",
+          "oklch(27% 0.080 18)",
+          "oklch(38% 0.103 18)",
+          "oklch(50% 0.115 18)",
+          "oklch(61% 0.115 18)",
+          "oklch(73% 0.098 18)",
+          "oklch(84% 0.057 18)",
+          "oklch(95% 0.023 18)"
+        ]
+      },
+      "nen": {
+        "role": "neutral",
+        "displayName": "Nền",
+        "canonical": "#f8fafc",
+        "tonalRamp": [
+          "oklch(15% 0.001 248)",
+          "oklch(27% 0.002 248)",
+          "oklch(38% 0.003 248)",
+          "oklch(50% 0.003 248)",
+          "oklch(61% 0.003 248)",
+          "oklch(73% 0.003 248)",
+          "oklch(84% 0.002 248)",
+          "oklch(95% 0.001 248)"
+        ]
+      },
+      "mat-the": {
+        "role": "neutral",
+        "displayName": "Mặt thẻ",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(50% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(73% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "muc": {
+        "role": "neutral",
+        "displayName": "Mực",
+        "canonical": "#0f172a",
+        "tonalRamp": [
+          "oklch(15% 0.016 266)",
+          "oklch(27% 0.028 266)",
+          "oklch(38% 0.036 266)",
+          "oklch(50% 0.040 266)",
+          "oklch(61% 0.040 266)",
+          "oklch(73% 0.034 266)",
+          "oklch(84% 0.020 266)",
+          "oklch(95% 0.008 266)"
+        ]
+      },
+      "muc-nhat": {
+        "role": "neutral",
+        "displayName": "Mực nhạt",
+        "canonical": "#64748b",
+        "tonalRamp": [
+          "oklch(15% 0.016 257)",
+          "oklch(27% 0.029 257)",
+          "oklch(38% 0.037 257)",
+          "oklch(50% 0.041 257)",
+          "oklch(61% 0.041 257)",
+          "oklch(73% 0.035 257)",
+          "oklch(84% 0.020 257)",
+          "oklch(95% 0.008 257)"
+        ]
+      },
+      "ranh-chip": {
+        "role": "neutral",
+        "displayName": "Rãnh",
+        "canonical": "#eef2f7",
+        "tonalRamp": [
+          "oklch(15% 0.003 254)",
+          "oklch(27% 0.006 254)",
+          "oklch(38% 0.007 254)",
+          "oklch(50% 0.008 254)",
+          "oklch(61% 0.008 254)",
+          "oklch(73% 0.007 254)",
+          "oklch(84% 0.004 254)",
+          "oklch(95% 0.002 254)"
+        ]
+      },
+      "nen-toi": {
+        "role": "neutral",
+        "displayName": "Nền (tối)",
+        "canonical": "#07090f",
+        "tonalRamp": [
+          "oklch(15% 0.006 268)",
+          "oklch(27% 0.010 268)",
+          "oklch(38% 0.012 268)",
+          "oklch(50% 0.014 268)",
+          "oklch(61% 0.014 268)",
+          "oklch(73% 0.012 268)",
+          "oklch(84% 0.007 268)",
+          "oklch(95% 0.003 268)"
+        ]
+      },
+      "mat-the-toi": {
+        "role": "neutral",
+        "displayName": "Mặt thẻ (tối)",
+        "canonical": "#0d1119",
+        "tonalRamp": [
+          "oklch(15% 0.007 264)",
+          "oklch(27% 0.012 264)",
+          "oklch(38% 0.016 264)",
+          "oklch(50% 0.018 264)",
+          "oklch(61% 0.018 264)",
+          "oklch(73% 0.015 264)",
+          "oklch(84% 0.009 264)",
+          "oklch(95% 0.004 264)"
+        ]
+      },
+      "muc-toi": {
+        "role": "neutral",
+        "displayName": "Mực (tối)",
+        "canonical": "#e6edf7",
+        "tonalRamp": [
+          "oklch(15% 0.006 257)",
+          "oklch(27% 0.011 257)",
+          "oklch(38% 0.014 257)",
+          "oklch(50% 0.015 257)",
+          "oklch(61% 0.015 257)",
+          "oklch(73% 0.013 257)",
+          "oklch(84% 0.008 257)",
+          "oklch(95% 0.003 257)"
+        ]
+      },
+      "muc-nhat-toi": {
+        "role": "neutral",
+        "displayName": "Mực nhạt (tối)",
+        "canonical": "#8c98ad",
+        "tonalRamp": [
+          "oklch(15% 0.014 262)",
+          "oklch(27% 0.024 262)",
+          "oklch(38% 0.031 262)",
+          "oklch(50% 0.034 262)",
+          "oklch(61% 0.034 262)",
+          "oklch(73% 0.029 262)",
+          "oklch(84% 0.017 262)",
+          "oklch(95% 0.007 262)"
+        ]
+      },
+      "loi": {
+        "role": "status",
+        "displayName": "Lỗi và xóa",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "oklch(15% 0.076 28)",
+          "oklch(27% 0.133 28)",
+          "oklch(38% 0.171 28)",
+          "oklch(50% 0.190 28)",
+          "oklch(61% 0.190 28)",
+          "oklch(73% 0.162 28)",
+          "oklch(84% 0.095 28)",
+          "oklch(95% 0.038 28)"
+        ]
+      },
+      "han-xanh": {
+        "role": "status",
+        "displayName": "Còn hạn",
+        "canonical": "#16a34a",
+        "tonalRamp": [
+          "oklch(15% 0.068 149)",
+          "oklch(27% 0.119 149)",
+          "oklch(38% 0.153 149)",
+          "oklch(50% 0.170 149)",
+          "oklch(61% 0.170 149)",
+          "oklch(73% 0.144 149)",
+          "oklch(84% 0.085 149)",
+          "oklch(95% 0.034 149)"
+        ]
+      },
+      "han-vang": {
+        "role": "status",
+        "displayName": "Sắp đến hạn",
+        "canonical": "#eab308",
+        "tonalRamp": [
+          "oklch(15% 0.065 86)",
+          "oklch(27% 0.113 86)",
+          "oklch(38% 0.146 86)",
+          "oklch(50% 0.162 86)",
+          "oklch(61% 0.162 86)",
+          "oklch(73% 0.137 86)",
+          "oklch(84% 0.081 86)",
+          "oklch(95% 0.032 86)"
+        ]
+      },
+      "han-do": {
+        "role": "status",
+        "displayName": "Đến hạn, quá hạn",
+        "canonical": "#dc2626",
+        "tonalRamp": [
+          "oklch(15% 0.086 27)",
+          "oklch(27% 0.151 27)",
+          "oklch(38% 0.194 27)",
+          "oklch(50% 0.215 27)",
+          "oklch(61% 0.215 27)",
+          "oklch(73% 0.183 27)",
+          "oklch(84% 0.108 27)",
+          "oklch(95% 0.043 27)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Con số",
+        "purpose": "Con số trong ô thống kê."
+      },
+      "headline": {
+        "displayName": "Tiêu đề mục",
+        "purpose": "Tiêu đề mục ở các trang nội dung."
+      },
+      "title": {
+        "displayName": "Tiêu đề hộp thoại",
+        "purpose": "Tiêu đề hộp thoại."
+      },
+      "body": {
+        "displayName": "Nội dung",
+        "purpose": "Bảng, ô nhập, đoạn văn."
+      },
+      "label": {
+        "displayName": "Nhãn cột",
+        "purpose": "Nhãn ô thống kê, tên cột."
+      }
+    },
+    "shadows": [
+      {
+        "name": "Bóng ô kính",
+        "value": "0 1px 2px rgba(15,23,42,.04), 0 18px 40px -24px rgba(15,23,42,.25)",
+        "purpose": "ô thống kê, thanh lọc, bảng, thẻ."
+      },
+      {
+        "name": "Bóng nút thường",
+        "value": "0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06)",
+        "purpose": "nút nền trắng."
+      },
+      {
+        "name": "Bóng nút chính",
+        "value": "0 10px 24px -10px rgba(14,165,233,.7)",
+        "purpose": "quầng màu dưới nút mang dải sáng."
+      },
+      {
+        "name": "Bóng danh sách thả",
+        "value": "0 24px 48px -12px rgba(16,24,40,.28)",
+        "purpose": "menu, lịch, danh sách chọn, thông báo nhanh."
+      },
+      {
+        "name": "Bóng hộp thoại",
+        "value": "0 30px 70px -20px rgba(0,0,0,.45)",
+        "purpose": "Hộp thoại nhỏ."
+      }
+    ],
+    "motion": [
+      {
+        "name": "chung",
+        "value": ".15s ease",
+        "purpose": "Nền, viền, bóng khi rê chuột."
+      },
+      {
+        "name": "o-thong-ke",
+        "value": ".18s ease-out",
+        "purpose": "Ô thống kê nhích lên."
+      },
+      {
+        "name": "hop-thoai",
+        "value": ".18s ease-out",
+        "purpose": "Hộp thoại hiện ra."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "w600",
+        "value": "600px"
+      },
+      {
+        "name": "w700",
+        "value": "700px"
+      },
+      {
+        "name": "w720",
+        "value": "720px"
+      },
+      {
+        "name": "w880",
+        "value": "880px"
+      },
+      {
+        "name": "w1100",
+        "value": "1100px"
+      },
+      {
+        "name": "w1330",
+        "value": "1330px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Nút chính",
+      "kind": "button",
+      "refersTo": "nut-chinh",
+      "description": "Hành động chính của cụm nút, mỗi cụm một nút.",
+      "html": "<button class=\"ds-nut-chinh\">Lưu</button>",
+      "css": ".ds-nut-chinh{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;font-weight:500;padding:7px 12px;border-radius:12px;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease;color:#fff;border:1px solid transparent;background:linear-gradient(120deg,#0270aa,#4f46e5);box-shadow:0 10px 24px -10px rgba(14,165,233,.7);}.ds-nut-chinh:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 16px 30px -12px rgba(99,102,241,.75);}.ds-nut-chinh:active{transform:none;}.ds-nut-chinh:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(21,128,61,.22);}"
+    },
+    {
+      "name": "Nút thường",
+      "kind": "button",
+      "refersTo": "nut-thuong",
+      "description": "Mọi hành động phụ.",
+      "html": "<button class=\"ds-nut\">Đóng</button>",
+      "css": ".ds-nut{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;font-weight:500;padding:7px 12px;border-radius:12px;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease;color:#0f172a;border:1px solid rgba(15,23,42,.09);background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);}.ds-nut:hover,.ds-nut:active{background:rgba(56,189,248,.09);border-color:color-mix(in srgb,#15803d 30%,rgba(15,23,42,.09));}.ds-nut:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(21,128,61,.22);}"
+    },
+    {
+      "name": "Nút nguy hiểm",
+      "kind": "button",
+      "refersTo": "nut-nguy-hiem",
+      "description": "Xóa và các việc khó hoàn tác.",
+      "html": "<button class=\"ds-nut-xoa\">Xóa</button>",
+      "css": ".ds-nut-xoa{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;font-weight:500;padding:7px 12px;border-radius:12px;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease;color:#b91c1c;border:1px solid rgba(15,23,42,.09);background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);}.ds-nut-xoa:hover,.ds-nut-xoa:active{background:color-mix(in srgb,#b91c1c 8%,#fff);border-color:color-mix(in srgb,#b91c1c 40%,rgba(15,23,42,.09));}.ds-nut-xoa:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(21,128,61,.22);}"
+    },
+    {
+      "name": "Vào sổ văn bản",
+      "kind": "button",
+      "refersTo": "nut-vao-so",
+      "description": "Nút nổi góc dưới bên phải, luôn hiện khi cuộn.",
+      "html": "<button class=\"ds-vao-so\">Vào sổ văn bản</button>",
+      "css": ".ds-vao-so{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;font-weight:500;padding:7px 12px;border-radius:12px;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease;font-weight:600;color:#5c0718;border:1px solid #fbb040;background:#fbb040;box-shadow:0 4px 14px rgba(0,0,0,.22);}.ds-vao-so:hover,.ds-vao-so:active{background:#ffc766;}.ds-vao-so:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(21,128,61,.22);}"
+    },
+    {
+      "name": "Ô nhập",
+      "kind": "input",
+      "refersTo": "o-nhap",
+      "description": "Ô nhập một dòng trong biểu mẫu và thanh lọc.",
+      "html": "<input class=\"ds-o-nhap\" placeholder=\"Ví dụ: 123/QĐ-MNT\" aria-label=\"Số, ký hiệu\">",
+      "css": ".ds-o-nhap{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;color:#0f172a;background:#fff;border:1px solid rgba(15,23,42,.09);border-radius:10px;padding:7px 9px;transition:border-color .15s ease,box-shadow .15s ease;}.ds-o-nhap::placeholder{color:color-mix(in srgb,#64748b 75%,transparent);}.ds-o-nhap:hover{border-color:color-mix(in srgb,#15803d 35%,rgba(15,23,42,.09));}.ds-o-nhap:focus,.ds-o-nhap:focus-visible{outline:none;border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.22);}"
+    },
+    {
+      "name": "Menu trang",
+      "kind": "nav",
+      "refersTo": "muc-menu",
+      "description": "Các viên trong rãnh xám, mục đang chọn mang dải sáng.",
+      "html": "<nav class=\"ds-menu\"><a class=\"ds-menu-on\" href=\"#\" aria-current=\"page\">Trang chính</a><a href=\"#\">Giới thiệu</a><a href=\"#\">Liên hệ</a></nav>",
+      "css": ".ds-menu{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:#eef2ef;}.ds-menu a{color:#0f172a;text-decoration:none;padding:7px 14px;border-radius:999px;transition:background .15s ease;}.ds-menu a:hover,.ds-menu a:active{background:#eef2f7;}.ds-menu a:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(21,128,61,.22);}.ds-menu a.ds-menu-on{color:#fff;font-weight:700;background:linear-gradient(120deg,#0270aa,#4f46e5);}"
+    },
+    {
+      "name": "Nhãn hạn xử lý",
+      "kind": "chip",
+      "refersTo": "nhan-trang-thai",
+      "description": "Ba mức hạn; nhãn trạng thái và độ khẩn cùng dáng.",
+      "html": "<span class=\"ds-han ds-han-x\">28/12/2026</span> <span class=\"ds-han ds-han-v\">27/12/2026</span> <span class=\"ds-han ds-han-d\">26/12/2026</span>",
+      "css": ".ds-han{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;display:inline-block;font-size:13.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid;white-space:nowrap;}.ds-han-x{background:#dcfce7;color:#166534;border-color:#86efac;}.ds-han-v{background:#fde047;color:#422006;border-color:#facc15;}.ds-han-d{background:#fee2e2;color:#991b1b;border-color:#fca5a5;}"
+    },
+    {
+      "name": "Ô thống kê",
+      "kind": "card",
+      "refersTo": "o-thong-ke",
+      "description": "Con số lớn, bấm vào để lọc bảng.",
+      "html": "<div class=\"ds-so\" tabindex=\"0\" role=\"button\"><b>12</b><span>Quá hạn</span></div>",
+      "css": ".ds-so{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;display:inline-flex;flex-direction:column;align-items:center;min-width:187px;box-sizing:border-box;padding:7px 12px 8px;color:#0f172a;cursor:pointer;background:rgba(255,255,255,.62);border:1px solid rgba(15,23,42,.09);border-top-color:#dc2626;border-radius:24px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 18px 40px -24px rgba(15,23,42,.25);transition:transform .18s ease-out,border-color .15s ease;}.ds-so:hover{transform:translateY(-2px);border-color:color-mix(in srgb,#38bdf8 45%,rgba(15,23,42,.09));}.ds-so:active{transform:none;}.ds-so:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(21,128,61,.22);}.ds-so b{font-size:1.75em;line-height:1.1;font-weight:800;letter-spacing:-.03em;color:#dc2626;}.ds-so span{font-family:\"JetBrains Mono\",\"Cascadia Mono\",Consolas,monospace;font-size:.76em;font-weight:500;letter-spacing:-.04em;text-transform:uppercase;color:#64748b;}@media (prefers-reduced-motion:reduce){.ds-so{transition:none;}.ds-so:hover{transform:none;}}"
+    },
+    {
+      "name": "Ô thông tin văn bản",
+      "kind": "custom",
+      "description": "Một trường trong Chi tiết văn bản.",
+      "html": "<dl class=\"ds-truong\"><dt>Số, ký hiệu:</dt><dd>123/QĐ-MNT</dd></dl>",
+      "css": ".ds-truong{font-family:\"Plus Jakarta Sans\",\"Be Vietnam Pro\",Roboto,\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.45;margin:0;min-width:240px;display:inline-block;padding:6px 10px 8px;color:#0f172a;background:rgba(255,255,255,.62);border:1px solid rgba(15,23,42,.09);border-radius:24px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 18px 40px -24px rgba(15,23,42,.25);}.ds-truong dt{color:#64748b;font-size:.929em;}.ds-truong dd{margin:2px 0 0;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Cuốn sổ dưới mặt kính",
+    "overview": "Giao diện là một cuốn sổ văn bản đến đặt dưới mặt kính, trên bàn làm việc của văn thư. Trang sổ (bảng văn bản, biểu mẫu) đứng yên, kẻ ô rõ ràng, đọc được cả ngày. Kính, góc bo lớn và ánh sáng chỉ nằm ở phần khung bao quanh: thanh tiêu đề, các ô thống kê, thanh lọc, viền bảng, nền phía sau.\n\nTrên bàn, mọi thứ trong tầm tay: ô thống kê, thanh lọc, bảng và nút \"Vào sổ văn bản\" cùng nằm trên một màn hình. Hàng ô thống kê làm việc của bảng điều hành: con số lớn và màu cảnh báo cho biết ngay việc nào gấp.\n\nKiểu chuẩn là **Bento kính**, chế độ sáng, cỡ chữ Vừa, bo góc Vừa; mọi con số trong tài liệu này lấy theo đó. Hai kiểu còn lại (Cổ điển, Hiện đại) cùng các lựa chọn sáng/tối, màu chủ đạo, cỡ chữ, mật độ, bo góc là lựa chọn của từng tài khoản: thay đổi nào cũng phải chạy đúng với chúng.\n\nGiao diện không được giống: cổng thông tin cũ (chật chội, nhiều khung viền, chữ nhỏ, đỏ vàng dày đặc), trang quảng cáo (chữ khổng lồ, khoảng trống lớn, hiệu ứng lấn át công việc), phần mềm đơn sắc (xám trắng, khó phân biệt các mục).",
+    "keyCharacteristics": [
+      "Trang sổ phẳng và rõ, khung kính bao quanh.",
+      "Con số lớn, màu cảnh báo cố định, bấm vào là lọc.",
+      "Mỗi trường thông tin có một biểu tượng màu riêng, lặp lại ở mọi nơi.",
+      "Gọn: nhiều dòng văn bản trên một màn hình, không có khoảng trống trang trí.",
+      "Mọi phông, biểu tượng nằm sẵn trong `www/assets/`, không lấy từ Internet."
+    ],
+    "rules": [
+      {
+        "name": "Quy tắc Màu hạn là luật",
+        "body": "Xanh, vàng, đỏ ở cột hạn, dòng và ô thống kê luôn cùng một nghĩa. Không mượn các màu này để trang trí cạnh bảng.",
+        "section": "colors"
+      },
+      {
+        "name": "Quy tắc Một dải sáng",
+        "body": "Mỗi cụm nút chỉ có một nút mang dải sáng trời – chàm. Nút còn lại nền trắng.",
+        "section": "colors"
+      },
+      {
+        "name": "Quy tắc Màu không đi một mình",
+        "body": "Trạng thái và hạn luôn có chữ đi kèm màu.",
+        "section": "colors"
+      },
+      {
+        "name": "Quy tắc Theo cỡ chữ người dùng",
+        "body": "Cỡ chữ gốc `--fs` là 14, 15, 17 hoặc 19px tùy tài khoản. Cỡ mới viết bằng `em` hoặc `calc(var(--fs) * …)`, không ghi cứng px.",
+        "section": "typography"
+      },
+      {
+        "name": "Quy tắc Kính ở khung, không ở trang sổ",
+        "body": "Làm mờ phía sau (`blur(18px) saturate(1.3)`) chỉ dùng cho khung chứa. Khung có danh sách thả bên trong thì tắt làm mờ, nếu không danh sách sẽ lệch chỗ.",
+        "section": "elevation"
+      },
+      {
+        "name": "Quy tắc Máy yếu vẫn đẹp",
+        "body": "Mọi hiệu ứng kính phải có nền đặc thay thế khi `data-hieu-ung=\"tat\"`.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do giữ thứ tự cột và tên trường của sổ giấy ở bảng, biểu mẫu, chi tiết và bản in.",
+      "Do dùng biến có sẵn trong `www/assets/theme.css` (`--pri`, `--line`, `--muted`, `--radius`, `--fs`, `--pad`) thay cho giá trị ghi cứng.",
+      "Do thử thay đổi ở cả ba kiểu, cả sáng và tối, và cỡ chữ Rất lớn.",
+      "Do dùng lại đúng biểu tượng và màu của một trường ở mọi nơi trường đó xuất hiện.",
+      "Do để bản in đen trắng, bỏ thanh tiêu đề, chân trang, bóng và nền.",
+      "Do kèm chữ cho mọi màu trạng thái, và giữ `prefers-reduced-motion` cho mọi chuyển động."
+    ],
+    "donts": [
+      "Don't tải phông, biểu tượng hay thư viện từ Internet.",
+      "Don't làm giống cổng thông tin cũ: thêm khung viền chồng nhau, chữ nhỏ, mảng đỏ vàng.",
+      "Don't làm giống trang quảng cáo: chữ khổng lồ, khoảng trống lớn, hiệu ứng trên trang sổ.",
+      "Don't đưa giao diện về xám trắng đơn sắc hoặc bỏ màu của biểu tượng trường.",
+      "Don't đặt chữ trắng lên xanh trời (#0ea5e9), hoặc chữ xanh trời lên nền sáng: chỉ đạt 2,8:1. Nền dưới chữ trắng dùng `--grad`, chữ tô màu dùng `--grad-chu`.",
+      "Don't dùng vàng (#eab308) hoặc cam (#f97316) làm màu chữ nội dung trên nền trắng: chỉ đạt 1,9:1 và 2,8:1. Hai màu này chỉ dành cho con số lớn có nhãn đi kèm.",
+      "Don't đặt làm mờ phía sau cho khung chứa danh sách thả, lịch hoặc menu."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "50a5da0b16b9438cec42f1190888055dbfabad1c5632a7c61d1988012dc4a58d"
+  }
+}

@@ -431,7 +431,7 @@ class Db
     }
 
     public int Exec(string sql, params object[] a) { lock (Lock) { Query(sql, a); return N.sqlite3_changes(h); } }
-    // Ghi những thứ không có trong danh sách văn bản (đã xem, phiên đăng nhập, nhật ký, chữ của tệp PDF): không làm đổi DoiSo
+    // Ghi những thứ không có trong danh sách văn bản (đã xem, phiên đăng nhập, nhật ký, giao diện cá nhân, chữ của tệp PDF): không làm đổi DoiSo
     long doiPhu;
     public int ExecPhu(string sql, params object[] a)
     {
@@ -857,6 +857,8 @@ static class App
         r.DangDem = true;
     }
     static void XongXuLy(Req r) { if (r.DangDem) { r.DangDem = false; Interlocked.Decrement(ref dangXuLy); } }
+    // Cửa sổ chọn tệp / thư mục trên máy chủ có thể bị bỏ quên cả đêm: lúc chờ chọn không tính là đang làm dở, nếu không sẽ chặn cập nhật
+    static string ChoChon(Req r, Func<string> mo) { XongXuLy(r); string p = mo(); VaoXuLy(r); return p; }
 
     // ---------- Vòng đời một kết nối ----------
     static void Handle(object o)
@@ -1217,17 +1219,16 @@ static class App
         {
             if (seg.Length == 1 && m == "GET")
             {
-                string etag = "\"" + db.DoiSo() + "-" + phienKhoiPhuc + "-" + u["id"] + "-" + Today() + "\"";   // có ngày: danh sách nhắc báo cáo đổi theo ngày
+                string etag = "\"" + KhoaSo() + "-" + u["id"] + "\"";
                 if (r.H("If-None-Match") == etag)
                 {
                     var nm = new Resp { Status = 304 };
                     nm.Headers.Add("ETag: " + etag); nm.Headers.Add("Cache-Control: private, no-cache");
                     return nm;
                 }
-                var rows = db.Query("SELECT d.*, (SELECT COUNT(*) FROM files f WHERE f.docId=d.id) AS fileCount FROM docs d WHERE d.xoaLuc IS NULL ORDER BY d.nam DESC, d.soDen DESC");
+                ILookup<long, Dictionary<string, object>> giao; var rows = DocSo(out giao);
                 if ((string)u["role"] == "canbo")
                     rows = rows.Where(d => IsAssigned(S(d["nguoiXL"]), (string)u["fullname"])).ToList();
-                ThemNgayChuyen(rows); ThemBaoCao(rows);
                 var ds = J(rows);
                 ds.Headers.Add("ETag: " + etag); ds.Headers.Add("Cache-Control: private, no-cache");
                 return ds;
@@ -1394,7 +1395,7 @@ static class App
         if (a == "backup" && seg.Length == 2 && seg[1] == "pick" && m == "POST")
         {
             Require(u, "admin"); RequireServerMachine(r);
-            string picked = PickBackupFile();
+            string picked = ChoChon(r, PickBackupFile);
             return J(new Dictionary<string, object> { { "local", true }, { "path", picked },
                 { "name", picked == null ? null : Path.GetFileName(picked) } });
         }
@@ -1413,7 +1414,7 @@ static class App
         {
             Require(u, "admin"); RequireServerMachine(r);
             string p = S(r.Json(), "path");
-            if (p.Length == 0) p = PickFolder();
+            if (p.Length == 0) p = ChoChon(r, PickFolder);
             if (p == null) return J(new Dictionary<string, object> { { "path", null } });   // bấm Hủy
             string dich = DatNoiThem(p);
             Log(u, "Đặt nơi sao lưu thêm", null, dich);
@@ -1920,6 +1921,24 @@ static class App
         return GetDoc(id);
     }
 
+    static string KhoaSo() { return db.DoiSo() + "-" + phienKhoiPhuc + "-" + Today(); }   // có ngày: danh sách nhắc báo cáo đổi theo ngày
+    static string soKhoa; static List<Dictionary<string, object>> soDs; static ILookup<long, Dictionary<string, object>> soGiao;
+    // Cả sổ (trừ Thùng rác) và các lần giao việc theo văn bản. Đọc một lần cho mỗi lần dữ liệu đổi rồi mọi người dùng chung: KHÔNG được sửa các dòng trả về
+    static List<Dictionary<string, object>> DocSo(out ILookup<long, Dictionary<string, object>> giao)
+    {
+        lock (db.Lock)
+        {
+            string khoa = KhoaSo();
+            if (khoa != soKhoa)
+            {
+                var rows = db.Query("SELECT d.*, (SELECT COUNT(*) FROM files f WHERE f.docId=d.id) AS fileCount FROM docs d WHERE d.xoaLuc IS NULL ORDER BY d.nam DESC, d.soDen DESC");
+                soGiao = ThemNgayChuyen(rows); ThemBaoCao(rows);
+                soDs = rows; soKhoa = khoa;
+            }
+            giao = soGiao; return soDs;
+        }
+    }
+
     // Chuông thông báo (30 ngày gần nhất): văn bản mới giao chưa mở; ý kiến, gia hạn, báo xong phối hợp mới của người khác
     // trên văn bản mình được giao hoặc mình vào sổ (cán bộ xử lý: chỉ văn bản được giao, như quyền xem), sau lần mình mở văn bản đó gần nhất / lần bấm "Đánh dấu đã đọc".
     // "cu": các thông báo đã đọc / đã xem trong cùng 30 ngày đó, để xem lại.
@@ -1934,35 +1953,36 @@ static class App
         var cu = new List<Dictionary<string, object>>();
         var giaoIds = new HashSet<long>();   // đã báo "văn bản mới giao" thì không báo thêm ý kiến / gia hạn của văn bản đó
         string vai = (string)u["role"]; bool coLD = CoLanhDao();
-        var daNop = KyDaNop();
-        var giaoLuc = db.Query("SELECT docId, fullname, luc FROM giao_viec").Where(g => CungTen(S(g["fullname"]), ten)).ToLookup(g => (long)g["docId"], g => S(g["luc"]));
-        foreach (var d in db.Query("SELECT d.id, d.nam, d.soDen, d.soKyHieu, d.trichYeu, d.nguoiXL, d.taoBoi, d.taoLuc, d.trangThai, d.loai, d.ngayDen, d.nhacThang, d.nhacQuy, d.nhac6Thang, d.nhacNam, d.trinhLuc, d.ykLuc, d.ykBoi, d.yKien, x.at AS xem, x.xemCuoi " +
-            "FROM docs d LEFT JOIN doc_xem x ON x.docId=d.id AND x.username=? WHERE d.xoaLuc IS NULL", tk))
+        var chuTri = new HashSet<long>();
+        var daXem = db.Query("SELECT docId, at, xemCuoi FROM doc_xem WHERE username=?", tk).ToDictionary(x => (long)x["docId"]);
+        ILookup<long, Dictionary<string, object>> giaoViec;
+        foreach (var d in DocSo(out giaoViec))
         {
             var xl = DsXuLy(S(d["nguoiXL"]));
             bool giao = xl.Any(n => CungTen(n, ten)), cuaToi = vai != "canbo" && string.Equals(S(d[vai == "lanhdao" ? "ykBoi" : "taoBoi"]), tk, StringComparison.OrdinalIgnoreCase);
             bool choToi = vai == "lanhdao" && coLD && ChoYKien(d);
             if (!giao && !cuaToi && !choToi) continue;
             long id = (long)d["id"];
-            d["chuTri"] = xl.Count > 0 && CungTen(xl[0], ten);
+            if (xl.Count > 0 && CungTen(xl[0], ten)) chuTri.Add(id);
+            Dictionary<string, object> x; string xemCuoi = "", xemLuc = "";
+            if (daXem.TryGetValue(id, out x)) { xemCuoi = S(x["xemCuoi"]); xemLuc = xemCuoi.Length > 0 ? xemCuoi : S(x["at"]); }
+            string mocXem = moiHon(xemCuoi);
             docs[id] = d;
-            string mocD = S(d["xemCuoi"]).Length > 0 ? S(d["xemCuoi"]) : S(d["taoLuc"]);
-            moc[id] = moiHon(mocD);
-            string luc = giaoLuc[id].DefaultIfEmpty(S(d["taoLuc"])).OrderBy(x => x, StringComparer.Ordinal).Last();
-            string xemLuc = S(d["xemCuoi"]).Length > 0 ? S(d["xemCuoi"]) : S(d["xem"]);
+            moc[id] = xemCuoi.Length > 0 ? mocXem : moiHon(S(d["taoLuc"]));
+            string luc = giaoViec[id].Where(g => CungTen(S(g["fullname"]), ten)).Select(g => S(g["luc"])).DefaultIfEmpty(S(d["taoLuc"])).OrderBy(l => l, StringComparer.Ordinal).Last();
             // chưa mở từ lúc được giao (bị bỏ ra rồi giao lại thì tính lại từ đầu)
             if (giao && string.CompareOrdinal(xemLuc, luc) < 0 && !DA_XONG.Contains(S(d["trangThai"])) && string.CompareOrdinal(luc, daDoc) > 0)
             { ds.Add(TB("giao", d, luc, "", "Văn bản mới giao cho bạn")); giaoIds.Add(id); }
             else if (giao && string.CompareOrdinal(luc, tu) > 0) cu.Add(TB("giao", d, luc, "", "Văn bản giao cho bạn"));
-            if (choToi) (string.CompareOrdinal(S(d["trinhLuc"]), S(d["xemCuoi"]).Length > 0 ? moc[id] : daDoc) > 0 ? ds : cu).Add(TB("trinh", d, S(d["trinhLuc"]), "", "Văn bản trình bạn cho ý kiến"));
+            if (choToi) (string.CompareOrdinal(S(d["trinhLuc"]), mocXem) > 0 ? ds : cu).Add(TB("trinh", d, S(d["trinhLuc"]), "", "Văn bản trình bạn cho ý kiến"));
             if (S(d["ykLuc"]).Length > 0 && string.CompareOrdinal(S(d["ykLuc"]), tu) > 0 && !string.Equals(S(d["ykBoi"]), tk, StringComparison.OrdinalIgnoreCase))
                 (!giaoIds.Contains(id) && string.CompareOrdinal(S(d["ykLuc"]), moc[id]) > 0 ? ds : cu).Add(TB("chiDao", d, S(d["ykLuc"]), FullName(S(d["ykBoi"])), S(d["yKien"]).Length > 0 ? Short(S(d["yKien"])) : "Đã cho ý kiến chỉ đạo"));
             // Nhắc lại mỗi ngày cho tới khi báo đã nộp: mở văn bản / đánh dấu đã đọc thì hết báo trong ngày đó
-            foreach (var bc in DsBaoCao(d, daNop, DateTime.Today))
+            foreach (var bc in (List<Dictionary<string, object>>)d["baoCao"])
             {
                 string at = Today() + " 00:00:00", han = S(bc["han"]);
                 if (string.CompareOrdinal(luc, at) > 0) at = luc;   // vừa giao hôm nay
-                (string.CompareOrdinal(at, S(d["xemCuoi"]).Length > 0 ? moc[id] : daDoc) > 0 ? ds : cu).Add(TB("baoCao", d, at, "", LABEL[(string)bc["loai"]] + ((bool)bc["tre"] ? " đã quá hạn nộp " : " đến hạn nộp ") + Dmy(han)));
+                (string.CompareOrdinal(at, mocXem) > 0 ? ds : cu).Add(TB("baoCao", d, at, "", LABEL[(string)bc["loai"]] + ((bool)bc["tre"] ? " đã quá hạn nộp " : " đến hạn nộp ") + Dmy(han)));
             }
         }
         foreach (var y in db.Query("SELECT docId, at, username, noiDung FROM y_kien WHERE at>? AND username<>? COLLATE NOCASE", tu, tk))
@@ -1998,7 +2018,7 @@ static class App
         foreach (var p in db.Query("SELECT docId, fullname, xongLuc FROM phoi_hop WHERE xongLuc>?", tu))
         {
             long id = (long)p["docId"];
-            if (docs.ContainsKey(id) && ((bool)docs[id]["chuTri"] || vai == "lanhdao" || S(docs[id]["taoBoi"]).Equals(tk, StringComparison.OrdinalIgnoreCase))
+            if (docs.ContainsKey(id) && (chuTri.Contains(id) || vai == "lanhdao" || S(docs[id]["taoBoi"]).Equals(tk, StringComparison.OrdinalIgnoreCase))
                 && !CungTen(S(p["fullname"]), ten))
                 (string.CompareOrdinal(S(p["xongLuc"]), moc[id]) > 0 ? ds : cu).Add(TB("phoiHop", docs[id], S(p["xongLuc"]), S(p["fullname"]), "Đã xong phần phối hợp"));
         }
@@ -2321,11 +2341,12 @@ static class App
     }
 
     // ---------- Ngày chuyển (cột 8 của Sổ đăng ký văn bản đến): lần giao đầu tiên cho những người đang giữ văn bản ----------
-    static void ThemNgayChuyen(List<Dictionary<string, object>> rows)
+    static ILookup<long, Dictionary<string, object>> ThemNgayChuyen(List<Dictionary<string, object>> rows)
     {
         var giao = db.Query("SELECT docId, fullname, luc FROM giao_viec").ToLookup(g => (long)g["docId"]);
         foreach (var d in rows)
             d["ngayChuyen"] = giao[(long)d["id"]].Where(g => IsAssigned(S(d["nguoiXL"]), S(g["fullname"]))).Select(g => S(g["luc"])).OrderBy(x => x, StringComparer.Ordinal).FirstOrDefault() ?? "";
+        return giao;
     }
 
     // ---------- Nhắc báo cáo định kỳ ----------
@@ -2343,7 +2364,7 @@ static class App
         var dau = new DateTime(nay.Year, nay.Month - (nay.Month - 1) % ky, 1);
         var han = new[] { -ky, 0, ky }.Select(k => dau.AddMonths(k + thang - 1)).Select(t => t.AddDays(Math.Min(ngay, DateTime.DaysInMonth(t.Year, t.Month)) - 1)).ToList();
         int i = han.FindIndex(h => h >= nay.Date);
-        return i > 0 ? new[] { han[i - 1], han[i] } : new[] { han[0].AddMonths(-ky), han[0] };
+        return new[] { han[i - 1], han[i] };   // han[0] thuộc kỳ trước nên i luôn từ 1
     }
     static HashSet<string> KyDaNop() { return new HashSet<string>(db.Query("SELECT docId, loai, han FROM bc_xong").Select(x => x["docId"] + "|" + x["loai"] + "|" + x["han"])); }
     // Các kỳ cần nhắc: hạn tới trong NHAC_TRUOC ngày, và hạn vừa qua chưa báo nộp (không tính kỳ trước khi nhận văn bản).
@@ -2922,7 +2943,7 @@ static class App
             val = Json.Serialize(new Dictionary<string, object> { { "s", s }, { "md", md } });
             detail = string.Join(", ", s.Select(kv => kv.Key + "=" + kv.Value));
         }
-        db.Exec("UPDATE users SET theme=? WHERE id=?", val, u["id"]);
+        db.ExecPhu("UPDATE users SET theme=? WHERE id=?", val, u["id"]);
         Log(u, "Đổi giao diện cá nhân", null, detail);
         return J(new Dictionary<string, object> { { "ok", true } });
     }
@@ -3062,7 +3083,8 @@ static class App
     static DateTime tepLuc = DateTime.MinValue; static int tepChep, tepLoi, tepThieu;
     static DateTime themLuc = DateTime.MinValue; static string themLoi; static bool themDangChep;
 
-    // Chép các tệp mới / đã đổi từ nguon sang dich; trả về {số tệp đã chép, số tệp lỗi}
+    // Chép các tệp mới / đã đổi từ nguon sang dich; trả về {số tệp đã chép, số tệp lỗi}. Phần mềm không bao giờ sửa tệp đính kèm:
+    // tệp gốc khác bản sao là do bị sửa / hỏng ngoài phần mềm, nên giữ cả bản sao cũ (<tên>.cu-<ngày giờ>)
     static int[] ChepMoi(string nguon, string dich)
     {
         int chep = 0, loi = 0;
@@ -3073,12 +3095,17 @@ static class App
             try
             {
                 var fi = new FileInfo(f); var di = new FileInfo(d);
-                if (di.Exists && di.Length == fi.Length && di.LastWriteTimeUtc >= fi.LastWriteTimeUtc) continue;
+                if (di.Exists && di.Length == fi.Length && di.LastWriteTimeUtc.AddSeconds(2) >= fi.LastWriteTimeUtc) continue;   // USB FAT / exFAT ghi giờ thô hơn ổ cứng, lệch tới 2 giây
+                if (di.Exists && di.Length == fi.Length && CapNhat.Bam(f) == CapNhat.Bam(d)) { File.SetLastWriteTimeUtc(d, fi.LastWriteTimeUtc); continue; }   // chỉ đổi giờ (chép sang máy khác…)
                 Directory.CreateDirectory(Path.GetDirectoryName(d));
                 string tam = d + ".dang-chep";   // chép vào tệp tạm rồi đổi tên: mất điện giữa chừng không để lại tệp hỏng mang tên thật
                 File.Copy(f, tam, true);
                 File.SetLastWriteTimeUtc(tam, fi.LastWriteTimeUtc);
-                if (File.Exists(d)) File.Delete(d);
+                if (di.Exists)
+                {
+                    string cu = d + ".cu-" + DateTime.Now.ToString("yyMMddHHmmss"); File.Move(d, cu);
+                    Log("Tệp đính kèm " + f + " đã bị thay đổi ngoài phần mềm; bản sao lưu trước đó giữ ở " + cu);
+                }
                 File.Move(tam, d);
                 chep++;
             }

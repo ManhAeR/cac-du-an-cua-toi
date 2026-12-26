@@ -14,6 +14,8 @@ html,body{height:100%}
 body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 .site-header{position:static!important;flex:none}
 .site-footer{position:static!important;flex:none;margin-top:0!important}
+/* Cửa sổ quá thấp so với menu Khác thì cuộn (max-height đặt lúc mở) */
+#menuList{overflow:hidden auto}
 #khung{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg);transition:opacity .16s ease}
 /* Chuyển trang: khung giữa mờ đi lúc rời trang, hiện dần khi trang mới tải xong */
 #khung.chuyen{opacity:0}
@@ -88,7 +90,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     moDi(); fr.src = url;
   }
   // Trang chính đang mở form nhập dở thì hỏi trước khi rời; false = ở lại
-  async function roiForm() { try { const w = cuaSoCon(); return !w.hoiBoForm || await w.hoiBoForm(); } catch (e) { return true; } }
+  async function roiForm() { try { const w = cuaSoCon(); return !w.choRoiTrang || await w.choRoiTrang(); } catch (e) { return true; } }
   // Khung giữa mờ đi trước khi đổi trang (1,5 giây chưa có trang mới thì hiện lại, vd. bấm tải tệp)
   function moDi() {
     fr.classList.add('chuyen');
@@ -119,14 +121,13 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     soMoi = 0;
     const cho = document.getElementById('khungMenu');
     if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
-    const ad = user.role === 'admin';
     cho.innerHTML = `<span class="menu chuong"><button type="button" id="btnChuong" title="Thông báo" aria-label="Thông báo">${iconHtml('bell')}<span class="so" id="chuongSo" hidden></span></button>`
       + `<div class="menu-list chuong-list" id="chuongList" hidden></div></span>`
       + `<span class="menu"><button type="button" id="btnMenu" title="Khác">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
-      + nhomMenu(MENU.filter(m => m[0] === '#' || (m[4] === 2 ? ad || user.role === 'vanthu' : ad || !m[4]))) + '</div></span>';
+      + nhomMenu(MENU.filter(m => VbdTheme.duocThay(m, user.role))) + '</div></span>';
     ganChuong();
-    const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList');
-    btn.onclick = e => { e.stopPropagation(); list.hidden = !list.hidden; };
+    const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList'), dau = btn.closest('.site-header');
+    btn.onclick = e => { e.stopPropagation(); list.hidden = !list.hidden; list.style.maxHeight = document.body.clientHeight - dau.offsetTop - dau.offsetHeight + 'px'; };   // body chứ không 100vh: đúng cả khi thu 90%
     list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
   }
   document.addEventListener('click', () => { ['menuList', 'chuongList'].forEach(id => { const l = document.getElementById(id); if (l) l.hidden = true; }); });
@@ -192,6 +193,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   async function chayMuc(m) {
     if (m === 'theme') return VbdTheme.suaMacDinh();
     if (m === 'contact') return diToi('/lien-he/?sua=1');
+    if (m === 'huongdan') return diToi('/huong-dan/');
     if (m === 'logout') {
       if (!await roiForm()) return;
       try { await VbdTheme.luuNgay(); await fetch('/api/logout', { method: 'POST', headers: { 'X-VBD': '1' } }); } catch (e) {}

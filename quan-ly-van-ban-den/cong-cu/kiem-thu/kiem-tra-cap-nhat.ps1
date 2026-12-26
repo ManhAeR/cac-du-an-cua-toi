@@ -7,7 +7,7 @@ param([string]$Chi = '', [int]$Cong = 19000)
 $ErrorActionPreference = 'Stop'
 if (-not $Chi) {
   # Các nhóm độc lập (thư mục tạm, cổng riêng): chạy song song, mỗi nhóm một tiến trình
-  $i = 0; $ds = foreach ($n in 'gói xấu', 'Mạng lỗi', 'thành công', 'đang tải lên', 'Quay lui', 'Mất điện 1', 'Mất điện 2', 'Mất điện 3', 'ban đêm') {
+  $i = 0; $ds = foreach ($n in 'gói xấu', 'Mạng lỗi', 'thành công', 'đang tải lên', 'bỏ quên', 'Quay lui', 'Mất điện 1', 'Mất điện 2', 'Mất điện 3', 'ban đêm') {
     $psi = New-Object Diagnostics.ProcessStartInfo 'powershell.exe', "-NoProfile -ExecutionPolicy Bypass -Command `"[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '$PSCommandPath' -Chi '$n' -Cong $(19000 + 40 * $i++); exit `$LASTEXITCODE`""
     $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
     $p = [Diagnostics.Process]::Start($psi); @{ p = $p; ra = $p.StandardOutput.ReadToEndAsync(); ten = $n }
@@ -37,6 +37,8 @@ function Dung([string]$pb, [string]$ra, [string]$them = '') {
   $s = "$TAM\src-" + [guid]::NewGuid().ToString('N'); New-Item -ItemType Directory $s | Out-Null
   $u = [Text.Encoding]::UTF8
   $sv = [IO.File]::ReadAllText("$goc\src\Server.cs", $u).Replace("Launcher.Launch(args[1]);", '').Replace("if (Launcher.FindAppBrowser() != null) AppWindowIcon.RunUntilClosed();", '')
+  # cửa sổ chọn tệp / thư mục: thay bằng đứng chờ mãi (như người dùng mở rồi bỏ quên), không hiện lên màn hình máy đang thử
+  $mo = [regex]'static string Pick(BackupFile|Folder)\(\)\s*\{'; if ($mo.Matches($sv).Count -ne 2) { throw 'Không thay được cửa sổ chọn tệp' }; $sv = $mo.Replace($sv, '$0 Thread.Sleep(-1);')
   if ($them) { $k = ' MigrateFileLayout();'; if (-not $sv.Contains($k)) { throw 'Không chèn được mã hỏng' }; $sv = $sv.Replace($k, "$k $them") }
   [IO.File]::WriteAllText("$s\Server.cs", $sv, $u)
   [IO.File]::WriteAllText("$s\PhienBan.cs", "[assembly: System.Reflection.AssemblyVersion(`"$pb`")]", $u)
@@ -229,6 +231,16 @@ try {
     Check ($kq -like '*200*') "tải lên xong trong lúc khóa ($kq)"
     Check (San $m '1.0.1') 'rồi mới cập nhật'
     $fs = (Api $m.ad $m GET "/api/docs/$($m.doc)").json.files; Check (@($fs).Count -eq 2 -and @($fs | Where-Object { $_.size -ne 400000 }).Count -eq 0) 'cả hai tệp còn đủ sau cập nhật'
+  }
+
+  Nhom 'Cửa sổ bỏ quên' {
+    $la = MayMoi; $ckLa = $la.ad.Cookies.GetCookies($la.B)['vbd'].Value
+    $mo = foreach ($d in 'pick', 'noi-them') {
+      $c = New-Object Net.Sockets.TcpClient '127.0.0.1', $la.cong; $c
+      $h = [Text.Encoding]::ASCII.GetBytes("POST /api/backup/$d HTTP/1.1`r`nHost: x`r`nX-VBD: 1`r`nCookie: vbd=$ckLa`r`nContent-Length: 2`r`n`r`n{}"); $c.GetStream().Write($h, 0, $h.Length)
+    }
+    Start-Sleep 1; Check (@($mo | Where-Object { $_.Available }).Count -eq 0) 'hai cửa sổ chọn tệp, chọn thư mục đang mở trên máy chủ'
+    [void](CaiTep $la 'tot'); Check (San $la '1.0.1' 25) "cửa sổ chọn bị bỏ quên: không chặn được cập nhật $((TT $la).loiCai)"; $mo | ForEach-Object { $_.Close() }
   }
 
   Nhom 'Quay lui' {

@@ -10,7 +10,7 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
 - `src/PhienBan.cs` — số phiên bản, mỗi lần commit tăng một số (1.0.9 → 1.1.0, 1.9.9 → 2.0.0). Trước khi dựng exe để commit: `sh cong-cu/tang-phien-ban.sh`. Quên thì hook `pre-commit` tự tăng, khi đó phải dựng lại exe. Máy mới tải kho mã: chép `cong-cu/pre-commit` vào `.git/hooks/`. Test: `sh cong-cu/kiem-thu/kiem-tra-phien-ban.sh`.
 - `www/` — giao diện tĩnh (HTML/CSS/JS thuần, không có bước build). `www/index.html` là ứng dụng chính. `www/khung/index.html` là khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập, menu Khác): mọi trang khác chạy trong `<iframe>` của nó (`theme.js` tự chuyển trang mở trực tiếp về `/khung/?p=...`).
 - `data/` — dữ liệu thật của người dùng (`vanban.db`, tệp đính kèm, sao lưu). **Không sửa/xóa, không commit.**
-- `HUONG-DAN.txt` — hướng dẫn sử dụng; cập nhật khi thay đổi tính năng người dùng thấy được.
+- `HUONG-DAN.txt` — hướng dẫn sử dụng đầy đủ; `www/huong-dan/index.html` — hướng dẫn ngắn theo vai trò (menu Khác, lọc bằng `data-vai`). Cập nhật cả hai khi thay đổi tính năng người dùng thấy được; test giao diện đối chiếu trang này với menu Khác của từng vai trò.
 
 ### Quy tắc
 - Chỉ dùng API có trong .NET Framework 4.x + các assembly đang tham chiếu trong `build.bat` (System.Web.Extensions, System.Windows.Forms, System.Drawing). Không NuGet, không thư viện ngoài.
@@ -22,6 +22,7 @@ Phần mềm quản lý văn bản đến, chạy trong mạng nội bộ (khôn
   - Lỗi phía người dùng: `throw new HttpError(status, "<thông báo tiếng Việt>")` (400 dữ liệu sai, 401 chưa đăng nhập, 403 không có quyền, 404, 413). Vòng xử lý yêu cầu tự chuyển thành `Err(status, msg)` → JSON `{"error": "..."}`.
   - Lỗi SQLite đi qua `DbError`; lỗi khác được bắt chung và trả 500 — không nuốt lỗi im lặng trong handler.
   - Lỗi nền (sao lưu, mở thư mục…) ghi nhật ký bằng `App.Log(...)` / `Console.WriteLine("[" + LogNow() + "] ...")`.
+- Danh sách văn bản (`DocSo`) đọc một lần rồi mọi yêu cầu dùng chung trong bộ nhớ: không sửa các dòng trả về; dữ liệu mới gắn thêm phải làm đổi `KhoaSo` (ghi bằng `db.Exec`, không `ExecPhu`).
 - SQL luôn dùng tham số `?` qua `db.Exec/Query/Scalar`, không nối chuỗi giá trị vào câu lệnh.
 - Thao tác thay đổi dữ liệu phải ghi nhật ký người dùng bằng `Log(u, "<hành động>", docId, "<chi tiết>")`.
 - Kiểm tra quyền bằng hàm kiểm tra vai trò sẵn có trước khi thực hiện thao tác quản trị.

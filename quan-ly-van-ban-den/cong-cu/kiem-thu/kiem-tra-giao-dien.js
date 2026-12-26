@@ -3,12 +3,26 @@
 // Chạy: node cong-cu/kiem-thu/kiem-tra-giao-dien.js   (cần Microsoft Edge, có sẵn trong Windows; không cần máy chủ)
 // Cách làm: lấy nguyên các hàm trong index.html đặt vào một trang tạm, mở bằng Edge không cửa sổ rồi đọc kết quả.
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
-const goc = path.join(__dirname, '..', '..', 'www', 'index.html');
-const html = fs.readFileSync(goc, 'utf8').replace(/\r\n/g, '\n');
+const docWww = (...p) => fs.readFileSync(path.join(__dirname, '..', '..', 'www', ...p), 'utf8').replace(/\r\n/g, '\n');
+const chuoiJs = x => JSON.stringify(x).replace(/</g, '\\u003c');   // chuỗi đặt được trong <script>
+const html = docWww('index.html');
 const ma = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
 
-const theme = fs.readFileSync(path.join(__dirname, '..', '..', 'www', 'assets', 'theme.js'), 'utf8').replace(/\r\n/g, '\n');
+const theme = docWww('assets', 'theme.js');
 const maLuu = theme.slice(theme.indexOf('  let hen = 0'), theme.indexOf('  kiemTraMacDinh();\n'));
+const maMacDinh = theme.slice(theme.indexOf("  const KEY_MD = "), theme.indexOf('  // Chuyển giá trị Độ rộng cửa sổ')) + theme.match(/^ *window\.addEventListener\('storage', e => \{ if \(\(e\.key.*$/m)[0];
+
+// Trang Hướng dẫn sử dụng (www/huong-dan) và menu Khác (theme.js): hướng dẫn từng vai trò phải khớp menu của vai trò đó
+const hd = docWww('huong-dan', 'index.html');
+const hdNoiDung = hd.match(/<main>[\s\S]*<\/main>/)[0], hdLoc = hd.match(/^function locVai\([\s\S]*?\n\}/m)[0];
+const menuKhac = theme.match(/const MENU_KHAC = (\[[\s\S]*?\n  \]);/)[1], duocThay = theme.match(/const duocThay = (.*);$/m)[1];
+
+// Trang Liên hệ: hàm tạo liên kết gọi / gửi thư;  theme.js: các ô nhập được hiện đủ chữ khi rê chuột
+const maLienHe = docWww('lien-he', 'index.html').match(/^function value\([\s\S]*?\n\}/m)[0];
+const oTip = theme.match(/matches\('(input:not[^']*)'\)\) return tipOnhap/)[1];
+
+// Khung ngoài: hàm hỏi trang trong khung trước khi đổi trang / đăng xuất
+const maRoiForm = docWww('khung', 'index.html').match(/^ *async function roiForm\(.*$/m)[0];
 
 // Lấy một khai báo cấp ngoài cùng (bắt đầu ở đầu dòng): "function ten(…){…}" hoặc "const ten = …;"
 function lay(ten) {
@@ -19,9 +33,9 @@ function lay(ten) {
   const het = con.match(/\n[}\])][^\n]*|\n {2}[^\n]*;(?=\n[^\s})\]])/);
   return con.slice(0, het.index + het[0].length);
 }
-const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'HAN', 'hanCua', 'deadlineInfo', 'deadlineState',
+const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_COT', 'NHAP_NGAY', 'NHAP_CHON', 'tenCot', 'ngayNhap', 'MAU_VB', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'hoiBoForm', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
@@ -129,6 +143,11 @@ async function chay(){
   kt('Nhập Excel: báo dòng có thể đã vào sổ (vẫn cho nhập)', ds[0].loi.length === 0 && /số đến 7\/2026/.test(ds[0].trung || ''), ds[0]);
   kt('Nhập Excel: báo dòng lặp trong tệp; khác ngày ban hành thì không báo', !ds[1].trung && /dòng 3/.test(ds[2].trung || '') && !ds[3].trung, ds.map(d => d.trung));
   kt('Nhập Excel: tự đánh số tiếp theo trong sổ', bang(ds.map(d => d.v.soDen), [8, 9, 10, 11]), ds.map(d => d.v.soDen));
+  const chuSo = dong('99/CV', 'Sở A', 'x'); chuSo[dau.indexOf('STT')] = '15/2026'; chuSo[dau.indexOf('Ngày nhận')] = '';
+  const dsChu = phanTichNhap([dau, chuSo, []]);
+  kt('Nhập Excel: dòng có nội dung mà STT là chữ, thiếu ngày nhận thì báo lỗi, không lặng lẽ bỏ qua', dsChu.length === 1 && dsChu[0].loi.length === 2, dsChu.map(d => d.loi));
+  kt('Nhập Excel: mọi cột của tệp mẫu đều được đọc', dau.every(t => NHAP_COT[tenCot(t)]), dau.filter(t => !NHAP_COT[tenCot(t)]));
+  kt('Mức độ mật, độ khẩn, trạng thái khi nhập Excel giống ô chọn của biểu mẫu', Object.keys(MUC).every(f => bang(MUC[f], [...$('#frm select[name=' + f + ']').options].map(o => o.value))), MUC);
   // số 8 đang ở Thùng rác (không có trong data): máy chủ từ chối -> hỏi số tiếp theo rồi gửi lại
   const goi = []; const daCo = new Set([8]);
   window.api = async (m, u, b) => { goi.push(m + ' ' + u);
@@ -233,6 +252,61 @@ async function chay(){
   const cb = (t, may) => chuCanhBaoMat('Mật', ['a.pdf'], t, may), c1 = cb({ mayChu: 'co', tren: false }, 'khong'), c2 = cb({ mayChu: 'khong', tren: true }, 'co'), c3 = cb(null, null);
   kt('Cảnh báo tệp mật: nêu tệp, tình trạng Internet từng máy; không kiểm tra được thì không nói là an toàn', c1.includes('a.pdf') && /Máy chủ.*ĐANG KẾT NỐI INTERNET/.test(c1) && /Máy bạn đang dùng.*Không phát hiện/.test(c1)
     && !/Máy bạn đang dùng/.test(c2) && (c3.match(/Không xác định được/g) || []).length === 2 && [c1, c2, c3].every(c => /Bí mật nhà nước/i.test(c)), [c1, c2, c3]);
+  // --- Chọn tệp đính kèm, in sổ ---
+  newFiles = []; toast = m => baoTep.push(m); const baoTep = [];
+  nhanTep([{ name: 'rong.pdf', size: 0 }, { name: 'co-chu.txt', size: 5 }, { name: 'x.exe', size: 5 }]);
+  kt('Chọn tệp đính kèm: tệp rỗng, tệp chương trình bị bỏ qua có báo, tệp khác vẫn nhận', bang(newFiles.map(f => f.name), ['co-chu.txt']) && baoTep.length === 2 && baoTep[0].includes('rong.pdf'), [newFiles, baoTep]);
+  let banIn = ''; inHtml = (t, n) => banIn = n; tenCoQuan = async () => ''; loc();
+  data = [vb(900, { nam: 2025 }), vb(5)]; await inSo(); const soDk = banIn; await inSo('Sổ theo dõi', SO_TD); const soTd = banIn;
+  data = [vb(4), vb(5)]; await inSo('Sổ theo dõi', SO_TD);
+  kt('In sổ nhiều năm: số đến kèm năm; một năm thì chỉ ghi số', [soDk, soTd].every(s => s.includes('Từ số 900/2025 đến số 5/2026')) && soTd.includes('>900/2025</td>') && banIn.includes('Từ số 4 đến số 5 ·') && banIn.includes('>4</td>'),
+    [soDk, soTd, banIn].map(s => (s.match(/Từ số[^·]*/) || [''])[0]));
+  // --- Ô mật khẩu, số điện thoại liên hệ ---
+  const oNhap = kieu => Object.assign(document.createElement('input'), { type: kieu }).matches(O_TIP);
+  kt('Rê chuột vào ô mật khẩu không hiện mật khẩu', !oNhap('password') && oNhap('text'), O_TIP);
+  const goiSo = v => (LIEN_HE('dienThoai', v).match(/tel:([^"]*)/) || [])[1];
+  const soDt = ['024.3826.0000 - 0912.345.678', '0912 345 678/0987 654 321', '+84 912 345 678', '024-3826-0000'].map(goiSo);
+  kt('Liên hệ: ô có hai số điện thoại thì gọi số đầu', bang(soDt, ['02438260000', '0912345678', '+84912345678', '02438260000']), soDt);
+  // --- Rời trang khi đang nhập Excel ---
+  const roiTrang = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+  const roi = [];
+  await chayNhap([vb(1)], document.createElement('button'), 'Đang nhập', async () => { roi.push(await ROI_FORM(), roiTrang()); return 'xong'; });
+  roi.push(await ROI_FORM(), roiTrang());
+  await chayNhap([vb(1)], document.createElement('button'), 'Đang nhập', async () => { throw new Error('mất mạng'); });
+  roi.push(await ROI_FORM(), roiTrang());
+  kt('Đang nhập Excel: không cho rời trang, đóng cửa sổ thì hỏi; nhập xong hoặc mất mạng thì rời được', bang(roi, [false, true, true, false, true, false]), roi);
+  const formLucNhap = [];
+  await chayNhap([vb(1)], document.createElement('button'), 'Đang nhập', async () => { $('#dlgForm').show(); frmGoc = chupForm(); newFiles = []; formLucNhap.push(await hoiBoForm(), $('#dlgForm').open); return 'xong'; });
+  kt('Đang nhập Excel: vẫn mở, đóng được biểu mẫu văn bản', bang(formLucNhap, [true, false]), formLucNhap);
+  let xongDai; const luotDai = chayNhap([vb(1)], document.createElement('button'), 'Đang nhập', () => new Promise(r => { xongDai = r; })), haiLuot = [];
+  await chayNhap([vb(2)], document.createElement('button'), 'Đang tạo', async () => 'xong');
+  haiLuot.push(await ROI_FORM(), roiTrang()); xongDai('xong'); await luotDai; haiLuot.push(await ROI_FORM(), roiTrang());
+  kt('Hai lượt nhập Excel cùng lúc: một lượt xong thì vẫn chặn rời trang tới khi lượt kia xong', bang(haiLuot, [false, true, true, false]), haiLuot);
+  // --- Giao diện mặc định vừa đổi ở khung ngoài ---
+  let ngheLuu, mauApDung; const khoLuu = { vbd_theme_md: '{"s":{"pri":"cũ"},"t":"1"}' };
+  new Function('window', 'localStorage', 'KEY', 'suaMacDinh', 'apply', 'sync', 'let cur; const load = () => md.s.pri;' + MA_MD)(
+    { addEventListener: (_, f) => { ngheLuu = f; } }, { getItem: k => khoLuu[k] }, 'vbd_theme', false, m => { mauApDung = m; }, () => {});
+  khoLuu.vbd_theme_md = '{"s":{"pri":"mới"},"t":"2"}'; ngheLuu({ key: 'vbd_theme_md', newValue: khoLuu.vbd_theme_md });
+  kt('Giao diện mặc định đổi ở trang khác cùng máy: trang này dùng ngay bản mới', mauApDung === 'mới', mauApDung);
+  // --- Danh mục hồ sơ ---
+  document.body.insertAdjacentHTML('beforeend', '<dialog id="dlgHS"><b id="hsDem"></b><table><tbody id="hsRows"></tbody></table><div id="hsVb"></div></dialog>');
+  const taoHs = new Function('$', 'esc', 'fmt', 'soChu', 'khoaTen', 'iconHtml', 'laVanThu', 'loadNames', 'render', 'toast', 'api',
+    'let data = [], hoSo = [], hsXem = "hs-a", inTu; const inMucLuc = h => { inTu = h.vb.length; };' + MA_HS + ';return { reload, soDong: () => document.querySelectorAll("#hsVb tbody tr").length, soIn: () => { $("#hsMucLuc").click(); return inTu; } }');
+  let so2 = 'HS-A';
+  const bangHs = taoHs($, esc, fmt, soChu, khoaTen, () => '', () => true, async () => {}, () => {}, () => {}, async () => [vb(1, { hoSo: 'HS-A' }), vb(2, { hoSo: so2 })]);
+  $('#dlgHS').showModal(); await bangHs.reload();
+  const hsTruoc = [bangHs.soDong(), bangHs.soDong() && bangHs.soIn()]; so2 = 'HS-B'; await bangHs.reload(); $('#dlgHS').close();
+  const hsSau = [bangHs.soDong(), bangHs.soDong() && bangHs.soIn()];
+  kt('Danh mục hồ sơ đang mở: đổi hồ sơ của văn bản thì danh sách và bản in mục lục đổi theo', bang([hsTruoc, hsSau], [[2, 2], [1, 1]]), [hsTruoc, hsSau]);
+  // --- Hướng dẫn sử dụng theo vai trò ---
+  const chuHd = vai => { const d = new DOMParser().parseFromString(HD, 'text/html'); locVai(d, vai); d.querySelectorAll('[hidden]').forEach(e => e.remove()); return d.body.textContent.replace(/\s+/g, ' '); };
+  for (const vai of ['admin', 'lanhdao', 'vanthu', 'canbo']) {
+    const chu = chuHd(vai), muc = MENU_KHAC.filter(m => m[0] !== '#' && m[0] !== 'huongdan');
+    const thieu = muc.filter(m => DUOC_THAY(m, vai) && !chu.includes(m[1])).map(m => m[1]), thua = muc.filter(m => !DUOC_THAY(m, vai) && chu.includes(m[1])).map(m => m[1]);
+    kt('Hướng dẫn sử dụng (' + vai + '): nhắc đủ mục menu Khác của vai trò này, không nhắc mục không được dùng', MENU_KHAC.some(m => m[0] === 'huongdan') && !thieu.length && !thua.length, { thieu, thua });
+  }
+  const vaiLa = [...new DOMParser().parseFromString(HD, 'text/html').querySelectorAll('[data-vai]')].flatMap(e => e.dataset.vai.split(' ')).filter(v => !['admin', 'lanhdao', 'vanthu', 'canbo'].includes(v));
+  kt('Hướng dẫn sử dụng: chỉ dùng tên vai trò có thật; chưa đăng nhập thì chỉ còn phần đăng nhập', !vaiLa.length && /Đăng nhập/.test(chuHd('')) && !/Quản lý tài khoản|Danh mục hồ sơ/.test(chuHd('')), vaiLa);
 }
 chay().catch(e => kq.push([false, 'LỖI CHẠY: ' + e.stack])).then(() => { const p = document.createElement('pre'); p.id = 'kq'; p.textContent = JSON.stringify(kq); document.body.append(p); });
 `;
@@ -241,7 +315,11 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <select id="fKhan"><option value=""></option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
 <div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="date" id="oNgay">
 <form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b><b id="matNote"></b></dialog><datalist id="dsHoSo"></datalist><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
-<script>const MA_LUU = ${JSON.stringify(maLuu)}, MA_LOAI = ${JSON.stringify(lay('loaiCombo')).replace(/</g, '\\u003c')};${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\nasync function chay(){')}</script></body></html>`;
+<script>const HD = ${chuoiJs(hdNoiDung)}, MENU_KHAC = ${menuKhac}, DUOC_THAY = ${duocThay};
+${hdLoc}
+const ROI_FORM = new Function('cuaSoCon', ${chuoiJs(maRoiForm)} + ';return roiForm')(() => window);
+const O_TIP = ${chuoiJs(oTip)}, LIEN_HE = new Function('esc', ${chuoiJs(maLienHe)} + ';return value')(s => s);
+const MA_MD = ${chuoiJs(maMacDinh)}, MA_LUU = ${chuoiJs(maLuu)}, MA_LOAI = ${chuoiJs(lay('loaiCombo'))}, MA_HS = ${chuoiJs(['reload', 'gomHoSo', 'veHoSo'].map(lay).join('\n'))};${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\n' + ma.match(/^window\.addEventListener\('beforeunload'.*$/m)[0] + '\nasync function chay(){')}</script></body></html>`;
 
 const tam = fs.mkdtempSync(path.join(os.tmpdir(), 'vbd-giao-dien-')), tep = path.join(tam, 'thu.html');
 let loi = 0;

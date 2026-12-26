@@ -63,6 +63,10 @@ try {
   $r = Api $ad POST '/api/setup' @{ fullname = 'Quản Trị Thử'; username = 'quantri'; password = $pw }
   Check ($r.code -eq 200) 'POST /api/setup tạo quản trị viên đầu tiên'
   Check ((Api (Phien) POST '/api/setup' @{ fullname = 'X'; username = 'xyz'; password = $pw }).code -eq 403) 'khởi tạo lần 2 -> 403'
+  # Gọi thẳng hàm với địa chỉ của máy khác (bộ thử chỉ có một máy); 203.0.113.0/24 là dải dành cho ví dụ, không máy nào có
+  $asmS = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($Exe)); $rq = [Activator]::CreateInstance($asmS.GetType('Req')); $rq.Ip = '203.0.113.5'; $loiS = $null
+  try { [void]$asmS.GetType('App').GetMethod('Setup', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, @($rq)) } catch { $loiS = $_.Exception.GetBaseException() }
+  Check ($loiS.Status -eq 403 -and $loiS.Message -like '*máy chủ*') "tạo quản trị viên đầu tiên từ máy khác -> 403 (được $($loiS.GetType().Name): $($loiS.Message))"
   Check ((Api $an GET '/api/docs').code -eq 401) 'chưa đăng nhập -> 401'
   $r = Api (Phien) POST '/api/docs' @{} @{ 'X-Khac' = '1' }   # phiên mới: WebSession giữ lại header X-VBD của các lần gọi trước
   Check ($r.code -eq 403) "thiếu header X-VBD -> 403 (được $($r.code))"

@@ -89,8 +89,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      muốn đổi thì chép tệp mới vào cùng thư mục, xóa tệp cũ rồi chạy tệp mới một lần.
 
 2. LẦN ĐẦU SỬ DỤNG
-   - Mở trình duyệt, vào http://localhost:8080 (trên máy chủ) hoặc địa chỉ ở trên.
-   - Tạo tài khoản QUẢN TRỊ (chỉ hiện lần đầu, khi hệ thống chưa có tài khoản nào).
+   - TRÊN MÁY CHỦ: mở phần mềm, hoặc mở trình duyệt vào http://localhost:8080
+   - Tạo tài khoản QUẢN TRỊ (chỉ hiện lần đầu, khi hệ thống chưa có tài khoản nào; máy khác trong mạng không
+     tạo được). Máy trạm hiện "Thiết lập lần đầu" dù trước đó đã có tài khoản: máy chủ đang thiếu thư mục data,
+     xem lại máy chủ, đừng tạo tài khoản mới.
    - Vào "☰ Khác" → "Sửa thông tin liên hệ" nhập "Tên cơ quan, đơn vị" (bắt buộc) và các
      thông tin khác. Tên cơ quan, đơn vị này tự hiện ở mục "Cơ quan/đơn vị" của mọi tài khoản.
    - Vào "☰ Khác" → "Quản lý tài khoản" để tạo tài khoản cho lãnh đạo (nếu có), văn thư, cán bộ (xem mục 3).

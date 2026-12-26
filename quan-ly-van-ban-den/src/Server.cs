@@ -1512,6 +1512,8 @@ static class App
     // ---------- Tài khoản ----------
     static Resp Setup(Req r)
     {
+        // Máy chủ chưa có tài khoản nào (mới cài, chép thiếu data): máy khác trong mạng không được tự nhận quyền quản trị
+        if (!IsLocalRequest(r)) throw new HttpError(403, "Chỉ tạo được tài khoản quản trị đầu tiên trên chính máy chủ. Hãy mở phần mềm trên máy chủ rồi tạo.");
         var b = r.Json();
         var u = db.Tran(() =>
         {

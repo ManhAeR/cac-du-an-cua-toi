@@ -1,0 +1,6 @@
+build/
+NhacHetGio.exe
+*.cu
+*.moi
+trang-thai.ini
+/gio-lam.ini

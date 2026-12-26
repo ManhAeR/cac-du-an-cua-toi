@@ -1,0 +1,20 @@
+﻿1.0.3 - 26/12/2026
+- Icon phần mềm mới và icon trong menu khay, các cửa sổ
+- Sắp xếp lại menu khay; "Không nhắc hôm nay" chuyển vào cửa sổ Đặt thời gian nghỉ
+- Thêm hướng dẫn sử dụng trong cửa sổ Giới thiệu & Hướng dẫn
+- Cửa sổ nhắc ghi phiên bản và tác giả ở góc dưới bên phải
+
+1.0.2 - 26/12/2026
+- Cửa sổ đặt thời gian: giờ tan làm, ngày làm, nhắc trước, chuông, tự chạy cùng Windows
+- Đổi giờ riêng hoặc không nhắc chỉ trong hôm nay
+- Nhắc trước 60 phút và 30 phút; nút TẮT chờ 5, 10 giây, khi hết giờ chờ 15 giây
+- Nút nhắc lại sau 10 phút khi hết giờ
+- Đã TẮT thì mở lại phần mềm không báo lần nữa
+- Lấy giờ dự phòng qua HTTPS khi mạng chặn máy chủ giờ
+- Giới thiệu, lịch sử phiên bản, kiểm tra và cài bản cập nhật
+
+1.0.1 - 26/12/2026
+- Nút TẮT đếm ngược 15 giây rồi mới bấm được
+
+1.0.0 - 26/12/2026
+- Bản đầu tiên: nhắc trước 1 tiếng, báo liên tục khi hết giờ, viền đỏ nháy, giờ GMT+7 lấy từ mạng

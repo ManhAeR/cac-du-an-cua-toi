@@ -1,4 +1,11 @@
-﻿1.0.5 - 26/12/2026
+﻿1.0.6 - 26/12/2026
+- Hỗ trợ ca đêm: giờ tan làm đặt được từ 00:00 đến 23:59, nhắc và đếm ngược chạy qua nửa đêm
+- Tan làm trước 09:00 là ca bắt đầu từ hôm trước; ngày làm và ngày nghỉ lễ chọn theo ngày bắt đầu ca
+- "Chỉ hôm nay", "Không nhắc hôm nay" và ẩn linh vật giữ hiệu lực cho cả ca, kể cả khi đã qua nửa đêm
+- Gõ 2245 tự thành 22:45; nút − + đi vòng qua nửa đêm
+- Bổ sung ca đêm và cách gõ giờ nhanh vào hướng dẫn
+
+1.0.5 - 26/12/2026
 - Linh vật đồng hồ ở góc màn hình: đếm ngược tới giờ tan làm, nét mặt và câu nói đổi theo giờ
 - Dòng chữ vui chạy ngang khi còn 5, 4, 3, 2 tiếng; pháo hoa sau khi bấm TẮT lúc hết giờ
 - Cửa sổ nhắc: đồng hồ lên trên cùng, thêm câu slogan nhiều màu lấp lánh, mỗi lần nhắc một câu khác

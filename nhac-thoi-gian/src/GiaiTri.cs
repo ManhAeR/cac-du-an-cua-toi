@@ -235,7 +235,7 @@ abstract class CuaSoDong : CuaSoNoi
     }
 }
 
-// Hình linh vật, tâm ở gốc tọa độ, cao khoảng 90. Dùng chung cho góc màn hình, cửa sổ nhắc và cửa sổ Giới thiệu.
+// Hình linh vật, tâm ở gốc tọa độ, cao khoảng 90. Dùng chung cho góc màn hình, cửa sổ nhắc, cửa sổ Ngày nghỉ lễ và Giới thiệu.
 static class NguoiLinhVat
 {
     static readonly Color Vien1 = Color.FromArgb(59, 130, 246);

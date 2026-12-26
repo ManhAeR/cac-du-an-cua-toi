@@ -265,7 +265,7 @@ class OGio : TextBox
     }
 }
 
-// Linh vật đứng yên, dùng ở cửa sổ Giới thiệu
+// Linh vật đứng yên, dùng ở dải đầu cửa sổ Ngày nghỉ lễ và Giới thiệu
 class HinhLinhVat : Control
 {
     public HinhLinhVat() { TabStop = false; }

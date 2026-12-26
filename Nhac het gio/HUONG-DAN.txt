@@ -1,0 +1,42 @@
+﻿NHẮC HẾT GIỜ
+Nhắc hết giờ làm việc theo giờ Việt Nam (GMT+7) lấy từ mạng, không theo giờ máy tính.
+Tác giả: MạnhNT - Hải Phòng. Website: https://manh.info.vn - https://manh.ap.vn
+
+
+1. CÀI ĐẶT (Windows 10, Windows 11)
+
+- Giải nén file .zip ra một thư mục cố định, ví dụ D:\NhacHetGio.
+  Không mở phần mềm ngay trong file .zip. Không để trong C:\Program Files vì ở đó phần mềm không lưu được cài đặt.
+- Mở NhacHetGio.exe. Biểu tượng đồng hồ hiện ở khay hệ thống, có thể nằm sau mũi tên ^.
+- Chọn giờ tan làm, đánh dấu "Tự chạy cùng Windows", rồi bấm Lưu.
+
+Windows hiện "Windows protected your PC":
+  Phần mềm chưa mua chữ ký số nên Windows hỏi ở lần mở đầu tiên.
+  Nếu bạn tải từ đúng nơi phát hành thì bấm "More info", rồi "Run anyway".
+  Máy cơ quan khóa bước này thì nhờ bộ phận công nghệ thông tin.
+
+
+2. SỬ DỤNG
+
+- Trước 60 phút và 30 phút: cửa sổ nhắc hiện kèm viền đỏ nháy, tự ẩn sau 1 phút.
+- Hết giờ: báo liên tục tới khi bấm TẮT. Bấm "Nhắc lại sau 10 phút" nếu cần làm thêm.
+- Nút TẮT hiện sau khi đếm ngược xong (5, 10 và 15 giây).
+
+Bấm chuột phải vào biểu tượng ở khay:
+- Đặt thời gian nghỉ: giờ tan làm, ngày làm, nhắc trước, chuông; đổi giờ hoặc không nhắc riêng hôm nay.
+- Ngày nghỉ lễ trong năm: thêm dòng Nghi=ngày/tháng/năm rồi lưu. Lịch có sẵn tới hết năm 2027.
+- Kiểm tra cập nhật: tải và cài bản mới, giữ nguyên cài đặt.
+- Giới thiệu & Hướng dẫn.
+- Tắt phần mềm.
+
+
+3. LƯU Ý
+
+- Cần có mạng khi mở phần mềm để lấy giờ. Sau đó mất mạng vẫn nhắc bình thường.
+- Máy đang tắt hoặc đang ngủ thì không nhắc được.
+
+
+4. GỠ PHẦN MỀM
+
+- Mở "Đặt thời gian nghỉ", bỏ đánh dấu "Tự chạy cùng Windows", bấm Lưu.
+- Chọn "Tắt phần mềm" ở khay rồi xóa thư mục phần mềm.

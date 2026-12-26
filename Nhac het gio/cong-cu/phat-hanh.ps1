@@ -3,7 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File cong-cu\phat-hanh.ps1 -GhiChu "- Nội dung thay đổi"
 #   -Thu: chỉ tới hết bước ký (không commit, không push, không đăng), rồi trả số phiên bản về như cũ
 # Mỗi lần phát hành tăng một số: 1.0.2, 1.0.3 ... 1.0.9, 1.1.0 ... Số hiện tại chưa từng phát hành thì giữ nguyên, không cần -GhiChu.
-# Bản đăng: thẻ nhac-het-gio gồm phien-ban.json (có chữ ký, phần mềm tự đọc) và NhacHetGio-<phiên bản>.exe.
+# Bản đăng: thẻ nhac-het-gio gồm phien-ban.json (có chữ ký, phần mềm tự đọc), NhacHetGio-<phiên bản>.exe (phần mềm tự tải khi cập nhật)
+# và NhacHetGio-moi-nhat.zip (gói cho máy mới, tên cố định nên đường dẫn tải không đổi).
 # Khóa ký dùng chung với quan-ly-van-ban-den (xem cong-cu\tao-khoa.ps1 ở đó); KHÔNG in ra, KHÔNG chép vào kho mã.
 param([string]$GhiChu = '', [switch]$Thu, [string]$Khoa = (Join-Path $env:USERPROFILE '.qlvb-khoa\khoa-ky.xml'))
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -52,13 +53,14 @@ try {
   $exe = "$goc\NhacHetGio.exe"
   if (([version][Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion).ToString(3) -ne $pb) { Dung 'file exe không mang đúng số phiên bản' }
 
-  Buoc 'Ký'
+  Buoc 'Đóng gói, ký'
   $muc = (([IO.File]::ReadAllText($fTxt) -replace "`r", '') -split "`n`n")[0]
   $ghi = ($muc -split "`n", 2)[1].Trim()
   $nd = [Text.Encoding]::UTF8.GetBytes(([ordered]@{ phanMem = 'nhac-het-gio'; phienBan = $pb; ghiChu = $ghi; sha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash } | ConvertTo-Json -Compress))
   $ra = Join-Path $env:TEMP "nhac-het-gio-$pb"; New-Item -ItemType Directory -Force $ra | Out-Null
   Copy-Item -LiteralPath $exe "$ra\NhacHetGio-$pb.exe" -Force
   [IO.File]::WriteAllText("$ra\phien-ban.json", ([ordered]@{ noiDung = [Convert]::ToBase64String($nd); chuKy = [Convert]::ToBase64String($rsa.SignData($nd, 'SHA256')) } | ConvertTo-Json -Compress))
+  Copy-Item -LiteralPath (& "$PSScriptRoot\dong-goi.ps1" -Exe $exe -Ra $ra) "$ra\NhacHetGio-moi-nhat.zip" -Force
   Write-Host $ra
   if ($Thu) { Write-Host "`nChạy thử xong, chưa commit và chưa đăng gì."; exit 0 }
 
@@ -75,6 +77,7 @@ try {
   # --latest=false: nhãn Latest của kho dành cho quan-ly-van-ban-den
   if ($LASTEXITCODE) { gh release create $the --latest=false --title 'Nhắc hết giờ' --notes 'Tải file NhacHetGio có số phiên bản lớn nhất. Phần mềm tự đọc phien-ban.json ở đây để biết có bản mới.'; if ($LASTEXITCODE) { Dung 'không tạo được bản phát hành' } }
   gh release upload $the "$ra\NhacHetGio-$pb.exe" --clobber; if ($LASTEXITCODE) { Dung 'không đăng được file exe (chạy lại lệnh này)' }
+  gh release upload $the "$ra\NhacHetGio-moi-nhat.zip" --clobber; if ($LASTEXITCODE) { Dung 'không đăng được gói .zip (chạy lại lệnh này)' }
   # đăng sau cùng: phần mềm thấy số mới thì file đã có sẵn để tải
   gh release upload $the "$ra\phien-ban.json" --clobber; if ($LASTEXITCODE) { Dung 'không đăng được thông tin phiên bản (chạy lại lệnh này)' }
   Write-Host "`nĐã phát hành $pb." -ForegroundColor Green

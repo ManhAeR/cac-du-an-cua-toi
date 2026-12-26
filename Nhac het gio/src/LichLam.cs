@@ -71,8 +71,6 @@ class NgayNghi
 class LichLam
 {
     static readonly TimeSpan ChoPhepTre = TimeSpan.FromMinutes(30);
-    // Khoảng giờ tan làm đặt được, để giờ nhắc trước, khoảng cho phép trễ và "Nhắc lại sau 10 phút" nằm trọn trong một ngày.
-    public static readonly TimeSpan Som = TimeSpan.FromHours(1), Muon = TimeSpan.FromDays(1) - ChoPhepTre - TimeSpan.FromMinutes(1);
 
     public TimeSpan KetThuc { get; private set; }
     public bool Chuong { get; private set; }
@@ -126,9 +124,7 @@ class LichLam
 
     static TimeSpan DocGio(string s)
     {
-        TimeSpan gio = DocTheoMau(s, "H:mm", "giờ phải có dạng 17:00").TimeOfDay;
-        if (gio < Som || gio > Muon) throw new FormatException("giờ phải từ 01:00 đến 23:29");
-        return gio;
+        return DocTheoMau(s, "H:mm", "giờ phải có dạng 17:00, từ 00:00 đến 23:59").TimeOfDay;
     }
 
     static DayOfWeek DocThu(string s)
@@ -187,12 +183,42 @@ class LichLam
 
     public bool LamThu(DayOfWeek thu) { return ngayLam.Contains(thu); }
 
-    // Giờ tan làm của ngày đó, null nếu không phải nhắc.
-    public TimeSpan? GioTan(DateTime gio, TrangThai tt)
+    // Tan làm trước 09:00 là ca đêm, bắt đầu từ hôm trước.
+    public static bool LaCaDem(TimeSpan tan) { return tan < TimeSpan.FromHours(9); }
+
+    // Người làm ca đêm thì giờ riêng tới trước 12:00 vẫn là ca tối hôm trước làm thêm.
+    bool SangHomSau(TimeSpan tan) { return LaCaDem(tan) || LaCaDem(KetThuc) && tan < TimeSpan.FromHours(12); }
+
+    // Ngày bắt đầu của ca tan làm vào lúc đó
+    public DateTime CaCua(DateTime tan)
     {
-        if (tt.KhongNhac == gio.Date) return null;
-        if (tt.RiengHomNay.Date == gio.Date) return tt.RiengHomNay.TimeOfDay;
-        return LaNgayLam(gio) ? KetThuc : (TimeSpan?)null;
+        return tan.Date != DateTime.MinValue && SangHomSau(tan.TimeOfDay) ? tan.Date.AddDays(-1) : tan.Date;
+    }
+
+    // Lúc tan làm của ca bắt đầu ngày đó, null nếu ngày đó nghỉ. Chưa xét "Không nhắc hôm nay".
+    DateTime? TanCua(DateTime ca, TrangThai tt)
+    {
+        if (CaCua(tt.RiengHomNay) == ca) return tt.RiengHomNay;
+        return LaNgayLam(ca) ? ca.AddDays(LaCaDem(KetThuc) ? 1 : 0) + KetThuc : (DateTime?)null;
+    }
+
+    // Ngày bắt đầu của ca đang tính, cũng là "hôm nay" trong các lựa chọn. Qua nửa đêm vẫn là ca hôm trước tới khi hết khoảng cho phép trễ.
+    public DateTime NgayCa(DateTime gio, TrangThai tt)
+    {
+        DateTime homTruoc = gio.Date.AddDays(-1);
+        return gio < TanCua(homTruoc, tt) + ChoPhepTre ? homTruoc : gio.Date;
+    }
+
+    // Lúc tan làm của ca đang tính, null nếu không phải nhắc.
+    public DateTime? GioTan(DateTime gio, TrangThai tt) { return TanNhac(NgayCa(gio, tt), tt); }
+
+    public DateTime? TanNhac(DateTime ca, TrangThai tt) { return tt.KhongNhac == ca ? null : TanCua(ca, tt); }
+
+    // Lúc tan làm khi chọn "Chỉ hôm nay" với giờ đó
+    public DateTime DatRieng(DateTime gio, TimeSpan tan, TrangThai tt)
+    {
+        bool mai = SangHomSau(tan) && gio.TimeOfDay >= tan && NgayCa(gio, tt) == gio.Date;
+        return gio.Date.AddDays(mai ? 1 : 0) + tan;
     }
 
     public bool LaNgayLam(DateTime gio)
@@ -228,13 +254,11 @@ class LichLam
 
     public LoaiBao Xet(DateTime gio, TrangThai tt)
     {
-        TimeSpan? tan = GioTan(gio, tt);
+        DateTime? tan = GioTan(gio, tt);
         if (tan == null) return LoaiBao.Khong;
-        TimeSpan luc = gio.TimeOfDay;
-        if (luc >= tan && luc < tan + ChoPhepTre) return LoaiBao.HetGio;
-        if (luc >= tan) return LoaiBao.Khong;
-        if (CoNhac(30) && luc >= tan - TimeSpan.FromMinutes(30)) return LoaiBao.Truoc30;
-        if (CoNhac(60) && luc >= tan - TimeSpan.FromMinutes(60)) return LoaiBao.Truoc60;
+        if (gio >= tan) return gio < tan + ChoPhepTre ? LoaiBao.HetGio : LoaiBao.Khong;
+        if (CoNhac(30) && gio >= tan - TimeSpan.FromMinutes(30)) return LoaiBao.Truoc30;
+        if (CoNhac(60) && gio >= tan - TimeSpan.FromMinutes(60)) return LoaiBao.Truoc60;
         return LoaiBao.Khong;
     }
 }
@@ -245,8 +269,8 @@ class TrangThai
     const string Mau = "dd/MM/yyyy HH:mm";
     static readonly LoaiBao[] CacLoai = { LoaiBao.Truoc60, LoaiBao.Truoc30, LoaiBao.HetGio };
 
-    // RiengHomNay: ngày và giờ tan làm riêng. KhongNhac: ngày được chọn không nhắc.
-    // AnLinhVat: ngày được chọn ẩn linh vật. ViTri: chỗ người dùng kéo linh vật tới, null là góc mặc định.
+    // RiengHomNay: lúc tan làm riêng. KhongNhac: ngày bắt đầu của ca được chọn không nhắc.
+    // AnLinhVat: ngày bắt đầu của ca được chọn ẩn linh vật. ViTri: chỗ người dùng kéo linh vật tới, null là góc mặc định.
     public DateTime RiengHomNay, KhongNhac, AnLinhVat;
     public Point? ViTri;
     // Đã bật sẵn tự chạy cùng Windows một lần. Sau đó người dùng tắt thì không tự bật lại.
@@ -326,14 +350,15 @@ class BoNhac
 
     public LoaiBao Kiem(DateTime gio)
     {
-        TimeSpan? tan = Lich.GioTan(gio, tt);
-        DateTime moc = gio.Date + (tan ?? TimeSpan.Zero);
-        if (tan == null || moc != daBao[(int)LoaiBao.HetGio]) nhacLai = null; // qua ngày, đổi giờ hoặc chọn không nhắc
+        // Máy ngủ sang ngày khác, đổi giờ hoặc chọn không nhắc thì bỏ nhắc lại. Xét theo ca đã báo vì lúc này có thể đã tính sang ca sau.
+        DateTime het = daBao[(int)LoaiBao.HetGio];
+        if (nhacLai != null && (gio.Date > nhacLai.Value.Date || Lich.TanNhac(Lich.CaCua(het), tt) != het)) nhacLai = null;
         if (nhacLai != null && gio >= nhacLai) { nhacLai = null; return LoaiBao.HetGio; }
 
+        DateTime? moc = Lich.GioTan(gio, tt);
         LoaiBao loai = Lich.Xet(gio, tt);
         if (loai == LoaiBao.Khong || daBao[(int)loai] == moc || tt.DaTat[(int)loai] == moc) return LoaiBao.Khong;
-        daBao[(int)loai] = moc;
+        daBao[(int)loai] = moc.Value;
         return loai;
     }
 

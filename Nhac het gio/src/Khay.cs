@@ -147,7 +147,8 @@ class Khay : ApplicationContext
         {
             if (baoDong != null) baoDong.Tat();
             string tieuDe = loai == LoaiBao.HetGio ? "ĐÃ HẾT GIỜ LÀM VIỆC" : "CÒN " + ConLai(gio).ToUpper() + " NỮA HẾT GIỜ";
-            string slogan = Slogan.Lay(loai, PhutCon(gio), !lich.LaNgayLam(gio.AddDays(1)), tt);
+            // Nhắc lại sau 10 phút của ca đêm có thể rơi sang ngày nghỉ, khi đó không còn giờ tan để tính số phút
+            string slogan = Slogan.Lay(loai, loai == LoaiBao.HetGio ? 0 : PhutCon(gio), !lich.LaNgayLam(lich.NgayCa(gio, tt).AddDays(1)), tt);
             LuuTrangThai();
             baoDong = new BaoDong(loai, tieuDe, slogan, lich.Chuong, gio);
         }
@@ -161,15 +162,16 @@ class Khay : ApplicationContext
 
     string TinHienTai(DateTime gio)
     {
-        if (tt.KhongNhac == gio.Date) return "Không nhắc hôm nay";
-        if (!lich.CoNgayNghiNam(gio.Year)) return "Chưa có ngày nghỉ năm " + gio.Year;
-        TimeSpan? tan = lich.GioTan(gio, tt);
+        DateTime ca = lich.NgayCa(gio, tt);
+        if (tt.KhongNhac == ca) return "Không nhắc hôm nay";
+        if (!lich.CoNgayNghiNam(ca.Year)) return "Chưa có ngày nghỉ năm " + ca.Year;
+        DateTime? tan = lich.GioTan(gio, tt);
         if (tan == null) return "Hôm nay nghỉ";
-        if (gio.TimeOfDay >= tan) return "Đã hết giờ làm";
-        return "Còn " + ConLai(gio) + (tt.RiengHomNay.Date == gio.Date ? " (chỉ hôm nay)" : "");
+        if (gio >= tan) return "Đã hết giờ làm";
+        return "Còn " + ConLai(gio) + (tan == tt.RiengHomNay ? " (chỉ hôm nay)" : "");
     }
 
-    int PhutCon(DateTime gio) { return (int)Math.Ceiling((lich.GioTan(gio, tt).Value - gio.TimeOfDay).TotalMinutes); }
+    int PhutCon(DateTime gio) { return (int)Math.Ceiling((lich.GioTan(gio, tt).Value - gio).TotalMinutes); }
 
     string ConLai(DateTime gio)
     {
@@ -259,10 +261,11 @@ class Khay : ApplicationContext
     {
         DateTime? gio = dongHo.GioVN;
         datGio.DatBayGio(gio);
+        LichLam moi;
         try
         {
             string[] d = datGio.GhiVao(DocCaiDat());
-            LichLam.Doc(d);
+            moi = LichLam.Doc(d);
             LichLam.GhiTep(fileCaiDat, d);
         }
         catch (Exception e)
@@ -275,8 +278,8 @@ class Khay : ApplicationContext
         }
         if (gio != null) // chưa có giờ mạng thì hai ô này bị khóa, giữ nguyên lựa chọn đã lưu
         {
-            tt.RiengHomNay = datGio.ChiHomNay ? gio.Value.Date + datGio.TanLam : DateTime.MinValue;
-            tt.KhongNhac = datGio.KhongNhac ? gio.Value.Date : DateTime.MinValue;
+            tt.RiengHomNay = datGio.ChiHomNay ? moi.DatRieng(gio.Value, datGio.TanLam, tt) : DateTime.MinValue;
+            tt.KhongNhac = datGio.KhongNhac ? moi.NgayCa(gio.Value, tt) : DateTime.MinValue;
         }
         if (datGio.LinhVat) tt.AnLinhVat = DateTime.MinValue; // bấm Lưu khi ô này bật là gọi linh vật ra lại
         LuuTrangThai();

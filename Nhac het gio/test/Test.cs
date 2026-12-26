@@ -195,11 +195,24 @@ static class Test
         foreach (string s in new[] { "17:30", "17h30", "1730", " 17:30 " }) Bang("17:30:00", "" + OGio.Doc(s), "go gio kieu " + s);
         Bang("07:30:00", "" + OGio.Doc("730"), "go 730");
         Bang("17:00:00", "" + OGio.Doc("17"), "chi go so gio");
-        Bang("01:00:00 23:29:00", OGio.Doc("1:00") + " " + OGio.Doc("23:29"), "hai dau khoang cho phep");
-        foreach (string s in new[] { "", "abc", "17:3", "17:60", "24:00", "0:59", "23:30", "17:300" }) Bang("", "" + OGio.Doc(s), "gio khong hop le: " + s);
+        Bang("00:00:00 23:59:00", OGio.Doc("0:00") + " " + OGio.Doc("23:59"), "hai dau khoang cho phep");
+        foreach (string s in new[] { "", "abc", "17:3", "17:60", "24:00", "17:300" }) Bang("", "" + OGio.Doc(s), "gio khong hop le: " + s);
+        // Gõ đủ bốn số thì tự thêm dấu hai chấm; xóa dấu hai chấm để sửa thì không chen lại
+        using (var o = new OGio())
+        {
+            foreach (string s in new[] { "2", "22", "224" }) { o.Text = s; Bang(s, o.Text, "dang go do thi giu nguyen: " + s); }
+            o.Text = "2245";
+            Bang("22:45 5", o.Text + " " + o.SelectionStart, "go 2245 thanh 22:45, con tro o cuoi");
+            o.Text = "2245";
+            Bang("2245", o.Text, "xoa dau hai cham thi de yen");
+            o.Text = "0030";
+            Bang("00:30", o.Text, "go 0030 thanh 00:30");
+            o.Text = "2560";
+            Bang("2560", o.Text, "gio khong hop le thi giu nguyen");
+        }
         Bang("17:15:00 16:45:00", OGio.Buoc(new TimeSpan(17, 0, 0), 1) + " " + OGio.Buoc(new TimeSpan(17, 0, 0), -1), "nut + va - tu gio chan");
         Bang("17:15:00 17:00:00", OGio.Buoc(new TimeSpan(17, 7, 0), 1) + " " + OGio.Buoc(new TimeSpan(17, 7, 0), -1), "nut + va - tu gio le");
-        Bang("23:29:00 01:00:00", OGio.Buoc(new TimeSpan(23, 20, 0), 1) + " " + OGio.Buoc(new TimeSpan(1, 0, 0), -1), "nut + va - dung o hai dau");
+        Bang("00:00:00 23:45:00", OGio.Buoc(new TimeSpan(23, 50, 0), 1) + " " + OGio.Buoc(TimeSpan.Zero, -1), "nut + va - di qua nua dem");
 
         // Câu nào cũng phải nằm gọn trong bong bóng của linh vật
         int dem = 0;
@@ -401,6 +414,95 @@ static class Test
         }
     }
 
+    // Ca đêm: ngày làm, ngày nghỉ và các lựa chọn "hôm nay" tính theo ngày bắt đầu ca. 28/12/2026 là thứ Hai.
+    static void ThuCaDem(string[] ini, LichLam ngay)
+    {
+        var tt = new TrangThai();
+        LichLam dem = LichLam.Doc(LichLam.DatMuc(ini, "KetThuc", "00:30"));
+        Bang(LoaiBao.Khong, dem.Xet(G("2026-12-28 23:29:59"), tt), "tan 00:30: truoc 23:30");
+        Bang(LoaiBao.Truoc60, dem.Xet(G("2026-12-28 23:30:00"), tt), "tan 00:30: nhac 60 phut tu toi hom truoc");
+        Bang(LoaiBao.Truoc30, dem.Xet(G("2026-12-29 00:00:00"), tt), "tan 00:30: nhac 30 phut dung nua dem");
+        Bang(LoaiBao.HetGio, dem.Xet(G("2026-12-29 00:30:00"), tt), "tan 00:30: het gio");
+        Bang(LoaiBao.HetGio, dem.Xet(G("2026-12-29 00:59:59"), tt), "tan 00:30: may thuc day tre 29 phut");
+        Bang(LoaiBao.Khong, dem.Xet(G("2026-12-29 01:00:00"), tt), "tan 00:30: tre 30 phut thi thoi");
+        Bang(LoaiBao.Khong, dem.Xet(G("2026-12-28 00:30:00"), tt), "ca toi Chu nhat khong nhac");
+        Bang(LoaiBao.HetGio, dem.Xet(G("2027-01-09 00:30:00"), tt), "ca toi thu Sau nhac rang sang thu Bay");
+        Bang(LoaiBao.HetGio, dem.Xet(G("2027-01-01 00:30:00"), tt), "ca bat dau truoc ngay le van nhac");
+        Bang(LoaiBao.Khong, dem.Xet(G("2027-01-02 00:30:00"), tt), "ca bat dau ngay le khong nhac");
+
+        LichLam khuya = LichLam.Doc(LichLam.DatMuc(ini, "KetThuc", "23:45"));
+        Bang(LoaiBao.Truoc60, khuya.Xet(G("2026-12-28 22:45:00"), tt), "tan 23:45: nhac truoc");
+        Bang(LoaiBao.HetGio, khuya.Xet(G("2026-12-29 00:10:00"), tt), "tan 23:45: thuc day sau nua dem van bao");
+        Bang(LoaiBao.Khong, khuya.Xet(G("2026-12-28 00:10:00"), tt), "tan 23:45: ca Chu nhat khong bao");
+        Bang(LoaiBao.HetGio, LichLam.Doc(LichLam.DatMuc(ini, "KetThuc", "08:59")).Xet(G("2027-01-09 08:59:00"), tt), "tan 08:59 la ca dem tu hom truoc");
+        Bang(LoaiBao.Khong, LichLam.Doc(LichLam.DatMuc(ini, "KetThuc", "09:00")).Xet(G("2027-01-09 09:00:00"), tt), "tan 09:00 la ca trong ngay");
+
+        // Giờ hành chính không đổi: ngày của ca luôn là ngày trên lịch
+        int lech = 0;
+        for (DateTime g = G("2026-12-28 00:00:00"); g.Day == 28; g = g.AddMinutes(1)) if (ngay.NgayCa(g, tt) != g.Date) lech++;
+        Bang(0, lech, "gio hanh chinh: ngay cua ca la ngay tren lich");
+
+        // Mỗi lần báo một lần; TẮT rồi mở lại, nhắc lại sau 10 phút đều qua được nửa đêm
+        var nhac = new BoNhac(dem, tt);
+        Bang(LoaiBao.Truoc60, nhac.Kiem(G("2026-12-28 23:30:00")), "ca dem: nhac 60");
+        Bang(LoaiBao.Truoc30, nhac.Kiem(G("2026-12-29 00:00:00")), "ca dem: nhac 30");
+        Bang(LoaiBao.HetGio, nhac.Kiem(G("2026-12-29 00:30:00")), "ca dem: het gio");
+        nhac.HoanLai(G("2026-12-29 00:55:00"));
+        Bang(LoaiBao.Khong, nhac.Kiem(G("2026-12-29 01:04:59")), "ca dem: chua du 10 phut");
+        Bang(LoaiBao.HetGio, nhac.Kiem(G("2026-12-29 01:05:00")), "ca dem: nhac lai ke ca khi da sang ca sau");
+        nhac.DaTat(LoaiBao.HetGio);
+        Bang(LoaiBao.Khong, new BoNhac(dem, TrangThai.Doc(tt.Ghi())).Kiem(G("2026-12-29 00:40:00")), "ca dem: da TAT, mo lai khong bao");
+        Bang(LoaiBao.HetGio, new BoNhac(dem, tt).Kiem(G("2026-12-30 00:30:00")), "ca dem: ca sau van bao");
+        nhac = new BoNhac(khuya, new TrangThai());
+        nhac.Kiem(G("2026-12-28 23:45:00")); nhac.HoanLai(G("2026-12-28 23:55:00"));
+        Bang(LoaiBao.Khong, nhac.Kiem(G("2026-12-28 23:59:59")), "nhac lai qua nua dem: chua den");
+        Bang(LoaiBao.HetGio, nhac.Kiem(G("2026-12-29 00:05:00")), "nhac lai qua nua dem: den");
+
+        // Không nhắc hôm nay, ẩn linh vật: còn hiệu lực tới hết ca
+        tt = new TrangThai { KhongNhac = G("2026-12-28 00:00:00"), AnLinhVat = G("2026-12-28 00:00:00") };
+        Bang(LoaiBao.Khong, dem.Xet(G("2026-12-29 00:30:00"), tt), "khong nhac hom nay: qua nua dem van khong nhac");
+        Bang(G("2026-12-28 00:00:00"), dem.NgayCa(G("2026-12-29 00:10:00"), tt), "khong nhac: van dang trong ca do");
+        Bang(LoaiBao.HetGio, dem.Xet(G("2026-12-30 00:30:00"), tt), "khong nhac hom nay: ca sau nhac lai");
+        tt.KhongNhac = DateTime.MinValue;
+        Bang(Man.Khong, GiaiTri.Chon(G("2026-12-29 00:10:00"), dem, tt, false, false, false), "an linh vat: qua nua dem van an");
+        tt.AnLinhVat = DateTime.MinValue;
+        Bang(Man.LinhVat, GiaiTri.Chon(G("2026-12-29 00:10:00"), dem, tt, false, false, false), "ca dem: linh vat con dem nguoc sau nua dem");
+        Bang(Man.LinhVat | Man.DongChu, GiaiTri.Chon(G("2026-12-28 22:30:00"), dem, tt, false, false, false), "ca dem: dong chu khi con 2 tieng");
+
+        // Chỉ hôm nay: từ giờ gõ vào ra đúng lần tan làm sắp tới
+        tt = new TrangThai();
+        LichLam sang = LichLam.Doc(LichLam.DatMuc(ini, "KetThuc", "06:00"));
+        Bang(G("2026-12-28 19:30:00"), ngay.DatRieng(G("2026-12-28 09:00:00"), new TimeSpan(19, 30, 0), tt), "rieng: trong ngay");
+        Bang(G("2026-12-28 15:00:00"), ngay.DatRieng(G("2026-12-28 16:00:00"), new TimeSpan(15, 0, 0), tt), "rieng: gio da qua van la hom nay");
+        Bang(G("2026-12-29 00:30:00"), ngay.DatRieng(G("2026-12-28 09:00:00"), new TimeSpan(0, 30, 0), tt), "rieng: tang ca qua nua dem");
+        Bang(G("2026-12-29 02:00:00"), ngay.DatRieng(G("2026-12-29 00:20:00"), new TimeSpan(2, 0, 0), tt), "rieng: dat khi da qua nua dem");
+        Bang(G("2026-12-29 00:10:00"), dem.DatRieng(G("2026-12-29 00:20:00"), new TimeSpan(0, 10, 0), tt), "rieng: ve som hon trong ca dem");
+        Bang(G("2026-12-29 10:00:00"), sang.DatRieng(G("2026-12-28 22:00:00"), new TimeSpan(10, 0, 0), tt), "rieng: ca dem lam them toi 10 gio sang");
+        Bang(G("2026-12-28 23:00:00"), sang.DatRieng(G("2026-12-28 21:00:00"), new TimeSpan(23, 0, 0), tt), "rieng: ca dem ve truoc nua dem");
+
+        tt.RiengHomNay = G("2026-12-29 00:30:00");
+        Bang(LoaiBao.Khong, ngay.Xet(G("2026-12-28 17:00:00"), tt), "tang ca qua dem: 17:00 khong bao");
+        Bang(LoaiBao.HetGio, ngay.Xet(G("2026-12-29 00:30:00"), tt), "tang ca qua dem: bao luc 00:30");
+        Bang(LoaiBao.HetGio, ngay.Xet(G("2026-12-29 17:00:00"), tt), "tang ca qua dem: hom sau ve gio cu");
+        tt.RiengHomNay = G("2026-12-29 10:00:00");
+        Bang(LoaiBao.Khong, sang.Xet(G("2026-12-29 06:00:00"), tt), "ca dem lam them: 06:00 khong bao");
+        Bang(LoaiBao.HetGio, sang.Xet(G("2026-12-29 10:00:00"), tt), "ca dem lam them: bao luc 10:00");
+
+        // Cửa sổ đặt giờ mở lúc 00:10, giữa ca
+        tt = new TrangThai { RiengHomNay = G("2026-12-29 01:15:00") };
+        using (var c = new CuaSoDatGio(dem, tt, G("2026-12-29 00:10:00"), false))
+        {
+            Bang("True 01:15:00", c.ChiHomNay + " " + c.TanLam, "mo giua ca dem: van thay Chi hom nay");
+            Bang(true, c.Controls.OfType<Label>().Any(l => l.Text.Contains("ngày bắt đầu ca")), "ca dem: noi ro cach tinh ngay lam");
+            c.Controls.OfType<OGio>().First().Text = "17:00";
+            Bang(false, c.Controls.OfType<Label>().Any(l => l.Text.Contains("ngày bắt đầu ca")), "gio hanh chinh: khong hien ghi chu ca dem");
+        }
+        using (var c = new CuaSoDatGio(dem, new TrangThai { KhongNhac = G("2026-12-28 00:00:00") }, G("2026-12-29 00:10:00"), false))
+            Bang(true, c.KhongNhac, "mo giua ca dem: van thay Khong nhac hom nay");
+        Bang("09:05:03", CuaSoLinhVat.DemNguoc(new TimeSpan(9, 5, 3)), "dem nguoc trong ngay");
+        Bang("30:00:00", CuaSoLinhVat.DemNguoc(TimeSpan.FromHours(30)), "dem nguoc qua 24 tieng khong mat ngay");
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -415,6 +517,7 @@ static class Test
         ThuGhiTep();
         ThuCuaSoNoi();
         ThuVuaManHinh(ini, lich);
+        ThuCaDem(ini, lich);
 
         // Mốc nhắc trong ngày làm việc (28/12/2026 là thứ Hai)
         Bang(LoaiBao.Khong, lich.Xet(G("2026-12-28 15:59:59"), new TrangThai()), "truoc 16:00");
@@ -524,7 +627,7 @@ static class Test
         Bang(new TimeSpan(16, 30, 0), LichLam.Doc(new[] { "KetThuc=16:30", "NgayLam=2,8" }).KetThuc, "doi gio");
         Bang(LoaiBao.HetGio, LichLam.Doc(new[] { "KetThuc=16:30", "NgayLam=2,8" }).Xet(G("2027-01-10 16:30:00"), new TrangThai()), "8 la Chu nhat");
         PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=25:00", "NgayLam=2" }), "gio sai");
-        PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=23:45", "NgayLam=2" }), "gio sat nua dem");
+        PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=24:00", "NgayLam=2" }), "24:00 phai viet la 00:00");
         PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=17:00", "NgayLam=9" }), "thu sai");
         PhaiLoi(() => LichLam.Doc(new[] { "NgayLam=2" }), "thieu KetThuc");
         PhaiLoi(() => LichLam.Doc(new[] { "KetThuc=17:00" }), "thieu NgayLam");

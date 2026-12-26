@@ -9,7 +9,7 @@ Tác giả: MạnhNT - Hải Phòng. Mã nguồn: https://manh.info.vn - https:/
 - Giải nén file .zip ra một thư mục cố định, ví dụ D:\NhacHetGio.
   Không mở phần mềm ngay trong file .zip. Không để trong C:\Program Files vì ở đó phần mềm không lưu được cài đặt.
 - Mở NhacHetGio.exe. Biểu tượng đồng hồ hiện ở khay hệ thống, có thể nằm sau mũi tên ^.
-- Gõ giờ tan làm hoặc bấm − +, rồi bấm Lưu. "Tự chạy cùng Windows" đã bật sẵn.
+- Gõ giờ tan làm (gõ 2245 là thành 22:45) hoặc bấm − + để đổi từng 15 phút, rồi bấm Lưu. "Tự chạy cùng Windows" đã bật sẵn.
 
 Windows hiện "Windows protected your PC":
   Phần mềm chưa mua chữ ký số nên Windows hỏi ở lần mở đầu tiên.
@@ -23,6 +23,12 @@ Windows hiện "Windows protected your PC":
 - Hết giờ: báo liên tục tới khi bấm TẮT. Bấm "Nhắc lại sau 10 phút" nếu cần làm thêm.
 - Mỗi lần nhắc có một câu slogan khác, hết 20 câu mới lặp lại.
 - Nút TẮT hiện sau khi đếm ngược xong (5, 10 và 15 giây).
+
+Ca đêm (giờ tan làm đặt được từ 00:00 đến 23:59):
+- Tan làm trước 09:00 được tính là ca bắt đầu từ hôm trước. Ngày làm và ngày nghỉ lễ chọn theo ngày bắt đầu ca.
+  Ví dụ làm tối thứ Hai, tan 00:30 rạng sáng thứ Ba thì chọn T2; phần mềm nhắc trước lúc 23:30 và 00:00.
+- "Chỉ hôm nay", "Không nhắc hôm nay" và ẩn linh vật áp dụng cho cả ca đang làm, kể cả khi đã qua nửa đêm.
+- Làm giờ hành chính mà tăng ca qua nửa đêm: chọn "Chỉ hôm nay" rồi gõ giờ về, ví dụ 0030.
 
 Bấm chuột phải vào biểu tượng ở khay:
 - Đặt thời gian nghỉ: giờ tan làm, ngày làm, nhắc trước, chuông, giải trí; đổi giờ hoặc không nhắc riêng hôm nay.

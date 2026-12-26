@@ -36,11 +36,11 @@ class GiaiTri
     {
         if (dangNhac || toanManHinh) return Man.Khong;
         if (dangBanPhao && lich.PhaoHoa) return Man.PhaoHoa;
-        TimeSpan? tan = lich.GioTan(gio, tt);
-        if (tan == null || gio.TimeOfDay >= tan) return Man.Khong;
+        DateTime? tan = lich.GioTan(gio, tt);
+        if (tan == null || gio >= tan) return Man.Khong;
         Man kq = Man.Khong;
-        if (lich.LinhVat && tt.AnLinhVat != gio.Date) kq |= Man.LinhVat;
-        if (lich.DongChu && SoTieng(tan.Value - gio.TimeOfDay) > 0) kq |= Man.DongChu;
+        if (lich.LinhVat && tt.AnLinhVat != lich.NgayCa(gio, tt)) kq |= Man.LinhVat;
+        if (lich.DongChu && SoTieng(tan.Value - gio) > 0) kq |= Man.DongChu;
         return kq;
     }
 
@@ -79,12 +79,12 @@ class GiaiTri
 
     void CapNhat(DateTime gio, LichLam lich, bool dangNhac)
     {
-        homNay = gio.Date;
+        homNay = lich.NgayCa(gio, tt);
         if (manHinh != Screen.PrimaryScreen.WorkingArea) An(); // vừa đổi độ phân giải hay cắm rút màn hình: dựng lại theo cỡ mới
         manHinh = Screen.PrimaryScreen.WorkingArea;
         // Pháo hoa phủ kín màn hình nên Windows cũng báo là toàn màn hình; đang bắn thì bỏ qua, nếu không nó tự ẩn rồi hiện liên tục.
         Man m = Chon(gio, lich, tt, dangNhac, phaoHoa == null && ToanManHinh(), DongHo.Tick() < hetPhaoHoa);
-        TimeSpan con = (lich.GioTan(gio, tt) ?? TimeSpan.Zero) - gio.TimeOfDay;
+        TimeSpan con = (lich.GioTan(gio, tt) ?? gio) - gio;
         Hien(ref phaoHoa, (m & Man.PhaoHoa) != 0, () => new CuaSoPhaoHoa());
         Hien(ref dongChu, (m & Man.DongChu) != 0, () => new CuaSoDongChu(SoTieng(con)));
         Hien(ref linhVat, (m & Man.LinhVat) != 0, () => new CuaSoLinhVat(tt.ViTri, DaKeo, AnHomNay));
@@ -403,12 +403,15 @@ class CuaSoLinhVat : CuaSoNoi
         G.Restore(cu);
     }
 
+    // Đầu ngày của ca đêm còn hơn 24 tiếng, "hh" sẽ bỏ mất phần ngày
+    public static string DemNguoc(TimeSpan con) { return ((int)con.TotalHours).ToString("00") + con.ToString(@"\:mm\:ss"); }
+
     void VeDemNguoc(TimeSpan con)
     {
         var o = new RectangleF(42, 166, 106, 28);
         NetVe.To(G, o, 13.5f, Color.FromArgb(225, NguoiLinhVat.Muc));
         using (var chu = new Font("Segoe UI", 17, FontStyle.Bold, GraphicsUnit.Pixel))
-            G.DrawString(con.ToString(@"hh\:mm\:ss"), chu, Brushes.White, o, Giua);
+            G.DrawString(DemNguoc(con), chu, Brushes.White, o, Giua);
     }
 
     protected override void Dispose(bool disposing)

@@ -157,7 +157,11 @@ class CuaSoDatGio : CuaSo
         // Đang xem giờ riêng mà chuyển về mọi ngày: hiện lại giờ thường, tránh lưu nhầm giờ riêng thành giờ cố định.
         moiNgay.CheckedChanged += delegate { if (moiNgay.Checked) tanLam.Gio = lich.KetThuc; };
 
-        Chu("Ngày làm", Le - 3, 158, 200).ForeColor = Mau.ChuPhu;
+        Label ngayLam = Chu("", Le - 3, 158, RongDong);
+        ngayLam.ForeColor = Mau.ChuPhu;
+        Action ghiNgayLam = delegate { ngayLam.Text = LichLam.LaCaDem(TanLam) ? "Ngày làm (ca đêm: chọn theo ngày bắt đầu ca)" : "Ngày làm"; };
+        tanLam.TextChanged += delegate { ghiNgayLam(); };
+        ghiNgayLam();
         for (int thu = 2; thu <= 8; thu++)
             cacThu.Add(Them(new NutBat { Text = thu == 8 ? "CN" : "T" + thu, AccessibleName = thu == 8 ? "Chủ nhật" : "Thứ " + thu, Checked = lich.LamThu((DayOfWeek)((thu - 1) % 7)) }, Le + (thu - 2) * 377 / 6, 184, 55, 36));
 
@@ -177,7 +181,7 @@ class CuaSoDatGio : CuaSo
         var luu = Them(NutBam.Chinh("Lưu"), 352, 502, 104, 36);
         luu.Click += delegate
         {
-            string loi = tanLam.Gio == null ? "Giờ tan làm phải từ 01:00 đến 23:29, ví dụ 17:30." : NgayLam == "" ? "Hãy chọn ít nhất một ngày làm việc." : null;
+            string loi = tanLam.Gio == null ? "Giờ tan làm phải từ 00:00 đến 23:59, ví dụ 17:30." : NgayLam == "" ? "Hãy chọn ít nhất một ngày làm việc." : null;
             if (loi == null) { Luu(); return; }
             CanhBao(this, loi);
             if (tanLam.Gio == null) tanLam.Focus();
@@ -244,12 +248,12 @@ class CuaSoDatGio : CuaSo
         if (g == null || daBietNgay) return;
         // Vừa có giờ mạng, giờ mới biết lựa chọn nào còn hiệu lực trong hôm nay.
         daBietNgay = true;
-        if (tt.RiengHomNay.Date == g.Value.Date && tanLam.Gio == lich.KetThuc) // người dùng đã gõ giờ khác thì giữ giờ đó
+        if (lich.CaCua(tt.RiengHomNay) >= lich.NgayCa(g.Value, tt) && tanLam.Gio == lich.KetThuc) // người dùng đã gõ giờ khác thì giữ giờ đó
         {
             chiHomNay.Checked = true;
             tanLam.Gio = tt.RiengHomNay.TimeOfDay;
         }
-        if (tt.KhongNhac == g.Value.Date) khongNhac.Checked = true;
+        if (tt.KhongNhac == lich.NgayCa(g.Value, tt)) khongNhac.Checked = true;
     }
 }
 
@@ -399,15 +403,17 @@ class CuaSoGioiThieu : CuaSo
 {
     const string HuongDan =
         "1.  Đặt giờ tan làm: bấm đúp biểu tượng dưới khay hoặc chọn \"Đặt thời gian nghỉ\".\n" +
-        "2.  Về sớm hay tăng ca: chọn \"Chỉ hôm nay\", ngày mai tự về giờ cũ.\n" +
-        "3.  Phần mềm nhắc trước 60 phút và 30 phút, cửa sổ tự ẩn sau 1 phút.\n" +
-        "4.  Hết giờ, phần mềm báo liên tục tới khi bấm TẮT. Nút TẮT hiện sau khi đếm ngược xong.\n" +
-        "5.  Cần làm thêm chút nữa: bấm \"Nhắc lại sau 10 phút\".\n" +
-        "6.  Xem, thêm hoặc xóa ngày nghỉ: chọn \"Ngày nghỉ lễ trong năm\" dưới khay.\n" +
-        "7.  Tắt tự chạy, linh vật, dòng chữ vui, pháo hoa: mở \"Đặt thời gian nghỉ\".\n" +
-        "8.  Linh vật ở góc màn hình: kéo để đổi chỗ, bấm chuột phải để ẩn hôm nay.";
+        "2.  Gõ 2245 là thành 22:45, hoặc bấm − + để đổi từng 15 phút.\n" +
+        "3.  Về sớm hay tăng ca: chọn \"Chỉ hôm nay\", ngày mai tự về giờ cũ.\n" +
+        "4.  Ca đêm (tan làm trước 09:00): chọn ngày làm theo ngày bắt đầu ca.\n" +
+        "5.  Phần mềm nhắc trước 60 phút và 30 phút, cửa sổ tự ẩn sau 1 phút.\n" +
+        "6.  Hết giờ, phần mềm báo liên tục tới khi bấm TẮT. Nút TẮT hiện sau khi đếm ngược xong.\n" +
+        "7.  Cần làm thêm chút nữa: bấm \"Nhắc lại sau 10 phút\".\n" +
+        "8.  Xem, thêm hoặc xóa ngày nghỉ: chọn \"Ngày nghỉ lễ trong năm\" dưới khay.\n" +
+        "9.  Tắt tự chạy, linh vật, dòng chữ vui, pháo hoa: mở \"Đặt thời gian nghỉ\".\n" +
+        "10. Linh vật ở góc màn hình: kéo để đổi chỗ, bấm chuột phải để ẩn hôm nay.";
 
-    public CuaSoGioiThieu(string dongBo, string[] lichSu) : base("Giới thiệu & Hướng dẫn", 620, 586)
+    public CuaSoGioiThieu(string dongBo, string[] lichSu) : base("Giới thiệu & Hướng dẫn", 620, 622)
     {
         DauTrang(ThongTin.Ten, "Nhắc hết giờ làm việc theo giờ Việt Nam, không theo giờ máy tính.");
 
@@ -433,9 +439,9 @@ class CuaSoGioiThieu : CuaSo
         Chu(dongBo, 150, 198, 450);
 
         TieuDe("book-open-text", "Hướng dẫn sử dụng", 234);
-        Them(new Label { Text = HuongDan }, 48, 262, 560, 150);
+        Them(new Label { Text = HuongDan }, 48, 262, 560, 186);
 
-        TieuDe("history", "Lịch sử phiên bản", 414);
+        TieuDe("history", "Lịch sử phiên bản", 450);
         Them(new TextBox
         {
             Lines = lichSu,
@@ -446,10 +452,10 @@ class CuaSoGioiThieu : CuaSo
             BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
             AccessibleName = "Lịch sử phiên bản"
-        }, 32, 450, 560, 72);
-        Them(new NenBo(Mau.Nen), 20, 442, 580, 88);
+        }, 32, 486, 560, 72);
+        Them(new NenBo(Mau.Nen), 20, 478, 580, 88);
 
-        NutBam dong = Them(NutBam.Chinh("Đóng"), 496, 540, 104, 36);
+        NutBam dong = Them(NutBam.Chinh("Đóng"), 496, 576, 104, 36);
         dong.Click += delegate { Close(); };
         AcceptButton = CancelButton = dong;
         ResumeLayout();

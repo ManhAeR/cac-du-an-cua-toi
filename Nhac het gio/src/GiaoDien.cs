@@ -213,20 +213,32 @@ class OGio : TextBox
         if (!m.Success) return null;
         int gio = int.Parse(m.Groups[1].Value), phut = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0;
         TimeSpan kq = TimeSpan.FromMinutes(gio * 60 + phut);
-        return phut > 59 || kq < LichLam.Som || kq > LichLam.Muon ? (TimeSpan?)null : kq;
+        return phut > 59 || gio > 23 ? (TimeSpan?)null : kq;
     }
 
+    // Tới mốc 15 phút kế tiếp, đi vòng qua nửa đêm
     public static TimeSpan Buoc(TimeSpan gio, int chieu)
     {
+        const int Ngay = 24 * 60;
         int phut = (int)gio.TotalMinutes;
-        phut = chieu > 0 ? (phut / 15 + 1) * 15 : (phut - 1) / 15 * 15;
-        return TimeSpan.FromMinutes(Math.Max(LichLam.Som.TotalMinutes, Math.Min(LichLam.Muon.TotalMinutes, phut)));
+        return TimeSpan.FromMinutes(chieu > 0 ? (phut / 15 + 1) * 15 % Ngay : (phut + Ngay - 1) % Ngay / 15 * 15);
     }
 
     public void Doi(int chieu) { if (Gio != null) Gio = Buoc(Gio.Value, chieu); }
 
+    string chuTruoc = "";
+
     protected override void OnTextChanged(EventArgs e)
     {
+        // Gõ đủ bốn số thì tự thêm dấu hai chấm. Vừa xóa dấu đó để sửa giờ thì để yên.
+        bool vuaXoaDau = Text == chuTruoc.Replace(":", "");
+        chuTruoc = Text;
+        if (!vuaXoaDau && Regex.IsMatch(Text, "^[0-9]{4}$") && Gio != null)
+        {
+            Gio = Gio;
+            SelectionStart = Text.Length;
+            return;
+        }
         base.OnTextChanged(e);
         ForeColor = Gio == null ? Mau.Do : Mau.Chu;
     }

@@ -189,7 +189,7 @@ Màn hình chính xếp dọc: thanh tiêu đề, hàng ô thống kê, thanh l�
 - **Ô thống kê:** 8 ô một hàng từ 1330px, 4 ô mỗi hàng khi hẹp hơn, 2 ô dưới 600px. Hàng nào cũng đủ ô.
 - **Bảng:** mỗi cột vừa khít nội dung, cột Trích yếu lấy phần còn lại. Chữ dài thu gọn bằng "…" và xem đủ khi rê chuột.
 - **Biểu mẫu và chi tiết văn bản:** lưới 3 cột, khe 10px dọc, 14px ngang, còn 1 cột dưới 700px. Hai màn hình này dùng cùng thứ tự trường.
-- **Điểm ngắt chính:** 600, 700, 720, 880, 1100, 1330px. Dưới 720px thanh tiêu đề chỉ còn biểu tượng.
+- **Điểm ngắt chính:** 600, 700, 780, 880, 1100, 1330px. Từ 780px trở xuống thanh tiêu đề chỉ còn biểu tượng.
 - **Mật độ:** đệm dọc của dòng bảng là 4, 8 hoặc 12px theo lựa chọn của tài khoản.
 - **Màn hình 1366 × 768 trở xuống:** toàn bộ thu còn 90%.
 

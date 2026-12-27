@@ -45,6 +45,7 @@ Bốn điểm riêng, mọi thay đổi sau này phải giữ:
 - Giao diện là HTML/CSS/JS thuần, không có bước build, không dùng thư viện từ CDN. Phông chữ và biểu tượng nằm sẵn trong `www/assets/`.
 - Kết nối ra ngoài duy nhất của phần mềm: máy chủ tải phiên bản mới từ GitHub Releases, tắt được.
 - Cảnh báo hạn: xanh (còn hơn 72 giờ), vàng (còn không quá 72 giờ), đỏ (còn không quá 24 giờ hoặc quá hạn). Văn bản đã xử lý hoặc lưu hồ sơ thì không cảnh báo.
+- Công cụ hỗ trợ: 16 công cụ xử lý PDF, ảnh, Excel, văn bản, mọi vai trò dùng được. Mỗi công cụ mở ở cửa sổ riêng, xử lý tệp ngay trên máy đang dùng, không gửi lên máy chủ hay Internet, không dùng máy ảnh.
 - Văn bản có độ mật vẫn đính kèm tệp được, nhưng phần mềm luôn cảnh báo, cho biết tình trạng Internet của máy và hỏi lại trước khi lưu.
 - Mỗi tài khoản tự chỉnh giao diện của mình: màu chủ đạo, sáng/tối, cỡ chữ, mật độ bảng… Quản trị viên đặt giao diện mặc định. Thay đổi giao diện phải chạy đúng với mọi lựa chọn này.
 - Thuật ngữ giữ nguyên: văn bản đến, vào sổ, số đến, trích yếu, độ mật, độ khẩn, hạn xử lý, trình, ý kiến chỉ đạo, chủ trì, phối hợp, gia hạn, lưu hồ sơ.

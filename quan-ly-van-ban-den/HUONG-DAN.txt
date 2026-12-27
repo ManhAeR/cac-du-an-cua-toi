@@ -591,8 +591,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        + Excel chỉ nhận .xlsx, .xlsm (và .csv khi gộp). Tệp .xls cũ: mở bằng Excel rồi lưu lại thành .xlsx.
        + Tách sheet Excel: công thức lấy số từ trang tính khác được thay bằng kết quả; PivotTable và macro bị bỏ.
      Trang công cụ luôn theo kiểu Bento kính; sáng / tối và cỡ chữ theo lựa chọn đã lưu trên máy.
-   - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Liên hệ, Khác) luôn ở
-     trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
+   - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Công cụ hỗ trợ, Liên hệ,
+     chuông, Khác) luôn ở trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
        + Đăng nhập: hiện thành cửa sổ nổi giữa màn hình (dưới nút Đăng nhập có liên kết Giới thiệu · Liên
          hệ để xem khi chưa đăng nhập). Ở Trang chính, chưa đăng nhập thì không đóng được cửa sổ này.
        + Vào sổ văn bản, Chi tiết, Sửa văn bản, Quản lý tài khoản, Nhật ký hệ thống, Danh mục hồ sơ, Thùng rác, Thống kê trải đầy
@@ -728,4 +728,4 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        + Đã ghim phần mềm lên thanh tác vụ từ trước: bỏ ghim rồi ghim lại từ biểu tượng mới.
    - Máy chủ đổi địa chỉ IP: khi cài máy trạm bằng địa chỉ IP, nếu gọi được máy chủ bằng TÊN MÁY
      thì phần mềm tự dùng địa chỉ theo tên (VD http://MAY-CHU:8080), máy chủ đổi IP vẫn vào được.
-     Nếu không, trên mỗi máy trạm chạy lại tệp chương trình và nhập địa chỉ mới.
+     Nếu không, trên mỗi máy trạm chạy lại tệp chương trình: phần mềm tự tìm máy chủ, không thấy thì nhập địa chỉ mới.

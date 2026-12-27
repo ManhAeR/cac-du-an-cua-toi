@@ -75,7 +75,11 @@ class Khay : ApplicationContext
         bieuTuong.ContextMenuStrip = menu;
         bieuTuong.DoubleClick += delegate { MoDatGio(); };
         bieuTuong.BalloonTipClicked += delegate { if (bongCapNhat && banMoi != null && !dangCapNhat) HoiCai(); };
+        DonKhay.Don(); // lần chạy trước bị tắt ngang thì biểu tượng cũ còn nằm lại
         bieuTuong.Visible = true;
+        // Thoát không qua ExitThreadCore: phần mềm gặp lỗi
+        AppDomain.CurrentDomain.ProcessExit += delegate { bieuTuong.Visible = false; };
+        AppDomain.CurrentDomain.UnhandledException += delegate { bieuTuong.Visible = false; };
 
         daMoTrang = vuaCapNhat; // tự khởi động lại sau khi cập nhật thì không mở thêm lần nữa
         string tin = vuaCapNhat ? "Đã cập nhật lên bản " + CapNhat.PhienBan + "." : "";
@@ -470,10 +474,12 @@ class Khay : ApplicationContext
     protected override void ExitThreadCore()
     {
         nhip.Stop();
-        if (baoDong != null) baoDong.Tat();
-        giaiTri.An();
+        // Gỡ biểu tượng trước tiên, kẻo việc phía sau gặp lỗi thì nó nằm lại
         bieuTuong.Visible = false;
         bieuTuong.Dispose();
+        DonKhay.Don();
+        if (baoDong != null) baoDong.Tat();
+        giaiTri.An();
         base.ExitThreadCore();
     }
 }

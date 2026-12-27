@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Text;
@@ -567,6 +568,48 @@ static class Test
         }
     }
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateWindowEx(int them, string lop, string ten, int kieu, int x, int y, int rong, int cao, IntPtr cha, IntPtr menu, IntPtr goc, IntPtr p);
+
+    class GhiChuot : NativeWindow
+    {
+        public readonly List<Point> Diem = new List<Point>();
+        public GhiChuot(IntPtr h) { AssignHandle(h); }
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x200) Diem.Add(new Point((int)m.LParam & 0xFFFF, (int)m.LParam >> 16));
+            base.WndProc(ref m);
+        }
+    }
+
+    // Dựng khay giống Windows 10: thanh icon nằm trong một khung con, bên cạnh cửa sổ khác loại
+    static void ThuDonKhay()
+    {
+        const int Con = 0x40000000;
+        using (var khay = new Form())
+        using (var khung = new Panel { Size = new Size(300, 60) })
+        {
+            khay.Controls.Add(khung);
+            GC.KeepAlive(khay.Handle);
+            var thanh = new GhiChuot(CreateWindowEx(0, "ToolbarWindow32", "", Con | 0x4C, 0, 0, 96, 40, khung.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero)); // CCS_NORESIZE | CCS_NOPARENTALIGN | CCS_NODIVIDER
+            var khac = new GhiChuot(CreateWindowEx(0, "Static", "", Con, 100, 0, 96, 40, khung.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero));
+            Bang(true, thanh.Handle != IntPtr.Zero && khac.Handle != IntPtr.Zero, "dung duoc khay thu");
+            DonKhay.Quet(khay.Handle);
+            int sot = 0;
+            for (int x = 0; x < 96; x += 16)
+                for (int y = 0; y < 40; y += 20)
+                    if (!thanh.Diem.Any(d => new Rectangle(x, y, 16, 20).Contains(d))) sot++;
+            Bang(0, sot, "chuot luot qua moi icon trong khay");
+            Bang(true, thanh.Diem.All(d => d.X < 96 && d.Y < 40), "khong gui diem ngoai khay");
+            Bang(0, khac.Diem.Count, "khong dong toi cua so khac");
+            int truoc = thanh.Diem.Count;
+            DonKhay.Quet(IntPtr.Zero); // Windows 11 không có cửa sổ này
+            Bang(truoc, thanh.Diem.Count, "khong co khay thi khong quet gi");
+            thanh.ReleaseHandle();
+            khac.ReleaseHandle();
+        }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -587,6 +630,7 @@ static class Test
         ThuNgayNghi(ini);
         ThuGhiTep();
         ThuThayBan();
+        ThuDonKhay();
         ThuCuaSoNoi();
         ThuVuaManHinh(ini, lich);
         ThuCaDem(ini, lich);

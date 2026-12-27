@@ -21,6 +21,11 @@ const menuKhac = theme.match(/const MENU_KHAC = (\[[\s\S]*?\n  \]);/)[1], duocTh
 const maLienHe = docWww('lien-he', 'index.html').match(/^function value\([\s\S]*?\n\}/m)[0];
 const oTip = theme.match(/matches\('(input:not[^']*)'\)\) return tipOnhap/)[1];
 
+// Các trang có ô nhập: giữ nguyên phần hiển thị và CSS, bỏ mã chạy, để đo chiều cao ô nhập
+const cssChung = docWww('assets', 'theme.css'), maGian = (theme.match(/^  function gianO\([\s\S]*?\n  \}/m) || [''])[0];
+const trangO = Object.fromEntries([['Trang chính', 'index.html'], ['Đăng nhập', 'khung/index.html'], ['Liên hệ', 'lien-he/index.html'], ['Mời cà phê', 'moi-ca-phe/index.html']]
+  .map(([ten, tep]) => [ten, '<style>' + cssChung + '</style>' + docWww(...tep.split('/')).replace(/<script[\s\S]*?<\/script>|<link[^>]*>/g, '')]));
+
 // Khung ngoài: hàm hỏi trang trong khung trước khi đổi trang / đăng xuất
 const maRoiForm = docWww('khung', 'index.html').match(/^ *async function roiForm\(.*$/m)[0];
 
@@ -160,10 +165,51 @@ async function chay(){
   const e2 = await nem(() => nm({ v: { soDen: 8, ngayDen: '2026-05-05' } }));
   kt('Nhập Excel: số do người dùng ghi trong tệp thì không tự đổi', /đã có/.test(e2), e2);
 
+  // --- Chiều cao ô nhập: bằng nút, theo cỡ chữ đang chọn ---
+  const NHAP = 'input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=hidden],.picker-input,.flt-dt *),select,textarea,.isel-btn,.picker-box,.flt-chk';
+  for (const [ten, ma] of Object.entries(TRANG_O)) {
+    const fr = document.createElement('iframe'); fr.style.cssText = 'width:1000px;height:800px'; fr.srcdoc = ma;
+    await new Promise(r => { fr.onload = r; document.body.append(fr); });
+    const d = fr.contentDocument, le = [];
+    d.querySelectorAll('[hidden]').forEach(e => { e.hidden = false; });
+    d.querySelectorAll('input[type=date]').forEach(o => { o.outerHTML = '<span class="dp"><input class="dp-text" name="' + (o.name || o.id) + '"></span>'; });   // như DatePick ở trang thật
+    const NUT = '<button class="nutMau" style="align-self:center"><svg class="ico"></svg>Lưu</button>'; d.querySelectorAll('.filters').forEach(f => f.insertAdjacentHTML('beforeend', NUT));
+    d.body.insertAdjacentHTML('beforeend', NUT + '<span class="isel"><button class="isel-btn">Thường</button></span>');
+    for (const co of [13, 15, 19]) {
+      d.documentElement.style.setProperty('--fs', co + 'px');
+      const hop = [...d.querySelectorAll('dialog')]; if (!hop.length) hop.push(d.body);
+      for (const h of [d.body, ...hop]) {
+        if (h !== d.body) h.setAttribute('open', '');
+        for (const o of h.querySelectorAll(NHAP)) { const r = o.getBoundingClientRect(), nut = (o.closest('.filters')?.querySelector('.nutMau') || d.querySelector('body > .nutMau')).getBoundingClientRect().height; if (r.height && Math.abs(r.height - nut) > 1) le.push((o.id || o.name || o.className) + ' ' + co + 'px: ' + r.height + '/' + nut); }
+        if (h !== d.body) h.removeAttribute('open');
+      }
+    }
+    kt('Ô nhập cao bằng nút ở cỡ chữ nhỏ, vừa, lớn: ' + ten, !le.length, [...new Set(le)].slice(0, 30));
+    if (ten === 'Trang chính') {
+      const o = d.querySelector('[name=trichYeu]'), gian = new Function(MA_GIAN + ';return gianO')(), cao = () => { gian(o); return o.getBoundingClientRect().height; };
+      d.documentElement.style.setProperty('--fs', '15px'); d.querySelector('#dlgForm').setAttribute('open', '');
+      const c0 = cao(); o.value = 'Báo cáo '.repeat(80); const c1 = cao(), du = o.scrollHeight <= o.clientHeight; o.value = 'ngắn'; const c2 = cao();
+      kt('Ô Trích yếu: gõ dài thì giãn đủ chữ, xóa bớt thì co về một dòng', c1 > c0 + 40 && du && c2 === c0 && c0 < 40, [c0, c1, c2, du]);
+    }
+    fr.remove();
+  }
+
+  // --- Cập nhật phần mềm: tự kiểm tra lúc quản trị viên đăng nhập, mở từ khay ---
+  const kiem = async (role, tt) => { let gui = 0; await new Function('me', 'api', 'baoBanMoi', MA_KIEM + ';return kiemBanMoi')({ role }, async m => { if (m === 'POST') gui++; return tt; }, async () => {})(); return gui; };
+  const gio = lui => { const d = new Date(Date.now() - lui * 60000 - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 19).replace('T', ' '); };
+  const lanKiem = [await kiem('admin', { tuKiem: true, lucKiem: null }), await kiem('admin', { tuKiem: true, lucKiem: gio(61) }), await kiem('admin', { tuKiem: true, lucKiem: gio(30) }),
+    await kiem('admin', { tuKiem: false, lucKiem: null }), await kiem('vanthu', { tuKiem: true, lucKiem: null }), await kiem('lanhdao', { tuKiem: true, lucKiem: null }), await kiem('canbo', { tuKiem: true, lucKiem: null })];
+  kt('Đăng nhập: chỉ quản trị viên tự kiểm tra bản mới; vừa kiểm tra trong 1 giờ hoặc đã tắt tự kiểm tra thì thôi', bang(lanKiem, [1, 1, 0, 0, 0, 0, 0]), lanKiem);
+  const moKhay = async role => { const ra = []; await new Function('location', 'history', 'VbdTheme', 'me', 'toast', 'chayMenu', '$', 'openView', 'openForm', MA_MO + ';return moTheoDiaChi')(
+    { search: '?mo=capnhat', pathname: '/' }, { replaceState(){} }, { menuKhac: MENU_KHAC, duocThay: DUOC_THAY }, { role }, t => ra.push(t), async m => ra.push('mở ' + m), () => ({ open: true, click: () => ra.push('kiểm tra') }))(); return ra.join('|'); };
+  const khay = []; for (const v of ['admin', 'lanhdao', 'vanthu', 'canbo']) khay.push(await moKhay(v));
+  const cam = 'Chỉ quản trị viên được cập nhật phần mềm.';
+  kt('Khay > Cập nhật phần mềm: quản trị viên thì mở và kiểm tra ngay, vai trò khác chỉ được báo', bang(khay, ['mở capnhat|kiểm tra', cam, cam, cam]), khay);
+
   // --- Biểu mẫu vào sổ ---
   let nguoi = null;
-  Object.assign(window, { frm: $('#frm'), loadNames: async () => {}, loadHoSo: async () => {}, dam: s => s.replace(/\*\*/g, ''), picker: { set: v => { nguoi = v || ''; }, disable(){} }, loaiCombo: { close(){} }, iconHtml: () => '', toast: m => kq.push([false, 'openForm: ' + m]),
-    syncBaoCao(){}, syncNgayXong(){}, syncMinNgayVB(){}, renderFileList(){}, autoGrow(){},
+  Object.assign(window, { VbdTheme: { gianO(){} }, frm: $('#frm'), loadNames: async () => {}, loadHoSo: async () => {}, dam: s => s.replace(/\*\*/g, ''), picker: { set: v => { nguoi = v || ''; }, disable(){} }, loaiCombo: { close(){} }, iconHtml: () => '', toast: m => kq.push([false, 'openForm: ' + m]),
+    syncBaoCao(){}, syncNgayXong(){}, syncMinNgayVB(){}, renderFileList(){},
     api: async (m, u) => /next/.test(u) ? { soDen: 5 } : vb(4, { nguoiXL: 'Cán Bộ A' }) });
   await openForm(4); $('#dlgForm').close(); const cu = nguoi; $('#frm').elements.nguoiXL.value = nguoi;
   await openForm(); $('#dlgForm').close();
@@ -319,7 +365,8 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 ${hdLoc}
 const ROI_FORM = new Function('cuaSoCon', ${chuoiJs(maRoiForm)} + ';return roiForm')(() => window);
 const O_TIP = ${chuoiJs(oTip)}, LIEN_HE = new Function('esc', ${chuoiJs(maLienHe)} + ';return value')(s => s);
-const MA_MD = ${chuoiJs(maMacDinh)}, MA_LUU = ${chuoiJs(maLuu)}, MA_LOAI = ${chuoiJs(lay('loaiCombo'))}, MA_HS = ${chuoiJs(['reload', 'gomHoSo', 'veHoSo'].map(lay).join('\n'))};${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\n' + ma.match(/^window\.addEventListener\('beforeunload'.*$/m)[0] + '\nasync function chay(){')}</script></body></html>`;
+const MA_MD = ${chuoiJs(maMacDinh)}, MA_LUU = ${chuoiJs(maLuu)}, MA_LOAI = ${chuoiJs(lay('loaiCombo'))}, MA_HS = ${chuoiJs(['reload', 'gomHoSo', 'veHoSo'].map(lay).join('\n'))},
+  TRANG_O = ${chuoiJs(trangO)}, MA_GIAN = ${chuoiJs(maGian)}, MA_KIEM = ${chuoiJs(lay('kiemBanMoi'))}, MA_MO = ${chuoiJs(lay('moTheoDiaChi'))};${thu.replace('async function chay(){', () => [...new Set(HAM)].map(lay).join('\n') + '\n' + ma.match(/^window\.addEventListener\('beforeunload'.*$/m)[0] + '\nasync function chay(){')}</script></body></html>`;
 
 const tam = fs.mkdtempSync(path.join(os.tmpdir(), 'vbd-giao-dien-')), tep = path.join(tam, 'thu.html');
 let loi = 0;

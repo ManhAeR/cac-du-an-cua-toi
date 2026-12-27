@@ -329,6 +329,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     for (const { name, value } of [...r.attributes]) if (name.startsWith('data-') || name === 'style') d.setAttribute(name, value);
     d.toggleAttribute('data-bento', r.hasAttribute('data-bento'));   // kiểu khác Bento kính thì không có thuộc tính này: chép không đủ, phải gỡ
     d.style.zoom = '';   // thu phóng 90% của khung ngoài đã áp cho cả khung giữa
+    cuaSoCon().dispatchEvent(new Event('resize'));   // cỡ chữ đổi: ô nhập nhiều dòng tính lại chiều cao (theme.js, gianO)
   }
   new MutationObserver(dongBoGiaoDien).observe(document.documentElement, { attributes: true });
 

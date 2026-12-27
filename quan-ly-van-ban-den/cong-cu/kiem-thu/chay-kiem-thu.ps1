@@ -543,9 +543,13 @@ try {
   Check ($nu.Invoke($null, @('192.168.1.10 : 8080')) -ceq 'http://192.168.1.10:8080') 'thừa khoảng trắng: vẫn nhận đúng'
   $ts = $nu.DeclaringType.GetMethod('TestServer')
   Check ($ts.Invoke($null, @($B))) 'nhận ra máy chủ Quản lý văn bản'
+  $tm = $nu.DeclaringType.GetMethod('TimMayChu')
+  $thay = @(); if ($tm) { $thay = $tm.Invoke($null, @([Net.IPAddress[]]@('127.0.0.1', '127.0.0.9', '169.254.1.1'), [int]$port)) }
+  Check ($thay.Count -eq 1 -and $thay[0][0] -eq "127.0.0.1:$port" -and $thay[0][1] -eq (Api $an GET '/api/me').json.mayChu) 'tự tìm máy chủ trong mạng: ra địa chỉ kèm tên máy, mỗi máy chủ một lần'
   $hl = New-Object Net.HttpListener; $hl.Prefixes.Add("http://localhost:$($port + 1)/"); $hl.Start()
   $ps = [PowerShell]::Create().AddScript({ param($h) $c = $h.GetContext(); $c.Response.StatusCode = 404; $c.Response.Close() }).AddArgument($hl); [void]$ps.BeginInvoke()
   Check (-not $ts.Invoke($null, @("http://localhost:$($port + 1)"))) 'phần mềm khác trả lời ở cổng đó: không nhận là máy chủ của mình'
+  Check ($tm -and $tm.Invoke($null, @([Net.IPAddress[]]@('127.0.0.1'), [int]($port + 2))).Count -eq 0) 'không có máy chủ nào: danh sách rỗng, không báo lỗi'
   $hl.Stop(); $ps.Dispose()
 
   Nhom 'Thư mục phần mềm có dấu, hai máy chủ chung dữ liệu'

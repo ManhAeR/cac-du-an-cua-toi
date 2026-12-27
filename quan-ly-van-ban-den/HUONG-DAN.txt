@@ -65,8 +65,12 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
                                         tệp chương trình, xóa tệp này để được hỏi lại).
                                         Nếu vẫn gặp bảng hỏi tiếng Anh của Windows: bấm "Allow" (Cho phép).
                                         Máy trạm không mở cổng nào nên không bị hỏi tường lửa.
+       Cập nhật phần mềm              : mở phần mềm tại hộp "Cập nhật phần mềm" và kiểm tra bản mới ngay.
+                                        Phải đăng nhập bằng tài khoản quản trị viên; tài khoản khác
+                                        chỉ thấy "Chỉ quản trị viên được cập nhật phần mềm".
        Liên hệ hỗ trợ                 : bảng thông tin người hỗ trợ phần mềm (bấm số điện thoại /
-                                        thư điện tử để gọi / gửi thư). Lấy từ mục "Hỗ trợ phần
+                                        thư điện tử để gọi / gửi thư, bấm địa chỉ web để mở) và số
+                                        phiên bản đang dùng. Thông tin lấy từ mục "Hỗ trợ phần
                                         mềm" trong www\lien-he\index.html, đọc lại mỗi lần mở nên
                                         sửa ở đó là bảng này đổi theo (không cần chạy lại máy chủ).
        Tắt máy chủ                    : tự sao lưu dữ liệu rồi dừng máy chủ (các máy trạm sẽ
@@ -180,8 +184,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Bắt buộc (có dấu *): Số thứ tự đến, Ngày nhận, Số ký hiệu, Cơ quan ban hành, Trích yếu.
    - Ô "Số, ký hiệu": gõ chữ thường hay chữ hoa đều được; nhập xong (rời ô hoặc bấm Lưu) phần mềm
      tự chuyển thành CHỮ IN HOA (VD 123/qđ-ubnd -> 123/QĐ-UBND).
-   - Ô nhiều dòng (Trích yếu, Ý kiến chỉ đạo, Kết quả xử lý, Ghi chú) tự giãn khi nhập nhiều chữ
-     và tự co lại khi xóa bớt.
+   - Các ô nhập cao bằng nút bấm. Ô nhiều chữ (Trích yếu, Ý kiến chỉ đạo, Kết quả xử lý, Ghi chú, ý kiến trao đổi,
+     lý do gia hạn) tự giãn xuống khi gõ quá một dòng và tự co lại khi xóa bớt.
    - Ô ngày tháng: bấm 📅 để chọn trên lịch, hoặc gõ dd/mm/yyyy, hoặc gõ liền 8 chữ số
      (VD: 29091989) – khi chuyển sang ô khác (Tab, bấm chuột) hoặc rê chuột ra khỏi ô, hệ thống
      tự thêm dấu "/" thành 29/09/1989. Ngày không có thật (VD: 31022026) hoặc năm ngoài khoảng
@@ -487,7 +491,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Chương trình tự dùng đường dẫn mới; biểu tượng ngoài màn hình, menu Start và "Tự chạy máy
      chủ khi bật máy" tự cập nhật theo. Không cần sửa gì thêm.
    - CẬP NHẬT PHẦN MỀM (chỉ quản trị viên; lãnh đạo, văn thư, cán bộ không thấy):
-       + Máy chủ có Internet thì tự xem có phiên bản mới sau khi khởi động 1 phút, rồi 6 giờ một lần.
+       + Máy chủ có Internet thì tự xem có phiên bản mới sau khi khởi động 1 phút, rồi 6 giờ một lần; quản trị viên
+         đăng nhập thì xem lại ngay (trừ khi vừa kiểm tra trong vòng 1 giờ, hoặc đã tắt "Tự kiểm tra bản mới").
          Có bản mới: Trang chính hiện thông báo kèm nội dung thay đổi, bấm "Cập nhật ngay" hoặc "Để sau"
          (hiện lại ở lần mở phần mềm sau).
        + "☰ Khác" → "Cập nhật phần mềm": xem phiên bản, "Kiểm tra ngay" (kết quả hiện cạnh
@@ -638,6 +643,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      "TẤT CẢ ĐẠT" hoặc danh sách mục LỖI. Thêm -Exe <đường dẫn> để thử một tệp exe khác.
    - Kiểm thử phần xử lý của giao diện (ngày tháng, lọc, sắp xếp, đọc / ghi Excel), không cần build; máy có Node.js:
        node cong-cu\kiem-thu\kiem-tra-giao-dien.js
+   - Kiểm thử cửa sổ, menu khay và cài đặt máy trạm (khoảng 1 phút): cong-cu\kiem-thu\kiem-tra-cua-so.ps1
    - Kiểm thử tự cập nhật (khoảng 3 phút, cần Node.js): cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
    - Phát hành bản mới lên GitHub: cong-cu\phat-hanh.ps1 (cách dùng ghi ở đầu tệp). Khóa ký nằm ở
      <thư mục người dùng>\.qlvb-khoa\khoa-ky.xml, chỉ có trên máy phát hành: hãy chép một bản ra USB cất kỹ. Mất khóa thì
@@ -655,9 +661,16 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      rồi mở phần mềm, máy chủ đang chạy thì chỉ mở phần mềm.
      Biểu tượng bị xóa sẽ tự được tạo lại mỗi khi chạy phần mềm.
    - MÁY TRẠM: chỉ cần chép riêng tệp "Quản lý văn bản đến.exe" sang máy đó (KHÔNG chép thư mục
-     www, data), để ở chỗ cố định (ví dụ trong thư mục C:\PhanMem), bấm đúp, chọn "Máy trạm" rồi nhập địa chỉ máy chủ như
-     dòng "Máy khác trong mạng" (xem ở máy chủ: chuột phải biểu tượng khay hệ thống > Thông tin
-     máy chủ và nhật ký). Biểu tượng được tạo, phần mềm tự mở. Dán cả địa chỉ chép từ trình duyệt (có
+     www, data), để ở chỗ cố định (ví dụ trong thư mục C:\PhanMem), bấm đúp, chọn "Máy trạm". MÁY CHỦ PHẢI ĐANG BẬT.
+       + Phần mềm tự tìm máy chủ trong mạng nội bộ (vài giây), hiện địa chỉ bằng chữ màu xanh, ví dụ 192.168.1.10:8080.
+         Đúng máy thì nhấn Enter; có nhiều máy chủ thì gõ số thứ tự rồi nhấn Enter.
+       + Không tự tìm thấy (máy chủ dùng cổng khác 8080, ở dải mạng khác, đang tắt hoặc bị tường lửa chặn): nhập địa chỉ như
+         dòng "Máy khác trong mạng" (xem ở máy chủ: chuột phải biểu tượng khay hệ thống > Thông tin máy chủ và nhật ký).
+       + Đúng địa chỉ: biểu tượng được tạo, phần mềm tự mở, cửa sổ cài đặt tự đóng sau 15 giây (nhấn phím bất kỳ để đóng ngay).
+       + Sai địa chỉ hoặc máy chủ đang tắt: hiện cảnh báo màu đỏ. Phím 1 để nhập lại; phím 2 để thoát (phần mềm hỏi lại:
+         Y là thoát, N là nhập tiếp). Sai quá 10 lần thì phần mềm báo liên hệ người quản trị mạng LAN và tự thoát sau 30 giây.
+         Chưa kết nối được thì không tạo biểu tượng, không ghi nhớ địa chỉ.
+     Dán cả địa chỉ chép từ trình duyệt (có
      http:// và phần sau dấu "/") cũng được. Thư mục đặt phần mềm có tên tiếng Việt có dấu vẫn tạo được biểu tượng.
    - CHỌN MÁY CHỦ / MÁY TRẠM: lần đầu chạy trên một máy, phần mềm hỏi "Máy tính này
      dùng làm MÁY CHỦ hay MÁY TRẠM?" với 3 nút Máy chủ / Máy trạm / Hủy, rồi ghi nhớ lựa chọn vào tệp

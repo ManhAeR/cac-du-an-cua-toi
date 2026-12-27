@@ -12,8 +12,8 @@
 if (window.self !== window.top) document.documentElement.classList.add('trong-khung');
 else if (!location.pathname.startsWith('/khung/')) {
   // ?mang=: tình trạng Internet của máy này lúc mở phần mềm ("Quản lý văn bản đến.exe" gửi kèm), dùng khi cảnh báo đính kèm tệp mật
-  const mang = new URLSearchParams(location.search).get('mang');
-  if (mang) { try { sessionStorage.setItem('vbd_mang', mang); } catch (e) {} history.replaceState(null, '', location.pathname); }
+  const ts = new URLSearchParams(location.search), mang = ts.get('mang');
+  if (mang) { try { sessionStorage.setItem('vbd_mang', mang); } catch (e) {} ts.delete('mang'); history.replaceState(null, '', location.pathname + (String(ts) && '?' + ts)); }
   const dich = location.pathname + location.search + location.hash;
   location.replace('/khung/' + (dich === '/' ? '' : '?p=' + encodeURIComponent(dich)));
 }
@@ -755,6 +755,16 @@ else if (!location.pathname.startsWith('/khung/')) {
   window.addEventListener('resize', veCuon, { passive: true });
 
   // taiLai(): gọi sau khi đăng nhập / đăng xuất; luuNgay(): gọi trước khi đăng xuất (gửi nốt thay đổi chưa lưu)
-  window.VbdTheme = { menuKhac: MENU_KHAC, duocThay, suaMacDinh: moSuaMacDinh,
+  // Ô nhiều dòng (Trích yếu, Ý kiến chỉ đạo, Kết quả xử lý, ý kiến trao đổi…): cao bằng ô một dòng, giãn theo nội dung, xóa bớt thì co lại.
+  // Gán chữ bằng mã (mở form, xóa trắng sau khi gửi) không có sự kiện input: nơi gán tự gọi gianO, lúc ô đã hiện mới đo được
+  function gianO(t) {
+    t.style.height = 'auto';
+    const cs = getComputedStyle(t);
+    t.style.height = (t.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + 'px';
+  }
+  document.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') gianO(e.target); });
+  addEventListener('resize', () => document.querySelectorAll('textarea').forEach(gianO));   // cửa sổ hẹp lại: chữ xuống thêm dòng
+
+  window.VbdTheme = { menuKhac: MENU_KHAC, gianO, duocThay, suaMacDinh: moSuaMacDinh,
     taiLai: kiemTraMacDinh, luuNgay: guiNgay };
 })();

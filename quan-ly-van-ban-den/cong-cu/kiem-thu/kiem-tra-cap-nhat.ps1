@@ -291,7 +291,11 @@ try {
     Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%cap-nhat-phu%'" | Where-Object { $_.ExecutablePath -like "$TAM\*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Check (San $m '1.0.1') 'tiến trình phụ bị tắt khi bản mới đã chạy: bản mới tự chốt và mở khóa'
     # số tiến trình của máy chủ cũ đã được Windows cấp cho chương trình khác
-    TatHet; $m = MayMoi; [void](CaiTep $m 'tot'); [void](ChoToi { Test-Path "$($m.dir)\data\cap-nhat\dang-thay.json" }); TatHet; TatHet   # hai lần: tiến trình phụ có thể vừa mới mở
+    # máy nghẽn: có khi cập nhật xong hẳn (hoặc đang quay lui) rồi mới tắt được, không còn gì dở để thử: dựng máy khác
+    foreach ($lan in 1..6) {
+      TatHet; $m = MayMoi; $do = "$($m.dir)\data\cap-nhat\dang-thay.json"; [void](CaiTep $m 'tot'); [void](ChoToi { Test-Path $do }); TatHet; TatHet   # hai lần: tiến trình phụ có thể vừa mới mở
+      if ((Test-Path $do) -and [IO.File]::ReadAllText($do).Contains('"buoc":"thay"')) { break }
+    }
     $la = Start-Process ping -ArgumentList '-n', '120', '127.0.0.1' -WindowStyle Hidden -PassThru
     [void](Start-Process "$($m.dir)\$TEPEXE" -ArgumentList 'cap-nhat-phu', $la.Id -WorkingDirectory $m.dir)
     Check ((San $m '1.0.1' 60) -and -not $la.HasExited) 'số tiến trình đã thuộc chương trình khác: không chờ, không tắt nhầm'

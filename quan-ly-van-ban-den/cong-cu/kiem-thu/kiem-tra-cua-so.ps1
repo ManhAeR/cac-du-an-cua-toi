@@ -1,10 +1,10 @@
 ﻿# =====================================================================================
-#  KIỂM THỬ CỬA SỔ VÀ MENU KHAY – Quản lý văn bản (khoảng 30 giây, có cửa sổ nhỏ hiện lên rồi tự đóng)
+#  KIỂM THỬ CỬA SỔ VÀ MENU KHAY – Quản lý văn bản (khoảng 1 phút, có cửa sổ nhỏ hiện lên rồi tự đóng)
 #  Chạy:  powershell -ExecutionPolicy Bypass -File cong-cu\kiem-thu\kiem-tra-cua-so.ps1   (-Exe <tệp exe> để thử bản khác)
 #
 #  Chép exe + www sang thư mục tạm, chỉ nghe 127.0.0.1; gửi thao tác bấm thẳng vào cửa sổ của tiến trình thử, không dùng chuột.
 #  Chạy riêng, đừng bấm chỗ khác trong lúc thử: menu khay tự đóng khi cửa sổ khác bật lên.
-#  Không thử: mục tường lửa (đổi cài đặt máy, cần quyền quản trị), "Mở phần mềm", "Mở thư mục dữ liệu" (mở cửa sổ ngoài),
+#  Không thử: mục tường lửa (đổi cài đặt máy, cần quyền quản trị), "Mở phần mềm", "Cập nhật phần mềm", "Mở thư mục dữ liệu" (mở cửa sổ ngoài),
 #  "Tự chạy máy chủ" (ghi vào thư mục Startup thật) – các mục này bấm tay.
 # =====================================================================================
 param([string]$Exe = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'Quản lý văn bản đến.exe'))
@@ -67,13 +67,25 @@ function Chon($p, $dir, $mau) {
 $vt = '*chọn vai trò*'; $tat = '*tắt máy chủ'
 function SoHop($p, $mau) { @([W]::Top($p.Id) | ? { [W]::Text($_) -like $mau }).Count }
 function DongHet($p, $mau) { while ($h = Cua $p $mau) { [void][W]::PostMessage($h, 0x10, 0, 0); Start-Sleep -Milliseconds 300 } }
+# Cửa sổ đen (cài đặt máy trạm): gõ phím $go, hoặc trả chữ đang hiện, chữ đỏ / xanh lơ bọc trong {đỏ …} {xanh …}
+function Den($p, $go) {
+  $ra = "$tmp\den.txt"; $a = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\cua-so-den.ps1`"", '-So', $p.Id, '-Ra', "`"$ra`""
+  if ($go) { $a += '-Go', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($go)) }
+  Remove-Item $ra -ErrorAction SilentlyContinue; Start-Process powershell -ArgumentList $a -WindowStyle Hidden -Wait; [IO.File]::ReadAllText($ra)
+}
+function ChoDen($p, $mau) { foreach ($i in 1..8) { $c = Den $p; if ($c -like $mau) { return $c }; Start-Sleep -Milliseconds 300 }; $c }
+# Địa chỉ sai dùng "[": không phải địa chỉ hợp lệ nên bị từ chối ngay, không phải chờ mạng
+function Tram($so, $dia) {
+  $t = "$tmp\tram$so"; New-Item -ItemType Directory $t | Out-Null; Copy-Item $Exe $t
+  $p = Start-Process (Join-Path $t $ten) -ArgumentList 'may-tram', $dia, '--khong-mo', "`"--thu-muc=$t\lt`"" -WorkingDirectory $t -PassThru; [void]$chay.Add($p); $p
+}
 try {
   # Hộp chọn vai trò (không truyền --khong-mo-app: có tham số đó thì coi luôn là máy chủ)
   $hoi = @("$cong", 'local', '--khong-bieu-tuong')
   $p = Mo $hoi; $h = ChoCua $p $vt 15000; Bam $h 'Hủy'; Check ($p.WaitForExit(5000) -and -not (Test-Path "$d\che-do.txt")) 'chọn vai trò > Hủy: thoát, không ghi nhớ'
   $p = Mo $hoi; $h = ChoCua $p $vt 15000; Bam $h 'Máy trạm'; $x = ChoCua $p 'Xác nhận'
   Check ((Nut $x '^Có$') -and (Nut $x '^Không$')) 'Máy trạm khi có đủ www: hỏi lại, nút tiếng Việt'
-  Bam $x '^(Không|No)$'; Start-Sleep -Milliseconds 400; Check ((Cua $p $vt) -and -not (Test-Path "$d\che-do.txt")) 'trả lời Không: quay lại hộp chọn'
+  Bam $x '^(Không|No)$'; Start-Sleep -Milliseconds 400; Check ((ChoCua $p $vt) -and -not (Test-Path "$d\che-do.txt")) 'trả lời Không: quay lại hộp chọn'
   Stop-Process -Id $p.Id -Force
   # Hộp hỏi tường lửa: chỉ xem rồi dừng tiến trình, không trả lời
   Set-Content "$d\che-do.txt" 'may-chu'; $p = Mo @("$cong", '--khong-mo-app', '--khong-bieu-tuong'); $h = ChoCua $p '*tường lửa' 20000
@@ -82,10 +94,36 @@ try {
 
   # Máy chủ và menu khay
   $p = Mo $ts; [void](Cho { Test-Path "$d\data\khay-he-thong.txt" } 15000); Start-Sleep 1
-  $m = Menu $p $d; Check (@([W]::Items($m) | ? { $_[0] }).Count -eq 7) 'menu khay: đủ 7 mục'; [void][W]::PostMessage($m, 0x100, 0x1B, 0); Start-Sleep -Milliseconds 400
+  # Cài đặt máy trạm: nhập sai, nhập đúng, thoát, sai quá 10 lần
+  # máy đang tải nặng: máy chủ vừa mở trả lời lần đầu mất hơn 4 giây máy trạm chờ
+  [void](Cho { try { Invoke-WebRequest "http://localhost:$cong/api/me" -UseBasicParsing -TimeoutSec 20 } catch {} } 40000)
+  $dung = Tram 1 "localhost:$cong"; $het = Tram 2 '['
+  $c = ChoDen $dung '*tự đóng sau*'; Check ($c -like '*Cửa sổ tự đóng sau * giây*phím bất kỳ*' -and (Test-Path "$tmp\tram1\lt\Quản lý văn bản.lnk")) 'máy trạm, địa chỉ đúng: tạo biểu tượng, đếm ngược 15 giây'
+  [void](ChoDen $het '*{đỏ*'); [void](Den $het ("1[`r" * 10))
+  $c = ChoDen $het '*quá 10 lần*'; Check (($c -replace '\{đỏ |\}|\s+', ' ' -replace ' +', ' ') -like '*Bạn đã nhập sai địa chỉ máy chủ quá 10 lần, hãy liên hệ với người quản trị hệ thống LAN của cơ quan/đơn vị bạn để hỗ trợ truy cập mạng LAN nội bộ.*tự đóng sau * giây*') 'máy trạm, sai lần thứ 11: báo liên hệ quản trị mạng, đếm ngược'
+  [void](Den $het 'x')
+  $t = Tram 3 '['; $c = ChoDen $t '*{đỏ*'
+  Check ($c -like '*{đỏ*sai địa chỉ*lần 1*}*Phím 1*nhập lại*Phím 2*thoát*') 'máy trạm, địa chỉ sai: cảnh báo đỏ, hai lựa chọn phím 1 / phím 2'
+  [void](Den $t '2'); $c = ChoDen $t '*muốn thoát*'; Check ($c -like '*Bạn có muốn thoát*Y*N*') 'phím 2: hỏi có muốn thoát không'
+  [void](Den $t "n[`r"); $c = ChoDen $t '*lần 2*'; Check ($c -like '*{đỏ*lần 2*') 'chữ N: nhập tiếp địa chỉ, sai lần nữa thì đếm lần 2'
+  Check (-not (Test-Path "$tmp\tram3\lt") -and -not (Test-Path "$tmp\tram3\dia-chi-may-chu.txt")) 'chưa nhập đúng: không tạo biểu tượng, không ghi nhớ địa chỉ sai'
+  [void](Den $t "1localhost:$cong`r"); $c = ChoDen $t '*tự đóng sau*'; Check ($c -like '*tự đóng sau*' -and (Get-Content "$tmp\tram3\dia-chi-may-chu.txt") -eq "http://localhost:$cong") 'phím 1 rồi nhập đúng: cài đặt xong, ghi nhớ địa chỉ'
+  [void](Den $t 'x'); Check ($t.WaitForExit(3000)) 'nhấn phím bất kỳ: đóng ngay, không chờ hết 15 giây'
+  $t = Tram 4 '['; [void](ChoDen $t '*{đỏ*'); [void](Den $t '2y'); Check ($t.WaitForExit(3000) -and -not (Test-Path "$tmp\tram4\lt")) 'phím 2 rồi chữ Y: thoát, không tạo gì'
+  # Danh sách máy chủ tìm thấy (đưa sẵn danh sách, không dò mạng thật)
+  $lenh = "`$h = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes('$Exe')).GetType('Launcher').GetMethod('HoiDiaChi'); `$ds = [Collections.Generic.List[string[]]]::new(); `$ds.Add([string[]]('192.168.250.10:8080','MAY-CHU-A')); `$ds.Add([string[]]('localhost:$cong','MAY-CHU-B')); [IO.File]::WriteAllText('$tmp\chon.txt', `$h.Invoke(`$null, @(`$null, `$null, `$ds)))"
+  $t = Start-Process powershell -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($lenh))) -PassThru; [void]$chay.Add($t)
+  $c = ChoDen $t '*{xanh*'; Check ($c -like '*1.*{xanh 192.168.250.10:8080}*MAY-CHU-A*2.*{xanh localhost:*}*MAY-CHU-B*') 'máy chủ tự tìm thấy: địa chỉ chữ xanh, kèm tên máy và số thứ tự'
+  [void](Den $t "2`r"); [void]$t.WaitForExit(6000); Check ((Get-Content "$tmp\chon.txt" -ErrorAction SilentlyContinue) -eq "http://localhost:$cong") 'gõ số thứ tự: chọn đúng máy chủ đó'
+  Check (Cho { $dung.HasExited } 16000) 'không nhấn gì: cửa sổ tự đóng'; Check (($dung.ExitTime - $dung.StartTime).TotalSeconds -gt 14) 'đủ 15 giây mới đóng'
+  Check ((Cho { $het.HasExited } 32000) -and ($het.ExitTime - $het.StartTime).TotalSeconds -gt 29) 'sai quá 10 lần: nhấn phím không đóng, tự thoát sau 30 giây'
+
+  $m = Menu $p $d; $muc = @([W]::Items($m) | % { "$($_[0])" }); $vtLh = [Array]::IndexOf($muc, 'Liên hệ hỗ trợ')
+  Check (@($muc | ? { $_ }).Count -eq 8 -and $muc[$vtLh - 1] -eq 'Cập nhật phần mềm') 'menu khay: đủ 8 mục, Cập nhật phần mềm nằm ngay trên Liên hệ hỗ trợ'; [void][W]::PostMessage($m, 0x100, 0x1B, 0); Start-Sleep -Milliseconds 400
   Chon $p $d 'Thông tin máy chủ*'; $h = ChoCua $p '*thông tin và nhật ký'; Start-Sleep -Milliseconds 500; Check ((Chu $h) -like "*localhost:$cong*") 'Thông tin máy chủ và nhật ký: có địa chỉ'
   Chon $p $d 'Thông tin máy chủ*'; Start-Sleep -Milliseconds 500; Check ((SoHop $p '*thông tin và nhật ký') -eq 1) 'bấm lại: không mở thêm cửa sổ'
-  Chon $p $d 'Liên hệ hỗ trợ'; $h = ChoCua $p 'Liên hệ hỗ trợ'; Check ((Chu $h) -like '*Thư điện tử*@*') 'Liên hệ hỗ trợ: có thông tin'; Bam $h 'Đóng'; Check (Cho { -not (Cua $p 'Liên hệ hỗ trợ') }) 'Liên hệ hỗ trợ > Đóng'
+  Chon $p $d 'Liên hệ hỗ trợ'; $h = ChoCua $p 'Liên hệ hỗ trợ'; Check ((Chu $h) -like '*Thư điện tử*@*') 'Liên hệ hỗ trợ: có thông tin'; $pb = (Get-Item $Exe).VersionInfo.FileVersion -replace '\.0$', ''
+  Check ((Chu $h) -like "*MạnhNT*Website: | manh.info.vn | manh.ap.vn | manhnt.click | Phiên bản hiện tại đang sử dụng là: | $pb | *") 'Liên hệ hỗ trợ: ba trang web mỗi trang một dòng, có số phiên bản'; Bam $h 'Đóng'; Check (Cho { -not (Cua $p 'Liên hệ hỗ trợ') }) 'Liên hệ hỗ trợ > Đóng'
   Chon $p $d 'Tắt máy chủ'; [void](ChoCua $p $tat); Chon $p $d 'Tắt máy chủ'; Start-Sleep -Milliseconds 600; Check ((SoHop $p $tat) -eq 1) 'bấm Tắt máy chủ hai lần: chỉ một hộp hỏi'; DongHet $p $tat
   Chon $p $d 'Tắt máy chủ'; $h = ChoCua $p $tat; Bam $h '^Không$'; Start-Sleep -Milliseconds 600; Check (-not $p.HasExited -and -not (Cua $p $tat)) 'Tắt > Không: máy chủ vẫn chạy'
   # Không sao lưu được (thư mục backup bị thay bằng tệp)

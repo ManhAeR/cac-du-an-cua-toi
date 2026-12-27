@@ -626,9 +626,8 @@ static class App
             if (!quiet) AllocConsole();   // exe là ứng dụng cửa sổ: tự mở cửa sổ đen để hỏi địa chỉ
             try { Console.OutputEncoding = Encoding.UTF8; } catch { }
             try { Console.Title = "Cài đặt Quản lý văn bản"; } catch { }
-            try { Launcher.Setup(args); }
-            catch (Exception e) { Console.WriteLine("[LỖI] " + e.Message); }
-            if (!quiet) PauseExit();
+            try { Launcher.Setup(args, quiet); }
+            catch (Exception e) { Console.WriteLine("[LỖI] " + e.Message); if (!quiet) PauseExit(); }
             return;
         }
 
@@ -3729,35 +3728,58 @@ static class Launcher
         return Regex.IsMatch(a, @":\d+$") ? a : a + ":8080";
     }
 
-    // url dạng IP -> "http://<tên máy chủ>:<cổng>" nếu gọi được bằng tên đó; không được thì null
-    static string DiaChiTheoTen(string url)
+    // Nội dung /api/me của máy chủ ở địa chỉ này; null nếu không kết nối được hoặc phần mềm khác trả lời ở cổng đó
+    static string Me(string url)
     {
-        var m = Regex.Match(url, @"^http://(\d+\.\d+\.\d+\.\d+):(\d+)");
-        if (!m.Success) return null;
         try
         {
             var rq = (HttpWebRequest)WebRequest.Create(url + "/api/me");
             rq.Timeout = 4000; rq.Proxy = null;
-            string body;
-            using (var rs = rq.GetResponse()) using (var sr = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) body = sr.ReadToEnd();
-            var ten = Regex.Match(body, "\"mayChu\":\"([A-Za-z0-9-]+)\"");
-            if (!ten.Success) return null;
-            string u2 = "http://" + ten.Groups[1].Value + ":" + m.Groups[2].Value;
-            return TestServer(u2) ? u2 : null;
+            using (var rs = rq.GetResponse()) using (var sr = new StreamReader(rs.GetResponseStream(), Encoding.UTF8))
+            {
+                string s = sr.ReadToEnd();
+                return s.Contains("\"user\":") ? s : null;
+            }
         }
         catch { return null; }
     }
 
-    // Có máy chủ Quản lý văn bản ở địa chỉ này không (phần mềm khác trả lời ở cổng đó thì không tính)
-    public static bool TestServer(string url)
+    // Có máy chủ Quản lý văn bản ở địa chỉ này không
+    public static bool TestServer(string url) { return Me(url) != null; }
+
+    static string TenMayChu(string me) { return Regex.Match(me ?? "", "\"mayChu\":\"([A-Za-z0-9-]+)\"").Groups[1].Value; }
+
+    // url dạng IP -> "http://<tên máy chủ>:<cổng>" nếu gọi được bằng tên đó; không được thì null
+    static string DiaChiTheoTen(string url)
     {
-        try
+        var m = Regex.Match(url, @"^http://(\d+\.\d+\.\d+\.\d+):(\d+)");
+        string ten = m.Success ? TenMayChu(Me(url)) : "", u2 = "http://" + ten + ":" + m.Groups[2].Value;
+        return ten != "" && TestServer(u2) ? u2 : null;
+    }
+
+    // Tìm máy chủ trong mạng nội bộ: gõ cổng mọi địa chỉ cùng dải với máy này (x.x.x.1–254), nơi nào mở cổng thì hỏi có phải Quản lý văn bản không.
+    // Trả về từng cặp { "192.168.1.10:8080", "TÊN-MÁY" }.
+    // shortcut: chỉ dải 254 địa chỉ quanh máy này; máy chủ ở dải khác hoặc cổng khác thì người dùng nhập tay
+    public static List<string[]> TimMayChu(IEnumerable<IPAddress> ipMay, int port)
+    {
+        var goi = new List<Tuple<string, TcpClient, IAsyncResult>>();
+        foreach (var dai in ipMay.Select(x => x.ToString()).Where(x => !x.StartsWith("169.254.")).Select(x => x.Substring(0, x.LastIndexOf('.') + 1)).Distinct())
+            for (int i = 1; i < 255; i++)
+            {
+                var c = new TcpClient();
+                try { goi.Add(Tuple.Create(dai + i, c, c.BeginConnect(dai + i, port, null, null))); }
+                catch (SocketException) { c.Close(); }   // không có đường tới dải này
+            }
+        if (goi.Count > 0) Thread.Sleep(1500);
+        var mo = new List<string>();
+        foreach (var g in goi)
         {
-            var rq = (HttpWebRequest)WebRequest.Create(url + "/api/me");
-            rq.Timeout = 4000; rq.Proxy = null;
-            using (var rs = rq.GetResponse()) using (var sr = new StreamReader(rs.GetResponseStream(), Encoding.UTF8)) return sr.ReadToEnd().Contains("\"user\":");
+            try { if (g.Item3.IsCompleted) { g.Item2.EndConnect(g.Item3); mo.Add(g.Item1 + ":" + port); } }
+            catch (SocketException) { }
+            g.Item2.Close();
         }
-        catch { return false; }
+        return mo.AsParallel().AsOrdered().WithDegreeOfParallelism(16).Select(x => new[] { x, Me("http://" + x) }).Where(x => x[1] != null)
+            .Select(x => new[] { x[0], TenMayChu(x[1]) }).ToList().GroupBy(x => x[1] == "" ? x[0] : x[1]).Select(g => g.First()).ToList();
     }
 
     // Tạo "Quản lý văn bản.lnk" trong thư mục dir. Trả về đường dẫn tệp đã tạo.
@@ -3853,9 +3875,10 @@ static class Launcher
                " --window-size=" + w + "," + h + " --window-position=" + x + "," + y;
     }
 
-    public static void Launch(string url)
+    // mo: mục của menu Khác mở sẵn sau khi đăng nhập (www\index.html, moTheoDiaChi)
+    public static void Launch(string url, string mo = null)
     {
-        url = url.TrimEnd('/') + "/?mang=" + MangMay.Internet();   // trang đọc để cảnh báo khi đính kèm tệp mật
+        url = url.TrimEnd('/') + "/?mang=" + MangMay.Internet() + (mo == null ? "" : "&mo=" + mo);   // mang: trang đọc để cảnh báo khi đính kèm tệp mật
         string browser = FindAppBrowser();
         if (browser != null) System.Diagnostics.Process.Start(browser, AppArgs(browser, url));
         else System.Diagnostics.Process.Start(url);   // không có trình duyệt Chromium: mở bằng trình duyệt mặc định
@@ -3894,8 +3917,78 @@ static class Launcher
         try { if (dirOverride == null && AutoStartEnabled()) SetAutoStart(true, port); } catch { }
     }
 
+    static void Mau(ConsoleColor mau, string chu) { Console.ForegroundColor = mau; Console.Write(chu); Console.ResetColor(); }
+
+    // Chờ một trong các phím cho trước (không phân biệt chữ hoa, chữ thường)
+    static char Phim(string cacPhim)
+    {
+        while (true)
+        {
+            char c = char.ToUpperInvariant(Console.ReadKey(true).KeyChar);
+            if (cacPhim.IndexOf(c) >= 0) { Console.WriteLine(c); return c; }
+        }
+    }
+
+    // Đếm ngược rồi trả về (cửa sổ đóng theo); phim: nhấn phím bất kỳ thì đóng ngay
+    static void DemNguoc(int giay, bool phim)
+    {
+        Console.WriteLine();
+        while (Console.KeyAvailable) Console.ReadKey(true);   // phím gõ thừa từ trước
+        for (int con = giay * 10; con > 0 && !(phim && Console.KeyAvailable); con--)
+        {
+            if (con % 10 == 0) Console.Write("\r  Cửa sổ tự đóng sau " + con / 10 + " giây" + (phim ? ", nhấn phím bất kỳ để đóng ngay.  " : ".  "));
+            Thread.Sleep(100);
+        }
+    }
+
+    // Hỏi địa chỉ tới khi kết nối được. addr: địa chỉ ghi sẵn trong lệnh (coi như lần nhập đầu), daLuu: địa chỉ dùng lần trước, tim: máy chủ tự tìm thấy.
+    // Trả về null khi người dùng chọn thoát hoặc nhập sai quá 10 lần
+    public static string HoiDiaChi(string addr, string daLuu, List<string[]> tim)
+    {
+        string macDinh = daLuu;
+        if (tim.Count > 0)
+        {
+            Console.WriteLine("  Đã tìm thấy máy chủ trong mạng:");
+            for (int i = 0; i < tim.Count; i++) { Console.Write("    " + (i + 1) + ". "); Mau(ConsoleColor.Cyan, tim[i][0]); Console.WriteLine("   " + tim[i][1]); }
+            // máy chủ dùng lần trước (ghi theo IP hoặc theo tên máy) vẫn còn thì giữ, không thì lấy máy đầu tiên
+            if (!tim.Any(x => NormalizeUrl(x[0]) == daLuu || NormalizeUrl(x[1]).Equals(daLuu, StringComparison.OrdinalIgnoreCase))) macDinh = tim[0][0];
+        }
+        for (int sai = 1; ; sai++)
+        {
+            while (string.IsNullOrWhiteSpace(addr))
+            {
+                Console.Write("  Địa chỉ máy chủ" + (tim.Count > 1 ? " hoặc số thứ tự" : "") + (macDinh == null ? "" : " [Enter = " + macDinh + "]") + ": ");
+                addr = Console.ReadLine();
+                if (addr == null) return null;   // không còn chỗ để gõ
+                int so;
+                if (addr.Trim() == "") addr = macDinh;
+                else if (int.TryParse(addr, out so) && so > 0 && so <= tim.Count) addr = tim[so - 1][0];
+            }
+            string url = NormalizeUrl(addr); addr = null;
+            Console.WriteLine("  Đang kết nối tới " + url + " ...");
+            if (TestServer(url)) return url;
+            Console.WriteLine();
+            if (sai > 10)
+            {
+                Mau(ConsoleColor.Red, "  Bạn đã nhập sai địa chỉ máy chủ quá 10 lần, hãy liên hệ với người quản trị\r\n  hệ thống LAN của cơ quan/đơn vị bạn để hỗ trợ truy cập mạng LAN nội bộ.");
+                Console.WriteLine();
+                DemNguoc(30, false);
+                return null;
+            }
+            Mau(ConsoleColor.Red, "  CẢNH BÁO: sai địa chỉ máy chủ, hoặc máy chủ đang tắt (lần " + sai + ").");
+            Console.WriteLine();
+            Console.WriteLine("  Phím 1: nhập lại địa chỉ máy chủ");
+            Console.WriteLine("  Phím 2: thoát");
+            Console.Write("  Chọn 1 hoặc 2: ");
+            if (Phim("12") == '1') continue;
+            Console.Write("  Bạn có muốn thoát? (Yes/No) Nhập Y để thoát, N để tiếp tục nhập địa chỉ máy chủ: ");
+            if (Phim("YN") == 'Y') return null;
+        }
+    }
+
     // Máy trạm: "Quản lý văn bản đến.exe" [may-tram] [địa-chỉ] [--thu-muc=thư mục đặt biểu tượng] [--khong-mo]
-    public static void Setup(string[] args)
+    // quiet (--khong-giao-dien): không hỏi gì, máy chủ đang tắt vẫn tạo biểu tượng (cài hàng loạt bằng lệnh)
+    public static void Setup(string[] args, bool quiet)
     {
         string addr = null, dirOverride = null; bool noLaunch = false;
         foreach (var a in args)
@@ -3903,7 +3996,7 @@ static class Launcher
             if (a == "may-tram") continue;
             if (a.StartsWith("--thu-muc=")) dirOverride = a.Substring(10);
             else if (a == "--khong-mo") noLaunch = true;
-            else if (addr == null) addr = a;
+            else if (addr == null && !a.StartsWith("--")) addr = a;
         }
         string cfg = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dia-chi-may-chu.txt");
         string saved = null;
@@ -3912,21 +4005,26 @@ static class Launcher
         Console.WriteLine();
         Console.WriteLine("  CÀI ĐẶT \"" + AppName.ToUpper() + "\" TRÊN MÁY TRẠM (mở trong cửa sổ riêng)");
         Console.WriteLine("  ------------------------------------------------------------");
-        if (addr == null)
+        string url = NormalizeUrl(addr ?? saved);
+        if (!quiet)
         {
-            Console.WriteLine("  Nhập địa chỉ máy chủ, đúng như dòng \"Máy khác trong mạng\" ở máy chủ");
-            Console.WriteLine("  (trên máy chủ: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký).");
-            Console.WriteLine("  Ví dụ: 192.168.1.10:8080");
-            string def = saved ?? "localhost:8080";
-            Console.Write("  Địa chỉ máy chủ [Enter = " + def + "]: ");
-            string s = Console.ReadLine();
-            addr = string.IsNullOrWhiteSpace(s) ? def : s;
+            var tim = new List<string[]>();
+            if (addr == null)
+            {
+                Console.WriteLine("  Đang tìm máy chủ trong mạng nội bộ, chờ vài giây ...");
+                tim = TimMayChu(App.IpMay(), 8080);
+                if (tim.Count == 0)
+                {
+                    Console.WriteLine("  Không tự tìm thấy máy chủ: máy chủ đang tắt, dùng cổng khác 8080, ở dải mạng khác hoặc bị tường lửa chặn.");
+                    Console.WriteLine("  Hãy nhập địa chỉ, đúng như dòng \"Máy khác trong mạng\" ở máy chủ");
+                    Console.WriteLine("  (trên máy chủ: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký).");
+                    Console.WriteLine("  Ví dụ: 192.168.1.10:8080");
+                }
+            }
+            url = HoiDiaChi(addr, saved, tim);
+            if (url == null) return;
         }
-        string url = NormalizeUrl(addr);
-        try { File.WriteAllText(cfg, url + "\r\n"); } catch { }
-        Console.WriteLine("  Địa chỉ: " + url);
-
-        if (TestServer(url))
+        if (!quiet || TestServer(url))
         {
             Console.WriteLine("  Đã kết nối được tới máy chủ.");
             // Nhập bằng IP: nếu gọi được máy chủ bằng TÊN MÁY thì dùng tên (máy chủ đổi IP vẫn vào được)
@@ -3934,15 +4032,11 @@ static class Launcher
             if (theoTen != null)
             {
                 url = theoTen;
-                try { File.WriteAllText(cfg, url + "\r\n"); } catch { }
                 Console.WriteLine("  Dùng địa chỉ theo tên máy chủ: " + url + " (máy chủ đổi IP vẫn vào được).");
             }
         }
-        else
-        {
-            Console.WriteLine("  CẢNH BÁO: chưa kết nối được tới máy chủ (máy chủ chưa bật, sai địa chỉ hoặc bị tường lửa chặn).");
-            Console.WriteLine("  Biểu tượng vẫn được tạo; khi máy chủ bật là dùng được. Sai địa chỉ thì chạy lại \"Quản lý văn bản đến.exe\" để sửa.");
-        }
+        else Console.WriteLine("  CẢNH BÁO: chưa kết nối được tới máy chủ " + url + ". Biểu tượng vẫn được tạo; khi máy chủ bật là dùng được.");
+        try { File.WriteAllText(cfg, url + "\r\n"); } catch { }
 
         foreach (var f in MakeShortcuts(dirOverride != null ? new[] { dirOverride } : DefaultDirs(), url))
             Console.WriteLine("  Đã tạo biểu tượng: " + f);
@@ -3957,6 +4051,7 @@ static class Launcher
         Console.WriteLine("  Ghim lên thanh tác vụ: mở phần mềm, chuột phải biểu tượng dưới thanh tác vụ > \"Ghim vào thanh tác vụ\".");
         Console.WriteLine("  Đổi địa chỉ máy chủ: chạy lại \"Quản lý văn bản đến.exe\" trên máy này.");
         if (!noLaunch && dirOverride == null) Launch(url);
+        if (!quiet) DemNguoc(15, true);
     }
 }
 
@@ -4554,8 +4649,13 @@ static class Tray
         foreach (Match p in Regex.Matches(m.Groups[2].Value, "<dt[^>]*>(.*?)</dt>\\s*<dd[^>]*>(.*?)</dd>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
         {
             Func<string, string> plain = s => Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(s, "<[^>]+>", "")), "\\s+", " ").Trim();
-            var href = Regex.Match(p.Groups[2].Value, "href\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
-            rows.Add(new[] { plain(p.Groups[1].Value), plain(p.Groups[2].Value), href.Success ? WebUtility.HtmlDecode(href.Groups[1].Value) : null });
+            string nhan = plain(p.Groups[1].Value);
+            foreach (string dong in Regex.Split(p.Groups[2].Value, "<br[^>]*>", RegexOptions.IgnoreCase))   // mỗi dòng một liên kết; dòng thứ hai trở đi không lặp lại nhãn
+            {
+                var href = Regex.Match(dong, "href\\s*=\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+                rows.Add(new[] { nhan, plain(dong), href.Success ? WebUtility.HtmlDecode(href.Groups[1].Value) : null });
+                nhan = "";
+            }
         }
         return rows;
     }
@@ -4587,30 +4687,37 @@ static class Tray
         foreach (var r in rows)
         {
             string rowIco = r[2] == null ? "user" : r[2].StartsWith("tel:") ? "phone" : r[2].StartsWith("mailto:") ? "mail" : "app-window";
-            IcoBox(f, rowIco, 20, y + 1, 20);
-            var k = new System.Windows.Forms.Label(); k.Text = r[0] + ":"; k.ForeColor = System.Drawing.Color.FromArgb(107, 114, 128);
-            k.SetBounds(kx, y, lw, 24); f.Controls.Add(k);
+            if (r[0] == "") y -= 9;   // các dòng cùng một nhãn (ba trang web) đứng sát nhau hơn
+            else
+            {
+                IcoBox(f, rowIco, 20, y + 1, 20);
+                var k = new System.Windows.Forms.Label(); k.Text = r[0] + ":"; k.ForeColor = System.Drawing.Color.FromArgb(107, 114, 128);
+                k.SetBounds(kx, y, lw, 24); f.Controls.Add(k);
+            }
             System.Windows.Forms.Label v;
             if (r[2] != null && (r[2].StartsWith("mailto:") || r[2].StartsWith("tel:") || r[2].StartsWith("http")))
             {
                 var ll = new System.Windows.Forms.LinkLabel(); ll.LinkColor = xanh; ll.ActiveLinkColor = xanh;
-                ll.LinkBehavior = System.Windows.Forms.LinkBehavior.HoverUnderline;
+                ll.LinkBehavior = System.Windows.Forms.LinkBehavior.NeverUnderline;
                 string target = r[2];
                 ll.LinkClicked += (s, e) => { try { System.Diagnostics.Process.Start(target); } catch { System.Windows.Forms.Clipboard.SetText(target.Substring(target.IndexOf(':') + 1)); System.Windows.Forms.MessageBox.Show(f, "Đã sao chép: " + target.Substring(target.IndexOf(':') + 1), "Liên hệ hỗ trợ"); } };
                 v = ll;
             }
             else v = new System.Windows.Forms.Label();
-            v.Text = r[1]; v.Font = bold; v.SetBounds(kx + lw, y, vw, 24); f.Controls.Add(v);
+            v.Text = r[1]; v.Font = bold; v.SetBounds(kx + lw, y, vw, 21); f.Controls.Add(v);
             y += 30;
         }
         var note = new System.Windows.Forms.Label();
-        note.Text = "Thông tin lấy từ mục \"" + heading + "\" trong trang Liên hệ.";
+        note.Text = "Phiên bản hiện tại đang sử dụng là:";
         note.Font = new System.Drawing.Font("Segoe UI", 9f); note.ForeColor = System.Drawing.Color.FromArgb(107, 114, 128);
-        int cw = Math.Max(kx + lw + vw + 20, TextW(note.Text, note.Font) + 52);
-        cw = Math.Max(cw, 360);
-        note.SetBounds(20, y + 6, cw - 40, 20); f.Controls.Add(note);
+        var ban = new System.Windows.Forms.Label(); ban.Text = App.PhienBan; ban.Font = new System.Drawing.Font(note.Font, System.Drawing.FontStyle.Bold);
+        int nw = TextW(note.Text, note.Font) + 8, bw = TextW(ban.Text, ban.Font) + 12;
+        int cw = Math.Max(Math.Max(kx + lw + vw, 20 + nw + bw) + 20, 360);
+        int nx = (cw - nw - bw + 12) / 2;   // căn giữa cả dòng (12: phần chừa bên phải số phiên bản)
+        note.SetBounds(nx, y + 6, nw, 20); f.Controls.Add(note);
+        ban.SetBounds(nx + nw, y + 6, bw, 20); f.Controls.Add(ban);
         var ok = new System.Windows.Forms.Button(); ok.Text = "Đóng"; ok.DialogResult = System.Windows.Forms.DialogResult.OK;
-        ok.SetBounds(cw - 20 - 96, y + 36, 96, 32); BtnIco(ok, "close"); f.Controls.Add(ok);
+        ok.SetBounds((cw - 96) / 2, y + 36, 96, 32); BtnIco(ok, "close"); f.Controls.Add(ok);
         f.AcceptButton = ok; f.CancelButton = ok;
         f.ClientSize = new System.Drawing.Size(cw, y + 36 + 32 + 16);
         ok.Click += (s, e) => f.Close();
@@ -4661,6 +4768,8 @@ static class Tray
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add("Mở cổng " + port + " trên tường lửa", ico("server"), (s, e) => MoCongTuongLua(port));
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        // Khay không đăng nhập nên không báo gì về bản mới ở đây: trang web hỏi tài khoản rồi chỉ cho quản trị viên xem
+        menu.Items.Add("Cập nhật phần mềm", ico("refresh"), (s, e) => Launcher.Launch(url, "capnhat"));
         menu.Items.Add("Liên hệ hỗ trợ", ico("headset"), (s, e) => ShowSupport());
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         bool dangHoiTat = false;   // hộp hỏi đang mở mà bấm lần nữa: không mở thêm hộp

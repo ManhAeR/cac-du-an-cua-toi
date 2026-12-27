@@ -77,11 +77,11 @@
   .filters{gap:6px}
   .flt-btns{display:inline-flex;gap:6px;white-space:nowrap}   /* Xóa lọc + Tải lại luôn cùng một hàng */
   /* "Việc của tôi": đóng khung giống các ô lọc */
-  .flt-chk{display:inline-flex;align-items:center;align-self:stretch;gap:6px;padding:0 9px;background:var(--input);border:1px solid var(--line);border-radius:var(--radius);color:var(--text);white-space:nowrap;cursor:pointer}
+  .flt-chk{display:inline-flex;align-items:center;align-self:stretch;min-height:var(--cao-o);gap:6px;padding:0 9px;background:var(--input);border:1px solid var(--line);border-radius:var(--radius);color:var(--text);white-space:nowrap;cursor:pointer}
   .flt-chk input{margin:0}
   /* "Từ", "Đến": chữ và ô ngày chung một khung; ô ngày bỏ viền riêng */
   .flt-dt{padding:0 0 0 9px;gap:2px;cursor:default}
-  .flt-dt .dp-text{border:none;background:transparent;padding-left:4px}
+  .flt-dt .dp-text{border:none;background:transparent;padding-left:4px;min-height:0}
   .flt-dt .dp-text:focus{outline:none}
   .flt-dt:focus-within{outline:2px solid var(--pri-line);border-color:var(--pri)}
   .flt-dt:has(.dp.bad){border-color:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.15)}
@@ -100,7 +100,7 @@
     .filters .flt-dt .dp .dp-text{width:9.2em;padding-left:4px}   /* hẹp hơn chút để thanh tìm kiếm gọn trong 2 hàng */
   }
   /* Thanh tìm kiếm (mọi cỡ cửa sổ): chữ nhỏ hơn 1 cỡ (14px -> 13px); mỗi ô vừa sát chữ trong ô, chỗ thừa/thiếu dồn vào ô tìm kiếm */
-  .filters{font-size:.93em}
+  .filters{font-size:.93em;--cao-o:max(36px,calc(var(--fs,15px)*.93*1.45 + 16px))}   /* chữ nhỏ hơn nên nút thấp hơn: ô lọc theo cùng */
   .filters :is(input,button,select){font-size:inherit}
   .flt-chk{justify-content:center}
   .flt-btns > button{flex:1}
@@ -227,8 +227,6 @@
   .detail .vf dt, #frm .grid > label, #frm .grid > .lbl, #bcRow > label{font-size:calc(var(--fs,15px)*0.929)}
   .detail .vf dd, #frm .grid input, #frm .grid select, #frm .grid textarea,
   #frm .grid .picker-box, #frm .grid .picker-list, #frm .grid .files, #frm .grid .filepick button{font-size:calc(var(--fs,15px)*1)}
-  /* Ô nhiều dòng tự giãn theo nội dung và co về số dòng ban đầu khi xóa bớt (xem autoGrow). */
-  #frm .grid > label > textarea{resize:none;overflow-y:hidden}
   .files a{display:inline-block;margin:2px 8px 2px 0}
   /* Tệp đính kèm trong Chi tiết văn bản: tên + kích thước + thời gian, bên dưới là nút */
   .detail .att{white-space:normal;padding:6px 0;border-top:1px dashed var(--line)}
@@ -383,7 +381,7 @@
   .yk-xoa{margin-left:auto;padding:2px 6px;border:none;background:none}
   .yk-nd{white-space:pre-wrap;margin-top:2px;overflow-wrap:anywhere}
   .yk-form{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
-  .yk-form textarea{flex:1;resize:vertical;min-height:38px}
+  .yk-form textarea{flex:1;min-width:0}
   .ls{font-size:calc(var(--fs,15px)*0.929);padding:4px 0;border-top:1px dashed var(--line);overflow:hidden;text-overflow:ellipsis}
   .ls:first-child{border-top:none}
   .ls-t{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px}
@@ -440,7 +438,7 @@
   /* Ô tìm & chọn người xử lý */
   .grid .lbl{display:flex;flex-direction:column;gap:4px;font-size:.93em;color:var(--muted)}
   .picker{position:relative;font-size:1rem;color:var(--text)}
-  .picker-box{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid var(--line);border-radius:var(--radius);padding:3px 6px;background:var(--input);min-height:36px;cursor:text;font-size:var(--fs)}
+  .picker-box{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid var(--line);border-radius:var(--radius);padding:3px 6px;background:var(--input);cursor:text;font-size:var(--fs)}
   .picker-box:focus-within{outline:2px solid var(--pri-line);border-color:var(--pri)}
   .picker-box.disabled{background:var(--disabled);cursor:default}
   /* Văn bản chưa giao Đơn vị/người xử lý (chuaGiao): viền đỏ bo tròn quanh ô ở chi tiết và khi sửa; có người xử lý thì hết */
@@ -649,7 +647,7 @@
         </div>
         <label class="two"><span class="req">Cơ quan ban hành:</span><input placeholder="Ví dụ: MNT Hải Phòng" name="coQuan" list="dsCoQuan" required></label>
         <label>Người ký:<input placeholder="Ví dụ: Nguyễn Mạnh" name="nguoiKy"></label>
-        <label class="full"><span class="req">Trích yếu:</span><textarea placeholder="Ví dụ: Báo cáo về việc thực hiện nhiệm vụ…" name="trichYeu" rows="3" required></textarea></label>
+        <label class="full"><span class="req">Trích yếu:</span><textarea placeholder="Ví dụ: Báo cáo về việc thực hiện nhiệm vụ…" name="trichYeu" rows="1" required></textarea></label>
         <label>Độ mật:<select name="doMat"><option>Thường</option><option>Mật</option><option>Tối mật</option><option>Tuyệt mật</option></select><small id="matNote" hidden>Không đính kèm tệp có nội dung bí mật nhà nước nếu máy có kết nối Internet. Phần mềm sẽ hỏi lại trước khi lưu tệp.</small></label>
         <label>Độ khẩn:<select name="doKhan"><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select></label>
         <label>Số tờ/số bản:<input name="soTo" placeholder="Ví dụ: 2 tờ, 1 bản"></label>
@@ -665,13 +663,13 @@
           <input type="hidden" name="nguoiXL">
         </div>
         <label>Hạn xử lý:<input name="hanXL" type="date"></label>
-        <label class="full">Ý kiến chỉ đạo/phân công:<textarea placeholder="Ví dụ: Giao bộ phận tham mưu chủ trì, thực hiện xong trước ngày 20/12/2026" name="yKien" rows="2"></textarea></label>
+        <label class="full">Ý kiến chỉ đạo/phân công:<textarea placeholder="Ví dụ: Giao bộ phận tham mưu chủ trì, thực hiện xong trước ngày 20/12/2026" name="yKien" rows="1"></textarea></label>
         <label>Trạng thái:<select name="trangThai"><option>Chờ xử lý</option><option>Đang xử lý</option><option>Đã xử lý</option><option>Lưu hồ sơ</option></select></label>
         <label id="lblNgayXong">Ngày hoàn thành:<input name="ngayXong" type="date"></label>
-        <label>Kết quả xử lý:<textarea placeholder="Ví dụ: Đã tham mưu Công văn số 11/CV-MNT ngày 18/12/2026" name="ketQua" rows="2"></textarea></label>
+        <label>Kết quả xử lý:<textarea placeholder="Ví dụ: Đã tham mưu Công văn số 11/CV-MNT ngày 18/12/2026" name="ketQua" rows="1"></textarea></label>
         <label>Số, ký hiệu văn bản trả lời:<input placeholder="Ví dụ: 11/CV-MNT ngày 18/12/2026" name="soTraLoi" maxlength="200"></label>
         <label>Lưu hồ sơ số:<input placeholder="Chọn trong danh mục hoặc gõ, ví dụ: 15/HSL-2026" name="hoSo" list="dsHoSo" autocomplete="off"></label>
-        <label>Ghi chú:<textarea placeholder="Ví dụ: Bản chính lưu tại Văn thư" name="ghiChu" rows="2"></textarea></label>
+        <label>Ghi chú:<textarea placeholder="Ví dụ: Bản chính lưu tại Văn thư" name="ghiChu" rows="1"></textarea></label>
         <label class="full">Tệp đính kèm (bản scan, tối đa 100 MB/tệp):
           <span class="filepick"><button type="button" onclick="document.getElementById('frmFiles').click()"><img class="ico" src="/assets/icons/paperclip.svg" alt="">Chọn tệp đính kèm…</button> <span class="muted">có thể chọn nhiều tệp cùng lúc.</span></span>
           <input type="file" id="frmFiles" multiple hidden>
@@ -741,7 +739,7 @@
     <div class="dlg-b stack">
       <p class="muted" id="ghCu" style="margin:0"></p>
       <label><span class="req">Hạn xử lý mới</span><input name="han" type="date" required placeholder="Ví dụ: 30/12/2026"></label>
-      <label><span id="ghLyDo">Lý do gia hạn</span><textarea name="lyDo" rows="3" maxlength="500" placeholder="Ví dụ: Chờ ý kiến chỉ đạo của lãnh đạo"></textarea></label>
+      <label><span id="ghLyDo">Lý do gia hạn</span><textarea name="lyDo" rows="1" maxlength="500" placeholder="Ví dụ: Chờ ý kiến chỉ đạo của lãnh đạo"></textarea></label>
     </div>
     <div class="dlg-f"><button type="button" data-close>Hủy</button><button class="pri" id="ghLuu">Lưu gia hạn</button></div>
   </form>
@@ -1311,7 +1309,7 @@ async function enter(user){
   await reload();
   moTheoDiaChi();
   canhBaoSaoLuu();
-  baoBanMoi();
+  kiemBanMoi();
   await nhacHan();
   nhacCapNhat();
 }
@@ -1349,6 +1347,14 @@ async function baoBanMoi(){
     if (v === 'sau') { sessionStorage.setItem('cnDeSau', khoa); box.hidden = true; }   // hiện lại ở lần mở phần mềm sau
     if (v === 'cai') caiBanMoi();
   };
+}
+// Quản trị viên vừa đăng nhập: hỏi luôn nơi tải xem có bản mới không (trừ khi đã tắt tự kiểm tra, hoặc máy chủ vừa kiểm tra trong 1 giờ)
+async function kiemBanMoi(){
+  if (me?.role === 'admin') try {
+    const t = await api('GET', '/api/cap-nhat');
+    if (t.tuKiem && !(t.lucKiem && Math.abs(Date.now() - new Date(t.lucKiem.replace(' ', 'T'))) < 3600000)) await api('POST', '/api/cap-nhat/kiem-tra');
+  } catch {}
+  await baoBanMoi();
 }
 setInterval(() => { if (me && !document.hidden) baoBanMoi(); }, 60000);
 const cnTrangThai = t => t.moi ? ['Có phiên bản mới ' + t.moi.phienBan, 'bk-warn'] : t.loiKiem ? ['Không kiểm tra được', 'bk-bad'] : t.lucKiem ? ['Đang dùng bản mới nhất', 'bk-ok'] : ['', ''];
@@ -1652,16 +1658,9 @@ async function openForm(id){
   renderFileList();
   frmGoc = chupForm();
   $('#dlgForm').showModal();
-  frm.querySelectorAll('textarea').forEach(autoGrow);   // sau khi hiện hộp thoại mới đo được chiều cao nội dung
+  frm.querySelectorAll('textarea').forEach(VbdTheme.gianO);   // sau khi hiện hộp thoại mới đo được chiều cao nội dung
   if (editing && me.role === 'lanhdao' && choYK(editing)) frm.elements.yKien.focus();
 }
-// Ô nhiều dòng (Trích yếu, Ý kiến chỉ đạo, Kết quả xử lý, Ghi chú): cao theo nội dung, tối thiểu bằng số dòng (rows) ban đầu.
-function autoGrow(t){
-  t.style.height = 'auto';                      // trở về chiều cao theo rows để đo lại (nhờ đó co lại được khi xóa)
-  const cs = getComputedStyle(t);
-  t.style.height = (t.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)) + 'px';
-}
-frm.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') autoGrow(e.target); });
 // "Ngày hoàn thành" chỉ hiện khi trạng thái là Đã xử lý / Lưu hồ sơ.
 // Khi vừa chuyển sang trạng thái đó mà chưa có ngày thì tự điền ngày hôm nay; chuyển về chưa xong thì xóa ngày.
 function syncNgayXong(fill = true){
@@ -1993,7 +1992,7 @@ async function openView(id){
           `<div class="vf"><dt>${iconLbl(lb)}${lb}:</dt><dd>${esc(r[kb]) || '—'}${r[NHAC[kb][0]] ? `<br><small class="muted">Nhắc nộp: ${chuNhac(kb, r[NHAC[kb][0]])}</small>` : ''}</dd></div>`).join('')}</div>` : '');
   }).join('')
   + `<div class="full yk-box"><h4>${iconHtml('forum', '#0d9488')}Ý kiến trao đổi</h4><div id="ykList" class="muted">Đang tải…</div>`
-  + `<div class="yk-form"><textarea id="ykText" rows="2" maxlength="2000" placeholder="Nhập ý kiến, tiến độ xử lý… (Ctrl+Enter để gửi)"></textarea><button type="button" id="ykGui" class="pri">${iconHtml('send')}Gửi ý kiến</button></div></div>`
+  + `<div class="yk-form"><textarea id="ykText" rows="1" maxlength="2000" placeholder="Nhập ý kiến, tiến độ xử lý… (Ctrl+Enter để gửi)"></textarea><button type="button" id="ykGui" class="pri">${iconHtml('send')}Gửi ý kiến</button></div></div>`
   + `<details class="full ls-box" id="lsBox"><summary>${iconHtml('history', '#0d9488')}Lịch sử thay đổi</summary><div id="lsList" class="muted">Đang tải…</div></details>`
   // Người vào sổ / Chỉnh sửa gần nhất: dòng cuối, dưới Lịch sử thay đổi
   + `<div class="full muted" style="font-size:calc(var(--fs,15px)*1);text-align:center;margin-top:10px"><span style="display:inline-block">Người vào sổ: ${esc(r.taoBoiTen || r.taoBoi)} lúc ${esc(fmtStamp(r.taoLuc))}.</span>${r.capNhat ? ` <span style="display:inline-block">Chỉnh sửa gần nhất bởi: ${esc(r.capNhatBoiTen || r.capNhatBoi)} lúc ${esc(fmtStamp(r.capNhat))}.</span>` : ''}</div>`;
@@ -2086,7 +2085,7 @@ function moGiaHan(r, tuChoi){
     }
     $('#dlgGH').close(); toast(tuChoi ? 'Đã trả lời: không đồng ý gia hạn.' : xin ? 'Đã gửi đề nghị gia hạn, chờ duyệt.' : `Đã gia hạn xử lý đến ${fmt(han)}.`); reload(); openView(r.id);
   };
-  $('#dlgGH').showModal(); (tuChoi ? f.lyDo : f.han).focus();
+  $('#dlgGH').showModal(); VbdTheme.gianO(f.lyDo); (tuChoi ? f.lyDo : f.han).focus();
 }
 // ganXemThem: dòng nào trong chi tiết / lịch sử bị cắt "…" thì thêm nút "Xem thêm" ngay dưới (bấm lại: "Thu gọn"); hết bị cắt thì bỏ nút
 function ganXemThem(root){
@@ -2780,6 +2779,7 @@ function ganYKien(id){
   // Ý kiến đang gõ dở: giữ theo tài khoản + văn bản (đóng, mở văn bản khác rồi quay lại vẫn còn); đóng cửa sổ phần mềm thì mất
   const oGo = $('#ykText'), khoa = `qlvb-yk:${me.username}:${id}`;
   try { oGo.value = sessionStorage.getItem(khoa) || ''; } catch {}
+  VbdTheme.gianO(oGo);
   oGo.oninput = () => { try { oGo.value ? sessionStorage.setItem(khoa, oGo.value) : sessionStorage.removeItem(khoa); } catch {} };
   const ykMoi = ds => { veYKien(ds, oYk); lsDaTai = false; hop.ontoggle(); };   // lịch sử đang mở thì tải lại luôn
   api('GET', `/api/docs/${id}/y-kien`).then(ds => veYKien(ds, oYk)).catch(e => { oYk.textContent = e.message; });
@@ -2787,7 +2787,7 @@ function ganYKien(id){
     const nd = oGo.value.trim();
     if (!nd) return oGo.focus();
     if (nut.disabled) return; nut.disabled = true;
-    try { ykMoi(await api('POST', `/api/docs/${id}/y-kien`, { noiDung: nd })); oGo.value = ''; oGo.oninput(); }
+    try { ykMoi(await api('POST', `/api/docs/${id}/y-kien`, { noiDung: nd })); oGo.value = ''; oGo.oninput(); VbdTheme.gianO(oGo); }
     catch (e) { toast(e.message, true); }
     finally { nut.disabled = false; }
   };
@@ -3420,7 +3420,7 @@ async function chayMenu(m){
 }
 // Trang Giới thiệu / Liên hệ chuyển về đây kèm ?mo=<mục> (menu Khác, nút Vào sổ văn bản): mở đúng chức năng sau khi đăng nhập.
 // Chỉ mở mục tài khoản này được thấy trong menu (máy chủ vẫn kiểm tra quyền); bỏ ?mo khỏi địa chỉ để tải lại trang không mở lần nữa.
-function moTheoDiaChi(){
+async function moTheoDiaChi(){
   const xem = new URLSearchParams(location.search).get('xem');   // chuông thông báo (khung ngoài) mở một văn bản
   if (xem) { history.replaceState(null, '', location.pathname); return openView(+xem); }
   const m = new URLSearchParams(location.search).get('mo');
@@ -3428,7 +3428,11 @@ function moTheoDiaChi(){
   history.replaceState(null, '', location.pathname);
   if (m === 'them') { if (!$('#btnAdd').hidden) openForm(); return; }
   const muc = VbdTheme.menuKhac.find(x => x[0] === m && m !== '#');
-  if (muc && m !== 'logout' && VbdTheme.duocThay(muc, me.role)) chayMenu(m);
+  const duoc = muc && m !== 'logout' && VbdTheme.duocThay(muc, me.role);
+  if (duoc) await chayMenu(m);
+  if (m !== 'capnhat') return;   // "Cập nhật phần mềm" ở khay của máy chủ: ai bấm cũng tới đây
+  if (!duoc) toast('Chỉ quản trị viên được cập nhật phần mềm.', true);
+  else if ($('#dlgCapNhat').open) $('#cnKiem').click();
 }
 
 /* ---------- Sự kiện chung ---------- */

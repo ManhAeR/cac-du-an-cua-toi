@@ -107,6 +107,11 @@ button.pri,.btn.pri{background:var(--pri);color:var(--on-pri);border-color:var(-
 button.pri:hover,.btn.pri:hover{background:var(--pri2)}
 button.danger{color:var(--bad)}
 input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:var(--radius);padding:7px 9px;background:var(--input);color:var(--text)}
+/* Mọi ô nhập cao bằng nút (1 dòng chữ + lề 7px + viền; biểu tượng 20px trong nút nên thấp nhất 36px), theo cỡ chữ đang chọn; ô nhiều dòng giãn thêm khi gõ quá một dòng (theme.js, gianO) */
+:root{--cao-o:max(36px,calc(var(--fs,15px)*1.45 + 16px))}
+:is(input:not([type=checkbox],[type=radio],[type=color],[type=file],.picker-input),select,textarea,.isel-btn,.picker-box){min-height:var(--cao-o)}
+textarea{resize:none;overflow-y:hidden}
+::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--pri-line);border-color:var(--pri)}
 input:disabled,select:disabled,textarea:disabled{background:var(--disabled);color:var(--muted)}
 

@@ -1,4 +1,10 @@
-﻿1.0.8 - 27/12/2026
+﻿1.0.9 - 27/12/2026
+- Tự cập nhật: có bản mới thì phần mềm tự tải, tự cài rồi mở lại, không cần bấm
+- Đổi tên phần mềm thành "Nhắc thời gian"; tiêu đề các cửa sổ ghi kèm số phiên bản
+- Menu khay: "Đặt thời gian nghỉ" đổi thành "Mở ứng dụng"
+- Sửa tên hai ngày lễ: Ngày Thương binh liệt sĩ, Ngày Quốc khánh nước CHXHCN Việt Nam
+
+1.0.8 - 27/12/2026
 - Thoát phần mềm thì biểu tượng dưới khay được xóa ngay, kể cả khi phần mềm gặp lỗi
 - Trên Windows 10, mỗi lần mở và thoát sẽ dọn luôn biểu tượng cũ còn nằm lại dưới khay
 

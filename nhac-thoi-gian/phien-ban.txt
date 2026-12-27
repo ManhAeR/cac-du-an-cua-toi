@@ -1,4 +1,8 @@
-﻿1.0.9 - 27/12/2026
+﻿1.1.0 - 28/12/2026
+- Thêm nhắc trước 15 phút và 5 phút, chạy như mốc 60 và 30 phút; bật tắt riêng từng mốc ở "Mở ứng dụng"
+- Máy đang bật cả 60 và 30 phút thì tự có thêm hai mốc mới, máy đã tắt bớt thì giữ nguyên
+
+1.0.9 - 27/12/2026
 - Tự cập nhật: có bản mới thì phần mềm tự tải, tự cài rồi mở lại, không cần bấm
 - Đổi tên phần mềm thành "Nhắc thời gian"; tiêu đề các cửa sổ ghi kèm số phiên bản
 - Menu khay: "Đặt thời gian nghỉ" đổi thành "Mở ứng dụng"

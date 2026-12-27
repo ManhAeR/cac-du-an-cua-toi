@@ -240,7 +240,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .edit-btn{padding:4px 10px;font-size:.88em}
 .cards .card p{margin:0;color:var(--muted)}
 .icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:var(--radius-lg);background:var(--pri-soft);color:var(--pri-ink);font-size:1.3em;margin-bottom:10px}
-/* Icon bộ "with icons Dock" (assets/icons/*.svg, giấy phép MIT): ô vuông màu, cao theo cỡ chữ */
+/* Icon Material Symbols của Google (assets/icons/*.svg, giấy phép Apache 2.0 – xem icons/LICENSE.txt): ô vuông màu, cao theo cỡ chữ */
 .icon img{width:26px;height:26px}
 /* Khoảng cách icon – chữ bằng đúng 1 dấu cách (.25em ≈ bề rộng dấu cách của Roboto) */
 /* Icon cỡ cố định 20px (bội số 4px): ở mọi mức thu phóng màn hình 100/125/150% đều ra số điểm ảnh nguyên -> không nhòe */

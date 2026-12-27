@@ -1,7 +1,28 @@
 /* Tạo mã QR (ISO/IEC 18004) ngay trong trình duyệt, không cần Internet / thư viện ngoài.
    Chỉ hỗ trợ đúng việc phần mềm cần: chế độ byte (UTF-8), mức sửa lỗi M, phiên bản 1–10 (tối đa 213 byte).
    Dùng: const q = taoQR('chuỗi'); q.size (số ô mỗi cạnh), q.o[y][x] = true là ô đen.
-   Kiểm tra: node cong-cu/kiem-thu/kiem-tra-qr.js */
+   Kiểm tra: node cong-cu/kiem-thu/kiem-tra-qr.js
+
+   Phần tạo mã QR viết lại, rút gọn từ QR Code generator library của Project Nayuki. Giữ nguyên thông báo dưới đây (điều kiện của giấy phép MIT):
+
+   Copyright (c) Project Nayuki. (MIT License)
+   https://www.nayuki.io/page/qr-code-generator-library
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of
+   this software and associated documentation files (the "Software"), to deal in
+   the Software without restriction, including without limitation the rights to
+   use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+   the Software, and to permit persons to whom the Software is furnished to do so,
+   subject to the following conditions:
+   - The above copyright notice and this permission notice shall be included in
+     all copies or substantial portions of the Software.
+   - The Software is provided "as is", without warranty of any kind, express or
+     implied, including but not limited to the warranties of merchantability,
+     fitness for a particular purpose and noninfringement. In no event shall the
+     authors or copyright holders be liable for any claim, damages or other
+     liability, whether in an action of contract, tort or otherwise, arising from,
+     out of or in connection with the Software or the use or other dealings in the
+     Software. */
 (function (goc) {
   // Mức M, theo phiên bản: [số mã sửa lỗi mỗi khối, [số khối, số mã dữ liệu mỗi khối], ...]
   const KHOI_M = [null, [10, [1, 16]], [16, [1, 28]], [26, [1, 44]], [18, [2, 32]], [24, [2, 43]],

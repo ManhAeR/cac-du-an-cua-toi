@@ -305,6 +305,24 @@ static class Test
         }
     }
 
+    static void ThuTenGoi(string[] ini, LichLam lich)
+    {
+        string duoi = " - Phiên bản " + CapNhat.PhienBan;
+        using (var c = new CuaSoDatGio(lich, new TrangThai(), null, false)) Bang("Nhắc thời gian" + duoi, c.Text, "tieu de cua so chinh");
+        using (var c = new CuaSoNgayNghi(NgayNghi.DocFile(ini), lich)) Bang("Ngày nghỉ lễ trong năm" + duoi, c.Text, "tieu de cua so ngay nghi");
+        using (var c = new CuaSoGioiThieu("", new[] { "1.0.9 - moi", "- a", "- b", "", "1.0.8 - cu", "- c" }))
+        {
+            Bang("Giới thiệu & Hướng dẫn" + duoi, c.Text, "tieu de cua so gioi thieu");
+            Bang("1.0.9 - moi|- a|- b", string.Join("|", c.Controls.OfType<TextBox>().Single().Lines), "lich su chi hien ban gan nhat");
+        }
+
+        // Máy đã cài còn tên cũ trong gio-lam.ini
+        string[] cu = { "Nghi=27/07/2027 ; Ngày Tổ quốc tri ân", "Nghi=02/09/2027-03/09/2027 ; Quốc khánh", "Nghi=20/10/2027 ; Quốc khánh cơ quan" };
+        const string moi = "Ngày Thương binh liệt sĩ|Ngày Quốc khánh nước CHXHCN Việt Nam";
+        Bang(moi + "|Quốc khánh cơ quan", string.Join("|", NgayNghi.DocFile(cu).Select(n => n.Ten)), "doi ten ngay le cu, giu ten tu dat");
+        Bang(moi, string.Join("|", NgayNghi.DocFile(ini).Where(n => n.Tu.Month == 7 || n.Tu.Month == 9).Select(n => n.Ten)), "ten ngay le dung san");
+    }
+
     // Màn hình thấp hoặc hẹp thì cả cửa sổ thu nhỏ theo, không mất nút, không cắt chữ
     static void ThuVuaManHinh(string[] ini, LichLam lich)
     {
@@ -555,6 +573,22 @@ static class Test
         }
     }
 
+    static void ThuTuCapNhat(LichLam lich)
+    {
+        // Đang hẹn nhắc lại thì chưa được khởi động lại, kẻo mất lần hẹn
+        var nhac = new BoNhac(lich, new TrangThai());
+        nhac.Kiem(G("2026-12-28 17:00:00"));
+        Bang(false, nhac.ChoNhacLai, "chua hen nhac lai");
+        nhac.HoanLai(G("2026-12-28 17:01:00"));
+        Bang(true, nhac.ChoNhacLai, "dang hen nhac lai");
+        nhac.Kiem(G("2026-12-28 17:11:00"));
+        Bang(false, nhac.ChoNhacLai, "da nhac lai xong");
+
+        // File mang số khác số đã đăng mà vẫn cài thì cập nhật lặp mãi
+        CapNhat.KiemFile(Application.ExecutablePath, CapNhat.PhienBan);
+        PhaiLoi(delegate { CapNhat.KiemFile(Application.ExecutablePath, "9.9.9"); }, "file khac so ban da dang");
+    }
+
     static void GiuBanCu(string exe, string thamSo, string ten)
     {
         try { Bang(false, CapNhat.ThayVaChay(exe, thamSo), ten + ": bao khong thay duoc"); }
@@ -631,6 +665,8 @@ static class Test
         ThuGhiTep();
         ThuThayBan();
         ThuDonKhay();
+        ThuTuCapNhat(lich);
+        ThuTenGoi(ini, lich);
         ThuCuaSoNoi();
         ThuVuaManHinh(ini, lich);
         ThuCaDem(ini, lich);

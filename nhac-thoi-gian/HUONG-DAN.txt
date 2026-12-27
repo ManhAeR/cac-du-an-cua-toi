@@ -1,4 +1,4 @@
-﻿NHẮC HẾT GIỜ
+﻿NHẮC THỜI GIAN
 Nhắc hết giờ làm việc theo giờ Việt Nam (GMT+7) lấy từ mạng, không theo giờ máy tính.
 Tác giả: MạnhNT - Hải Phòng. Mã nguồn: https://manh.info.vn - https://manh.ap.vn
 © 2026 MạnhNT.
@@ -31,16 +31,16 @@ Ca đêm (giờ tan làm đặt được từ 00:00 đến 23:59):
 - Làm giờ hành chính mà tăng ca qua nửa đêm: chọn "Chỉ hôm nay" rồi gõ giờ về, ví dụ 0030.
 
 Bấm chuột phải vào biểu tượng ở khay:
-- Đặt thời gian nghỉ: giờ tan làm, ngày làm, nhắc trước, chuông, giải trí; đổi giờ hoặc không nhắc riêng hôm nay.
+- Mở ứng dụng: giờ tan làm, ngày làm, nhắc trước, chuông, giải trí; đổi giờ hoặc không nhắc riêng hôm nay.
 - Ngày nghỉ lễ trong năm: xem lịch nghỉ năm 2027, thêm ngày nghỉ riêng của cơ quan hoặc xóa ngày không nghỉ.
-- Giới thiệu & Hướng dẫn: phiên bản, tác giả, cách dùng, lịch sử phiên bản.
-- Kiểm tra cập nhật: tải và cài bản mới, giữ nguyên cài đặt.
+- Giới thiệu & Hướng dẫn: phiên bản, tác giả, cách dùng, thay đổi của bản gần nhất.
+- Kiểm tra cập nhật: tải và cài bản mới ngay, giữ nguyên cài đặt.
 - Tắt phần mềm.
 
 
-Giải trí (bật, tắt từng phần ở "Đặt thời gian nghỉ"):
+Giải trí (bật, tắt từng phần ở "Mở ứng dụng"):
 - Linh vật đồng hồ ở góc màn hình, đếm ngược tới giờ tan làm. Kéo để đổi chỗ, bấm chuột phải để ẩn hôm nay.
-  Muốn gọi ra lại trong ngày: mở "Đặt thời gian nghỉ", giữ "Linh vật ở góc màn hình" đang bật rồi bấm Lưu.
+  Muốn gọi ra lại trong ngày: chọn "Mở ứng dụng", giữ "Linh vật ở góc màn hình" đang bật rồi bấm Lưu.
 - Dòng chữ vui chạy ngang mép trên khi còn 5, 4, 3 và 2 tiếng.
 - Pháo hoa sau khi bấm TẮT lúc hết giờ.
 - Cả ba tự ẩn khi cửa sổ nhắc hiện, khi trình chiếu, xem phim hay chơi game toàn màn hình.
@@ -50,10 +50,12 @@ Giải trí (bật, tắt từng phần ở "Đặt thời gian nghỉ"):
 
 - Cần có mạng khi mở phần mềm để lấy giờ. Sau đó mất mạng vẫn nhắc bình thường.
 - Mỗi lần chạy, kể cả khi tự chạy cùng Windows, phần mềm mở trang https://manh.ap.vn bằng trình duyệt.
+- Phần mềm tự cập nhật: kiểm tra ngay sau khi mở và mỗi ngày một lần, có bản mới thì tự tải, tự cài rồi mở lại.
+  Đang nhắc, đang hẹn "Nhắc lại sau 10 phút" hoặc đang mở cửa sổ của phần mềm thì chờ xong mới cài.
 - Máy đang tắt hoặc đang ngủ thì không nhắc được.
 
 
 4. GỠ PHẦN MỀM
 
-- Mở "Đặt thời gian nghỉ", tắt "Tự chạy cùng Windows", bấm Lưu.
+- Chọn "Mở ứng dụng" ở khay, tắt "Tự chạy cùng Windows", bấm Lưu.
 - Chọn "Tắt phần mềm" ở khay rồi xóa thư mục phần mềm.

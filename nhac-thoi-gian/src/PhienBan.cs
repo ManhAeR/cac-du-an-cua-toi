@@ -4,5 +4,5 @@
 // Tên phần mềm, tác giả, bản quyền và trang web. Mọi nơi trong phần mềm đều lấy từ đây.
 static class ThongTin
 {
-    public const string Ten = "Nhắc hết giờ", TacGia = "MạnhNT", NoiO = "Hải Phòng", NamBanQuyen = "© 2026 ", TrangInfo = "manh.info.vn", TrangChu = "manh.ap.vn";
+    public const string Ten = "Nhắc thời gian", TacGia = "MạnhNT", NoiO = "Hải Phòng", NamBanQuyen = "© 2026 ", TrangInfo = "manh.info.vn", TrangChu = "manh.ap.vn";
 }

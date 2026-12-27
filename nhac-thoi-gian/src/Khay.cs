@@ -41,7 +41,7 @@ class Khay : ApplicationContext
 
     BanMoi banMoi;
     bool dangCapNhat, bongCapNhat;
-    ulong lanKiemToi = DongHo.Tick() + Phut;
+    ulong lanKiemToi = DongHo.Tick() + Phut / 6; // đủ để bản cũ vừa thay kịp thoát, DonBanCu mới xóa được
     volatile Action xong; // việc luồng nền làm xong, chờ Nhip() xử lý trên luồng giao diện
 
     public Khay(EventWaitHandle goiMo, bool moCuaSo, bool vuaCapNhat)
@@ -62,7 +62,7 @@ class Khay : ApplicationContext
         var menu = new MenuBo();
         menu.Items.Add(dongTrangThai);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Đặt thời gian nghỉ", Hinh.Nho("alarm-clock", 18), delegate { MoDatGio(); });
+        menu.Items.Add("Mở ứng dụng", Hinh.Nho("alarm-clock", 18), delegate { MoDatGio(); });
         menu.Items.Add("Ngày nghỉ lễ trong năm", Hinh.Nho("calendar-days", 18), delegate { MoNgayNghi(); });
         menu.Items.Add("Giới thiệu && Hướng dẫn", Hinh.Nho("info-circle", 18), delegate { MoGioiThieu(); });
         menu.Items.Add(capNhat);
@@ -88,7 +88,7 @@ class Khay : ApplicationContext
         {
             // Bật sẵn đúng một lần. Không ghi nhớ được thì thôi, kẻo lần nào mở cũng bật lại dù người dùng đã tắt.
             tt.DaDatTuChay = true;
-            if (LuuTrangThai() && !TuChay && DatTuChay(true)) tin = (tin + " Phần mềm sẽ tự chạy cùng Windows. Muốn tắt, mở \"Đặt thời gian nghỉ\".").Trim();
+            if (LuuTrangThai() && !TuChay && DatTuChay(true)) tin = (tin + " Phần mềm sẽ tự chạy cùng Windows. Muốn tắt, chọn \"Mở ứng dụng\" dưới khay.").Trim();
         }
         if (tin != "") Bong(tin, ToolTipIcon.Info, false);
         if (tt.BanDaChay != CapNhat.PhienBan)
@@ -418,7 +418,7 @@ class Khay : ApplicationContext
         BanMoi b = null;
         LamNen(delegate { b = CapNhat.KiemTra(); }, loi =>
         {
-            lanKiemToi = DongHo.Tick() + (loi == null ? 24 * Gio : Gio);
+            lanKiemToi = DongHo.Tick() + (loi == null ? 24 * Gio : 5 * Phut);
             if (loi != null)
             {
                 if (bangTay) CuaSoVua.CanhBao(null, LoiMang(loi));
@@ -432,7 +432,7 @@ class Khay : ApplicationContext
             }
             capNhat.Text = "Cập nhật lên bản " + b.PhienBan + "...";
             if (bangTay) HoiCai();
-            else Bong("Có bản mới " + b.PhienBan + ". Bấm vào đây để cập nhật.", ToolTipIcon.Info, true);
+            else TaiVaCai(true);
         });
     }
 
@@ -449,16 +449,32 @@ class Khay : ApplicationContext
         BanMoi b = banMoi;
         if (MessageBox.Show("Có bản " + b.PhienBan + " (đang dùng " + CapNhat.PhienBan + ").\n\n" + b.GhiChu + "\n\nCập nhật ngay? Phần mềm sẽ tự mở lại.",
             ThongTin.Ten, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes || dangCapNhat) return;
+        TaiVaCai(false);
+    }
+
+    void TaiVaCai(bool tuDong)
+    {
+        BanMoi b = banMoi;
         LamNen(delegate { CapNhat.TaiBanMoi(b); }, loi =>
         {
-            if (loi == null) ThayBan();
-            else CuaSoVua.CanhBao(null, LoiMang(loi));
+            if (loi == null) ThayBan(tuDong);
+            else BaoChuaCai(LoiMang(loi), tuDong);
         });
     }
 
-    void ThayBan()
+    void BaoChuaCai(string loi, bool tuDong)
     {
-        if (baoDong != null) { xong = ThayBan; return; } // chờ người dùng tắt cửa sổ nhắc đã
+        if (tuDong) Bong("Có bản mới " + banMoi.PhienBan + " nhưng chưa tự cập nhật được. Bấm vào đây để thử lại.", ToolTipIcon.Warning, true);
+        else CuaSoVua.CanhBao(null, loi);
+    }
+
+    void ThayBan(bool tuDong)
+    {
+        // Chờ người dùng tắt cửa sổ nhắc. Tự cập nhật thì chờ cả lần hẹn nhắc lại và cửa sổ đang mở, kẻo mất những gì đang nhập.
+        bool cho = baoDong != null || tuDong && (boNhac.ChoNhacLai || datGio != null || gioiThieu != null || ngayNghi != null);
+        dangCapNhat = cho;
+        capNhat.Enabled = !cho;
+        if (cho) { xong = delegate { ThayBan(tuDong); }; return; }
         string loi = "Bản mới không chạy được nên đã giữ lại bản cũ.";
         Program.NhaKhoa();
         try
@@ -468,7 +484,7 @@ class Khay : ApplicationContext
         catch (IOException e) { loi = "Không thay được file phần mềm.\n\n" + e.Message; }
         catch (UnauthorizedAccessException e) { loi = "Không thay được file phần mềm.\n\n" + e.Message; }
         Program.GiuKhoa(0);
-        CuaSoVua.CanhBao(null, loi);
+        BaoChuaCai(loi, tuDong);
     }
 
     protected override void ExitThreadCore()

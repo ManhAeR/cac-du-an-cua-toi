@@ -65,6 +65,13 @@ static class CapNhat
         using (var h = SHA256.Create()) bam = BitConverter.ToString(h.ComputeHash(exe)).Replace("-", "");
         if (!bam.Equals(b.Sha256, StringComparison.OrdinalIgnoreCase)) throw new FormatException("File tải về bị hỏng hoặc bị sửa.");
         File.WriteAllBytes(ExeMoi, exe);
+        KiemFile(ExeMoi, b.PhienBan);
+    }
+
+    // File mang số khác số đã đăng mà vẫn cài thì lần nào kiểm tra cũng thấy có bản mới, cập nhật lặp mãi.
+    public static void KiemFile(string file, string phienBan)
+    {
+        if (AssemblyName.GetAssemblyName(file).Version.ToString(3) != phienBan) throw new FormatException("File tải về không phải bản " + phienBan + ".");
     }
 
     static byte[] Tai(string url)

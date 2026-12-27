@@ -90,7 +90,7 @@ class CuaSoVua : Form
 // Khung chung của các cửa sổ mở từ khay.
 class CuaSo : CuaSoVua
 {
-    protected CuaSo(string tieuDe, int rong, int cao) : base(tieuDe, rong, cao, 0)
+    protected CuaSo(string tieuDe, int rong, int cao) : base(tieuDe + " - Phiên bản " + CapNhat.PhienBan, rong, cao, 0)
     {
         Font = new Font("Segoe UI", 9.75f);
         FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -136,7 +136,7 @@ class CuaSoDatGio : CuaSo
 
     public event Action Luu;
 
-    public CuaSoDatGio(LichLam lich, TrangThai tt, DateTime? gio, bool dangTuChay) : base("Đặt thời gian nghỉ", 480, 548)
+    public CuaSoDatGio(LichLam lich, TrangThai tt, DateTime? gio, bool dangTuChay) : base(ThongTin.Ten, 480, 548)
     {
         this.lich = lich;
         this.tt = tt;
@@ -281,7 +281,7 @@ class CuaSoNgayNghi : CuaSo
         DauTrang("Ngày nghỉ lễ" + (cacNam.Length == 0 ? "" : " năm " + string.Join(", ", cacNam)), "Phần mềm không nhắc hết giờ vào những ngày này.");
 
         Chu("Dịp nghỉ", 23, 120, 200).ForeColor = Mau.ChuPhu;
-        Chu("Ngày nghỉ", 283, 120, 200).ForeColor = Mau.ChuPhu;
+        Chu("Ngày nghỉ", 313, 120, 200).ForeColor = Mau.ChuPhu;
         Chu("Nghỉ liền", 523, 120, 77).ForeColor = Mau.ChuPhu;
         Them(new Label { BackColor = Mau.Ke }, 20, 148, 580, 1);
         bang = Them(new ListView
@@ -297,7 +297,7 @@ class CuaSoNgayNghi : CuaSo
             SmallImageList = new ImageList { ImageSize = new Size(1, Hinh.TheoManHinh(30)) }, // chỉ để các dòng cao lên
             AccessibleName = "Danh sách ngày nghỉ"
         }, 20, 152, 580, 220);
-        foreach (int rong in new[] { 260, 240, 60 }) bang.Columns.Add("", Hinh.TheoManHinh(rong));
+        foreach (int rong in new[] { 290, 210, 60 }) bang.Columns.Add("", Hinh.TheoManHinh(rong));
         Them(new Label { BackColor = Mau.Ke }, 20, 376, 580, 1);
 
         Them(new Label { Text = "Thêm ngày nghỉ riêng của cơ quan", Font = new Font("Segoe UI", 10.5f, FontStyle.Bold) }, 20, 390, 400, 24);
@@ -402,7 +402,7 @@ class CuaSoNgayNghi : CuaSo
 class CuaSoGioiThieu : CuaSo
 {
     const string HuongDan =
-        "1.  Đặt giờ tan làm: bấm đúp biểu tượng dưới khay hoặc chọn \"Đặt thời gian nghỉ\".\n" +
+        "1.  Đặt giờ tan làm: bấm đúp biểu tượng dưới khay hoặc chọn \"Mở ứng dụng\".\n" +
         "2.  Gõ 2245 là thành 22:45, hoặc bấm − + để đổi từng 15 phút.\n" +
         "3.  Về sớm hay tăng ca: chọn \"Chỉ hôm nay\", ngày mai tự về giờ cũ.\n" +
         "4.  Ca đêm (tan làm trước 09:00): chọn ngày làm theo ngày bắt đầu ca.\n" +
@@ -410,7 +410,7 @@ class CuaSoGioiThieu : CuaSo
         "6.  Hết giờ, phần mềm báo liên tục tới khi bấm TẮT. Nút TẮT hiện sau khi đếm ngược xong.\n" +
         "7.  Cần làm thêm chút nữa: bấm \"Nhắc lại sau 10 phút\".\n" +
         "8.  Xem, thêm hoặc xóa ngày nghỉ: chọn \"Ngày nghỉ lễ trong năm\" dưới khay.\n" +
-        "9.  Tắt tự chạy, linh vật, dòng chữ vui, pháo hoa: mở \"Đặt thời gian nghỉ\".\n" +
+        "9.  Tắt tự chạy, linh vật, dòng chữ vui, pháo hoa: chọn \"Mở ứng dụng\".\n" +
         "10. Linh vật ở góc màn hình: kéo để đổi chỗ, bấm chuột phải để ẩn hôm nay.";
 
     public CuaSoGioiThieu(string dongBo, string[] lichSu) : base("Giới thiệu & Hướng dẫn", 620, 622)
@@ -444,7 +444,7 @@ class CuaSoGioiThieu : CuaSo
         TieuDe("history", "Lịch sử phiên bản", 450);
         Them(new TextBox
         {
-            Lines = lichSu,
+            Lines = lichSu.TakeWhile(d => d != "").ToArray(), // bản gần nhất, các bản cách nhau một dòng trống
             Multiline = true,
             ReadOnly = true,
             TabStop = false,

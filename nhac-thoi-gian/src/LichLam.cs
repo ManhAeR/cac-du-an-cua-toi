@@ -29,6 +29,12 @@ class NgayNghi
         return new NgayNghi { Tu = tu, Den = den, Ten = ten };
     }
 
+    // Tên ngày lễ dựng sẵn đã đổi, máy đã cài còn tên cũ trong gio-lam.ini
+    static string TenMoi(string ten)
+    {
+        return ten == "Ngày Tổ quốc tri ân" ? "Ngày Thương binh liệt sĩ" : ten == "Quốc khánh" ? "Ngày Quốc khánh nước CHXHCN Việt Nam" : ten;
+    }
+
     static bool LaDongNghi(string dong) { return dong.Split(';')[0].Split('=')[0].Trim().Equals("Nghi", StringComparison.OrdinalIgnoreCase); }
 
     public static List<NgayNghi> DocFile(string[] cacDong)
@@ -37,7 +43,7 @@ class NgayNghi
         foreach (string dong in cacDong.Where(LaDongNghi))
         {
             string[] phan = dong.Split(new[] { ';' }, 2);
-            try { kq.Add(Doc(phan[0].Substring(phan[0].IndexOf('=') + 1), phan.Length == 2 ? phan[1].Trim() : "")); }
+            try { kq.Add(Doc(phan[0].Substring(phan[0].IndexOf('=') + 1), phan.Length == 2 ? TenMoi(phan[1].Trim()) : "")); }
             catch (FormatException e) { throw new FormatException("Dòng \"" + phan[0].Trim() + "\": " + e.Message); }
         }
         return kq.OrderBy(n => n.Tu).ToList();
@@ -367,6 +373,8 @@ class BoNhac
     }
 
     public void DaTat(LoaiBao loai) { tt.DaTat[(int)loai] = daBao[(int)loai]; }
+
+    public bool ChoNhacLai { get { return nhacLai != null; } }
 
     public void HoanLai(DateTime gio) { nhacLai = gio.AddMinutes(10); }
 }

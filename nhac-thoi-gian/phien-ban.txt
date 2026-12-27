@@ -1,4 +1,8 @@
-﻿1.0.7 - 27/12/2026
+﻿1.0.8 - 27/12/2026
+- Thoát phần mềm thì biểu tượng dưới khay được xóa ngay, kể cả khi phần mềm gặp lỗi
+- Trên Windows 10, mỗi lần mở và thoát sẽ dọn luôn biểu tượng cũ còn nằm lại dưới khay
+
+1.0.7 - 27/12/2026
 - Cập nhật an toàn hơn: bản mới không cài được hoặc sập ngay khi mở thì phần mềm tự quay về bản đang dùng
 - Ngày nghỉ gõ nhầm năm quá xa (sau 2100) thì báo dòng sai, không còn làm phần mềm không mở được
 

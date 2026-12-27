@@ -1,5 +1,6 @@
 ﻿# Gõ phím vào / đọc chữ trên cửa sổ đen của một tiến trình (kiem-tra-cua-so.ps1 gọi). Phải là tiến trình riêng: một tiến trình chỉ gắn được một cửa sổ đen.
-param([uint32]$So, [string]$Go, [string]$Ra)
+# -Go: chữ cần gõ (base64). -Cho: chờ tới khi chữ trên cửa sổ khớp mẫu này (base64), tối đa 15 giây; gõ và chờ trong cùng một lần gọi thì kịp đọc các dòng chỉ hiện vài giây.
+param([uint32]$So, [string]$Go, [string]$Ra, [string]$Cho)
 Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Runtime.InteropServices;
 public static class C {
@@ -24,5 +25,10 @@ public static class C {
   }
 }
 '@
-$v = if ($Go) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Go)) } else { '' }
-[IO.File]::WriteAllText($Ra, [C]::Go($So, $v))
+function Giai($s) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($s)) }
+$chu = ''; if ($Go) { $chu = [C]::Go($So, (Giai $Go)) }
+if ($Cho) {
+  $mau = Giai $Cho; $het = (Get-Date).AddSeconds(15)
+  do { $c = [C]::Go($So, ''); if ($c -notlike 'KHONG-GAN*') { $chu = $c }; if ($c -like $mau) { break }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $het -and (Get-Process -Id $So -ErrorAction SilentlyContinue))
+}
+[IO.File]::WriteAllText($Ra, $chu)

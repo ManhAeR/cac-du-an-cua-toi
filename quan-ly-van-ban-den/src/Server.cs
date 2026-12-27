@@ -3925,39 +3925,54 @@ static class Launcher
         while (true)
         {
             char c = char.ToUpperInvariant(Console.ReadKey(true).KeyChar);
-            if (cacPhim.IndexOf(c) >= 0) { Console.WriteLine(c); return c; }
+            if (cacPhim.IndexOf(c) >= 0) return c;
         }
     }
 
-    // Đếm ngược rồi trả về (cửa sổ đóng theo); phim: nhấn phím bất kỳ thì đóng ngay
-    static void DemNguoc(int giay, bool phim)
+    // Đếm ngược rồi trả về (cửa sổ đóng theo). cau: câu thông báo, {0} là số giây còn lại; phim: nhấn phím bất kỳ thì đóng ngay
+    static void DemNguoc(int giay, string cau, bool phim)
     {
-        Console.WriteLine();
         while (Console.KeyAvailable) Console.ReadKey(true);   // phím gõ thừa từ trước
         for (int con = giay * 10; con > 0 && !(phim && Console.KeyAvailable); con--)
         {
-            if (con % 10 == 0) Console.Write("\r  Cửa sổ tự đóng sau " + con / 10 + " giây" + (phim ? ", nhấn phím bất kỳ để đóng ngay.  " : ".  "));
+            if (con % 10 == 0)
+            {
+                string dong = "  " + string.Format(cau, con / 10) + " ";
+                Console.Write(dong);
+                Console.SetCursorPosition(0, Console.CursorTop - dong.Length / Console.BufferWidth);   // cửa sổ hẹp: câu xuống dòng, "\r" không về được đầu câu
+            }
             Thread.Sleep(100);
         }
     }
+    const string TU_DONG = "Cửa sổ sẽ tự động đóng sau {0} giây hoặc Nhấn phím bất kỳ trên bàn phím để thoát.";
 
     // Hỏi địa chỉ tới khi kết nối được. addr: địa chỉ ghi sẵn trong lệnh (coi như lần nhập đầu), daLuu: địa chỉ dùng lần trước, tim: máy chủ tự tìm thấy.
     // Trả về null khi người dùng chọn thoát hoặc nhập sai quá 10 lần
     public static string HoiDiaChi(string addr, string daLuu, List<string[]> tim)
     {
         string macDinh = daLuu;
-        if (tim.Count > 0)
+        if (tim.Count == 1)
         {
             Console.WriteLine("  Đã tìm thấy máy chủ trong mạng:");
-            for (int i = 0; i < tim.Count; i++) { Console.Write("    " + (i + 1) + ". "); Mau(ConsoleColor.Cyan, tim[i][0]); Console.WriteLine("   " + tim[i][1]); }
-            // máy chủ dùng lần trước (ghi theo IP hoặc theo tên máy) vẫn còn thì giữ, không thì lấy máy đầu tiên
-            if (!tim.Any(x => NormalizeUrl(x[0]) == daLuu || NormalizeUrl(x[1]).Equals(daLuu, StringComparison.OrdinalIgnoreCase))) macDinh = tim[0][0];
+            Console.Write("    1. "); Mau(ConsoleColor.Cyan, tim[0][0]); Console.WriteLine("   " + tim[0][1]);
+            // máy chủ dùng lần trước (ghi theo IP hoặc theo tên máy) vẫn còn thì giữ
+            if (NormalizeUrl(tim[0][0]) != daLuu && !NormalizeUrl(tim[0][1]).Equals(daLuu, StringComparison.OrdinalIgnoreCase)) macDinh = tim[0][0];
         }
+        // shortcut: một phím chỉ chọn được 9 máy chủ, các máy sau nhập tay (phím 0); mạng nào thường có hơn 9 máy chủ thì chuyển sang gõ số rồi Enter
+        int chon = Math.Min(tim.Count, 9);
         for (int sai = 1; ; sai++)
         {
+            if (addr == null && tim.Count > 1)
+            {
+                Console.WriteLine("  Đã tìm thấy " + tim.Count + " máy chủ trong mạng:");
+                for (int i = 0; i < chon; i++) { Console.Write("  Nhấn phím số " + (i + 1) + ": Để kết nối tới máy chủ "); Mau(ConsoleColor.Cyan, tim[i][0]); Console.WriteLine("   " + tim[i][1]); }
+                Console.WriteLine("  Nhấn phím số 0: Để tự nhập địa chỉ khác.");
+                char c = Phim("0123456789".Substring(0, chon + 1));
+                if (c != '0') addr = tim[c - '1'][0];
+            }
             while (string.IsNullOrWhiteSpace(addr))
             {
-                Console.Write("  Địa chỉ máy chủ" + (tim.Count > 1 ? " hoặc số thứ tự" : "") + (macDinh == null ? "" : " [Enter = " + macDinh + "]") + ": ");
+                Console.Write("  Địa chỉ máy chủ" + (macDinh == null ? "" : " [Enter = " + macDinh + "]") + ": ");
                 addr = Console.ReadLine();
                 if (addr == null) return null;   // không còn chỗ để gõ
                 int so;
@@ -3971,18 +3986,17 @@ static class Launcher
             if (sai > 10)
             {
                 Mau(ConsoleColor.Red, "  Bạn đã nhập sai địa chỉ máy chủ quá 10 lần, hãy liên hệ với người quản trị\r\n  hệ thống LAN của cơ quan/đơn vị bạn để hỗ trợ truy cập mạng LAN nội bộ.");
-                Console.WriteLine();
-                DemNguoc(30, false);
+                Console.WriteLine("\r\n");
+                DemNguoc(10, TU_DONG, true);
                 return null;
             }
             Mau(ConsoleColor.Red, "  CẢNH BÁO: sai địa chỉ máy chủ, hoặc máy chủ đang tắt (lần " + sai + ").");
             Console.WriteLine();
-            Console.WriteLine("  Phím 1: nhập lại địa chỉ máy chủ");
-            Console.WriteLine("  Phím 2: thoát");
-            Console.Write("  Chọn 1 hoặc 2: ");
+            Console.WriteLine("  Nhấn phím số 1: Nhập lại địa chỉ máy chủ.");
+            Console.WriteLine("  Nhấn phím số 2: Để thoát.");
             if (Phim("12") == '1') continue;
-            Console.Write("  Bạn có muốn thoát? (Yes/No) Nhập Y để thoát, N để tiếp tục nhập địa chỉ máy chủ: ");
-            if (Phim("YN") == 'Y') return null;
+            DemNguoc(3, "Cửa sổ tự động thoát sau {0} giây.", false);
+            return null;
         }
     }
 
@@ -4026,7 +4040,6 @@ static class Launcher
         }
         if (!quiet || TestServer(url))
         {
-            Console.WriteLine("  Đã kết nối được tới máy chủ.");
             // Nhập bằng IP: nếu gọi được máy chủ bằng TÊN MÁY thì dùng tên (máy chủ đổi IP vẫn vào được)
             string theoTen = DiaChiTheoTen(url);
             if (theoTen != null)
@@ -4051,7 +4064,10 @@ static class Launcher
         Console.WriteLine("  Ghim lên thanh tác vụ: mở phần mềm, chuột phải biểu tượng dưới thanh tác vụ > \"Ghim vào thanh tác vụ\".");
         Console.WriteLine("  Đổi địa chỉ máy chủ: chạy lại \"Quản lý văn bản đến.exe\" trên máy này.");
         if (!noLaunch && dirOverride == null) Launch(url);
-        if (!quiet) DemNguoc(15, true);
+        if (quiet) return;
+        Console.WriteLine();
+        Console.WriteLine("  Kết nối máy chủ thành công.");
+        DemNguoc(5, TU_DONG, true);
     }
 }
 

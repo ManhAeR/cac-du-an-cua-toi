@@ -663,12 +663,13 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - MÁY TRẠM: chỉ cần chép riêng tệp "Quản lý văn bản đến.exe" sang máy đó (KHÔNG chép thư mục
      www, data), để ở chỗ cố định (ví dụ trong thư mục C:\PhanMem), bấm đúp, chọn "Máy trạm". MÁY CHỦ PHẢI ĐANG BẬT.
        + Phần mềm tự tìm máy chủ trong mạng nội bộ (vài giây), hiện địa chỉ bằng chữ màu xanh, ví dụ 192.168.1.10:8080.
-         Đúng máy thì nhấn Enter; có nhiều máy chủ thì gõ số thứ tự rồi nhấn Enter.
+         Đúng máy thì nhấn Enter; có nhiều máy chủ thì nhấn phím số ghi trước máy cần kết nối
+         (không cần Enter), phím số 0 để tự nhập địa chỉ khác.
        + Không tự tìm thấy (máy chủ dùng cổng khác 8080, ở dải mạng khác, đang tắt hoặc bị tường lửa chặn): nhập địa chỉ như
          dòng "Máy khác trong mạng" (xem ở máy chủ: chuột phải biểu tượng khay hệ thống > Thông tin máy chủ và nhật ký).
-       + Đúng địa chỉ: biểu tượng được tạo, phần mềm tự mở, cửa sổ cài đặt tự đóng sau 15 giây (nhấn phím bất kỳ để đóng ngay).
-       + Sai địa chỉ hoặc máy chủ đang tắt: hiện cảnh báo màu đỏ. Phím 1 để nhập lại; phím 2 để thoát (phần mềm hỏi lại:
-         Y là thoát, N là nhập tiếp). Sai quá 10 lần thì phần mềm báo liên hệ người quản trị mạng LAN và tự thoát sau 30 giây.
+       + Đúng địa chỉ: biểu tượng được tạo, phần mềm tự mở, cửa sổ cài đặt tự đóng sau 5 giây (nhấn phím bất kỳ để đóng ngay).
+       + Sai địa chỉ hoặc máy chủ đang tắt: hiện cảnh báo màu đỏ. Phím số 1 để nhập lại; phím số 2 để thoát (tự đóng sau 3 giây).
+         Sai quá 10 lần thì phần mềm báo liên hệ người quản trị mạng LAN và tự đóng sau 10 giây (nhấn phím bất kỳ để đóng ngay).
          Chưa kết nối được thì không tạo biểu tượng, không ghi nhớ địa chỉ.
      Dán cả địa chỉ chép từ trình duyệt (có
      http:// và phần sau dấu "/") cũng được. Thư mục đặt phần mềm có tên tiếng Việt có dấu vẫn tạo được biểu tượng.

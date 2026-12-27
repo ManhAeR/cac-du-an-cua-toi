@@ -67,13 +67,13 @@ function Chon($p, $dir, $mau) {
 $vt = '*chọn vai trò*'; $tat = '*tắt máy chủ'
 function SoHop($p, $mau) { @([W]::Top($p.Id) | ? { [W]::Text($_) -like $mau }).Count }
 function DongHet($p, $mau) { while ($h = Cua $p $mau) { [void][W]::PostMessage($h, 0x10, 0, 0); Start-Sleep -Milliseconds 300 } }
-# Cửa sổ đen (cài đặt máy trạm): gõ phím $go, hoặc trả chữ đang hiện, chữ đỏ / xanh lơ bọc trong {đỏ …} {xanh …}
-function Den($p, $go) {
+# Cửa sổ đen (cài đặt máy trạm): gõ phím $go, rồi chờ tới khi chữ trên cửa sổ khớp $mau và trả về chữ đó; chữ đỏ / xanh lơ bọc trong {đỏ …} {xanh …}
+function Den($p, $go, $mau) {
   $ra = "$tmp\den.txt"; $a = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\cua-so-den.ps1`"", '-So', $p.Id, '-Ra', "`"$ra`""
   if ($go) { $a += '-Go', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($go)) }
+  if ($mau) { $a += '-Cho', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($mau)) }
   Remove-Item $ra -ErrorAction SilentlyContinue; Start-Process powershell -ArgumentList $a -WindowStyle Hidden -Wait; [IO.File]::ReadAllText($ra)
 }
-function ChoDen($p, $mau) { foreach ($i in 1..8) { $c = Den $p; if ($c -like $mau) { return $c }; Start-Sleep -Milliseconds 300 }; $c }
 # Địa chỉ sai dùng "[": không phải địa chỉ hợp lệ nên bị từ chối ngay, không phải chờ mạng
 function Tram($so, $dia) {
   $t = "$tmp\tram$so"; New-Item -ItemType Directory $t | Out-Null; Copy-Item $Exe $t
@@ -98,25 +98,26 @@ try {
   # máy đang tải nặng: máy chủ vừa mở trả lời lần đầu mất hơn 4 giây máy trạm chờ
   [void](Cho { try { Invoke-WebRequest "http://localhost:$cong/api/me" -UseBasicParsing -TimeoutSec 20 } catch {} } 40000)
   $dung = Tram 1 "localhost:$cong"; $het = Tram 2 '['
-  $c = ChoDen $dung '*tự đóng sau*'; Check ($c -like '*Cửa sổ tự đóng sau * giây*phím bất kỳ*' -and (Test-Path "$tmp\tram1\lt\Quản lý văn bản.lnk")) 'máy trạm, địa chỉ đúng: tạo biểu tượng, đếm ngược 15 giây'
-  [void](ChoDen $het '*{đỏ*'); [void](Den $het ("1[`r" * 10))
-  $c = ChoDen $het '*quá 10 lần*'; Check (($c -replace '\{đỏ |\}|\s+', ' ' -replace ' +', ' ') -like '*Bạn đã nhập sai địa chỉ máy chủ quá 10 lần, hãy liên hệ với người quản trị hệ thống LAN của cơ quan/đơn vị bạn để hỗ trợ truy cập mạng LAN nội bộ.*tự đóng sau * giây*') 'máy trạm, sai lần thứ 11: báo liên hệ quản trị mạng, đếm ngược'
-  [void](Den $het 'x')
-  $t = Tram 3 '['; $c = ChoDen $t '*{đỏ*'
-  Check ($c -like '*{đỏ*sai địa chỉ*lần 1*}*Phím 1*nhập lại*Phím 2*thoát*') 'máy trạm, địa chỉ sai: cảnh báo đỏ, hai lựa chọn phím 1 / phím 2'
-  [void](Den $t '2'); $c = ChoDen $t '*muốn thoát*'; Check ($c -like '*Bạn có muốn thoát*Y*N*') 'phím 2: hỏi có muốn thoát không'
-  [void](Den $t "n[`r"); $c = ChoDen $t '*lần 2*'; Check ($c -like '*{đỏ*lần 2*') 'chữ N: nhập tiếp địa chỉ, sai lần nữa thì đếm lần 2'
+$dong = 'Cửa sổ sẽ tự động đóng sau ({0}) giây hoặc Nhấn phím bất kỳ trên bàn phím để thoát\.'
+  $c = Den $dung '' '*tự động đóng sau*'; Check ($c -match ('Kết nối máy chủ thành công\.\s+' + ($dong -f '[1-5]')) -and (Test-Path "$tmp\tram1\lt\Quản lý văn bản.lnk")) 'máy trạm, địa chỉ đúng: tạo biểu tượng, báo thành công, đếm ngược 5 giây'
+  [void](Den $het '' '*{đỏ*'); $c = Den $het ("1[`r" * 10) '*tự động đóng sau*'
+  Check (($c -replace '\{đỏ |\}|\s+', ' ' -replace ' +', ' ') -match ('Bạn đã nhập sai địa chỉ máy chủ quá 10 lần, hãy liên hệ với người quản trị hệ thống LAN của cơ quan/đơn vị bạn để hỗ trợ truy cập mạng LAN nội bộ\. ' + ($dong -f '10|\d'))) 'máy trạm, sai lần thứ 11: báo liên hệ quản trị mạng, đếm ngược 10 giây'
+  [void](Den $het 'x'); Check ($het.WaitForExit(3000)) 'sai quá 10 lần: nhấn phím bất kỳ thì thoát ngay'
+  $t = Tram 3 '['; $c = Den $t '' '*số 2*'
+  Check ($c -match '\{đỏ[^}]*sai địa chỉ[^}]*lần 1[^}]*\}\s+Nhấn phím số 1: Nhập lại địa chỉ máy chủ\.\s+Nhấn phím số 2: Để thoát\.') 'máy trạm, địa chỉ sai: cảnh báo đỏ, hai lựa chọn phím số 1 / phím số 2'
+  $c = Den $t "1[`r" '*lần 2*'; Check ($c -like '*{đỏ*lần 2*') 'phím 1: nhập lại, sai lần nữa thì đếm lần 2'
   Check (-not (Test-Path "$tmp\tram3\lt") -and -not (Test-Path "$tmp\tram3\dia-chi-may-chu.txt")) 'chưa nhập đúng: không tạo biểu tượng, không ghi nhớ địa chỉ sai'
-  [void](Den $t "1localhost:$cong`r"); $c = ChoDen $t '*tự đóng sau*'; Check ($c -like '*tự đóng sau*' -and (Get-Content "$tmp\tram3\dia-chi-may-chu.txt") -eq "http://localhost:$cong") 'phím 1 rồi nhập đúng: cài đặt xong, ghi nhớ địa chỉ'
-  [void](Den $t 'x'); Check ($t.WaitForExit(3000)) 'nhấn phím bất kỳ: đóng ngay, không chờ hết 15 giây'
-  $t = Tram 4 '['; [void](ChoDen $t '*{đỏ*'); [void](Den $t '2y'); Check ($t.WaitForExit(3000) -and -not (Test-Path "$tmp\tram4\lt")) 'phím 2 rồi chữ Y: thoát, không tạo gì'
-  # Danh sách máy chủ tìm thấy (đưa sẵn danh sách, không dò mạng thật)
-  $lenh = "`$h = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes('$Exe')).GetType('Launcher').GetMethod('HoiDiaChi'); `$ds = [Collections.Generic.List[string[]]]::new(); `$ds.Add([string[]]('192.168.250.10:8080','MAY-CHU-A')); `$ds.Add([string[]]('localhost:$cong','MAY-CHU-B')); [IO.File]::WriteAllText('$tmp\chon.txt', `$h.Invoke(`$null, @(`$null, `$null, `$ds)))"
-  $t = Start-Process powershell -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($lenh))) -PassThru; [void]$chay.Add($t)
-  $c = ChoDen $t '*{xanh*'; Check ($c -like '*1.*{xanh 192.168.250.10:8080}*MAY-CHU-A*2.*{xanh localhost:*}*MAY-CHU-B*') 'máy chủ tự tìm thấy: địa chỉ chữ xanh, kèm tên máy và số thứ tự'
-  [void](Den $t "2`r"); [void]$t.WaitForExit(6000); Check ((Get-Content "$tmp\chon.txt" -ErrorAction SilentlyContinue) -eq "http://localhost:$cong") 'gõ số thứ tự: chọn đúng máy chủ đó'
-  Check (Cho { $dung.HasExited } 16000) 'không nhấn gì: cửa sổ tự đóng'; Check (($dung.ExitTime - $dung.StartTime).TotalSeconds -gt 14) 'đủ 15 giây mới đóng'
-  Check ((Cho { $het.HasExited } 32000) -and ($het.ExitTime - $het.StartTime).TotalSeconds -gt 29) 'sai quá 10 lần: nhấn phím không đóng, tự thoát sau 30 giây'
+  $c = Den $t "1localhost:$cong`r" '*tự động đóng sau*'; Check ($c -like '*thành công*' -and (Get-Content "$tmp\tram3\dia-chi-may-chu.txt") -eq "http://localhost:$cong") 'phím 1 rồi nhập đúng: cài đặt xong, ghi nhớ địa chỉ'
+  $t = Tram 4 '['; [void](Den $t '' '*số 2*'); $c = Den $t '2' '*thoát sau*'; Check ($c -match 'Cửa sổ tự động thoát sau [1-3] giây\.' -and $t.WaitForExit(6000) -and -not (Test-Path "$tmp\tram4\lt")) 'phím 2: đếm ngược 3 giây rồi thoát, không tạo gì'
+  # Danh sách nhiều máy chủ tìm thấy (đưa sẵn danh sách, không dò mạng thật; chạy ẩn trong PowerShell): nhấn số là nối ngay, số 0 thì tự nhập
+  $chon = foreach ($n in 1, 2) {
+    $lenh = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; `$h = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes('$Exe')).GetType('Launcher').GetMethod('HoiDiaChi'); `$ds = [Collections.Generic.List[string[]]]::new(); `$ds.Add([string[]]('192.168.250.10:8080','MAY-CHU-A')); `$ds.Add([string[]]('localhost:$cong','MAY-CHU-B')); [IO.File]::WriteAllText('$tmp\chon$n.txt', `$h.Invoke(`$null, @(`$null, `$null, `$ds)))"
+    $q = Start-Process powershell -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($lenh))) -WindowStyle Hidden -PassThru; [void]$chay.Add($q); $q
+  }
+  $c = Den $chon[0] '' '*MAY-CHU-B*'; Check ($c -match 'Nhấn phím số 1: Để kết nối tới máy chủ \{xanh 192\.168\.250\.10:8080\}\s+MAY-CHU-A\s+Nhấn phím số 2: Để kết nối tới máy chủ \{xanh localhost:\d+\}\s+MAY-CHU-B') 'nhiều máy chủ: mỗi máy một dòng "Nhấn phím số …", địa chỉ chữ xanh, kèm tên máy'
+  [void](Den $chon[0] '2'); [void]$chon[0].WaitForExit(6000); Check ((Get-Content "$tmp\chon1.txt" -ErrorAction SilentlyContinue) -eq "http://localhost:$cong") 'nhấn phím số 2: nối ngay máy chủ thứ hai, không cần Enter'
+  [void](Den $chon[1] '' '*số 0*'); [void](Den $chon[1] "0localhost:$cong`r"); [void]$chon[1].WaitForExit(6000); Check ((Get-Content "$tmp\chon2.txt" -ErrorAction SilentlyContinue) -eq "http://localhost:$cong") 'nhấn phím số 0: tự nhập địa chỉ khác'
+  Check (Cho { $dung.HasExited } 8000) 'không nhấn gì: cửa sổ tự đóng'; Check (($dung.ExitTime - $dung.StartTime).TotalSeconds -gt 5) 'đủ 5 giây mới đóng'
 
   $m = Menu $p $d; $muc = @([W]::Items($m) | % { "$($_[0])" }); $vtLh = [Array]::IndexOf($muc, 'Liên hệ hỗ trợ')
   Check (@($muc | ? { $_ }).Count -eq 8 -and $muc[$vtLh - 1] -eq 'Cập nhật phần mềm') 'menu khay: đủ 8 mục, Cập nhật phần mềm nằm ngay trên Liên hệ hỗ trợ'; [void][W]::PostMessage($m, 0x100, 0x1B, 0); Start-Sleep -Milliseconds 400

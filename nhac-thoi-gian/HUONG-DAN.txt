@@ -19,14 +19,14 @@ Windows hiện "Windows protected your PC":
 
 2. SỬ DỤNG
 
-- Trước 60 phút và 30 phút: cửa sổ nhắc hiện kèm viền đỏ nháy, tự ẩn sau 1 phút.
+- Trước 60, 30, 15 và 5 phút: cửa sổ nhắc hiện kèm viền đỏ nháy, tự ẩn sau 1 phút.
 - Hết giờ: báo liên tục tới khi bấm TẮT. Bấm "Nhắc lại sau 10 phút" nếu cần làm thêm.
 - Mỗi lần nhắc có một câu slogan khác, hết 20 câu mới lặp lại.
 - Nút TẮT hiện sau khi đếm ngược xong (5, 10 và 15 giây).
 
 Ca đêm (giờ tan làm đặt được từ 00:00 đến 23:59):
 - Tan làm trước 09:00 được tính là ca bắt đầu từ hôm trước. Ngày làm và ngày nghỉ lễ chọn theo ngày bắt đầu ca.
-  Ví dụ làm tối thứ Hai, tan 00:30 rạng sáng thứ Ba thì chọn T2; phần mềm nhắc trước lúc 23:30 và 00:00.
+  Ví dụ làm tối thứ Hai, tan 00:30 rạng sáng thứ Ba thì chọn T2; phần mềm nhắc trước lúc 23:30, 00:00, 00:15 và 00:25.
 - "Chỉ hôm nay", "Không nhắc hôm nay" và ẩn linh vật áp dụng cho cả ca đang làm, kể cả khi đã qua nửa đêm.
 - Làm giờ hành chính mà tăng ca qua nửa đêm: chọn "Chỉ hôm nay" rồi gõ giờ về, ví dụ 0030.
 

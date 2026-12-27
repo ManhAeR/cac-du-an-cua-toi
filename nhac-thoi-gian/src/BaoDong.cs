@@ -270,7 +270,7 @@ class BaoDong
     }
 
     // Càng gần giờ tan làm thì càng phải chờ lâu mới tắt được.
-    public static int GiayKhoa(LoaiBao loai) { return loai == LoaiBao.HetGio ? 15 : loai == LoaiBao.Truoc30 ? 10 : 5; }
+    public static int GiayKhoa(LoaiBao loai) { return loai == LoaiBao.HetGio ? 15 : loai == LoaiBao.Truoc60 ? 5 : 10; }
 
     public static int GiayConKhoa(int giayKhoa, ulong msDaHien)
     {

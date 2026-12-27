@@ -131,7 +131,8 @@ class CuaSoDatGio : CuaSo
     readonly OGio tanLam;
     readonly RadioButton moiNgay, chiHomNay;
     readonly List<CheckBox> cacThu = new List<CheckBox>(); // theo thứ tự thứ Hai (2) ... Chủ nhật (8)
-    readonly CheckBox nhac60, nhac30, chuong, tuChay, khongNhac, linhVat, dongChu, phaoHoa;
+    readonly List<CheckBox> cacNhac = new List<CheckBox>(); // theo thứ tự LichLam.CacMoc
+    readonly CheckBox chuong, tuChay, khongNhac, linhVat, dongChu, phaoHoa;
     bool daBietNgay;
 
     public event Action Luu;
@@ -165,9 +166,9 @@ class CuaSoDatGio : CuaSo
         for (int thu = 2; thu <= 8; thu++)
             cacThu.Add(Them(new NutBat { Text = thu == 8 ? "CN" : "T" + thu, AccessibleName = thu == 8 ? "Chủ nhật" : "Thứ " + thu, Checked = lich.LamThu((DayOfWeek)((thu - 1) % 7)) }, Le + (thu - 2) * 377 / 6, 184, 55, 36));
 
-        Them(new Label { Text = "Nhắc trước", TextAlign = ContentAlignment.MiddleLeft }, Le - 3, 234, 200, 36);
-        nhac60 = Them(new NutBat { Text = "60 phút", AccessibleName = "Nhắc trước 60 phút", Checked = lich.CoNhac(60) }, 304, 238, 72, 28);
-        nhac30 = Them(new NutBat { Text = "30 phút", AccessibleName = "Nhắc trước 30 phút", Checked = lich.CoNhac(30) }, 384, 238, 72, 28);
+        Them(new Label { Text = "Nhắc trước", TextAlign = ContentAlignment.MiddleLeft }, Le - 3, 234, 120, 36);
+        foreach (int phut in LichLam.CacMoc)
+            cacNhac.Add(Them(new NutBat { Text = phut + " phút", AccessibleName = "Nhắc trước " + phut + " phút", Checked = lich.CoNhac(phut) }, 144 + cacNhac.Count * 80, 238, 72, 28));
 
         chuong = Dong("Bật chuông khi nhắc", lich.Chuong, 271);
         tuChay = Dong("Tự chạy cùng Windows", dangTuChay, 308);
@@ -229,7 +230,14 @@ class CuaSoDatGio : CuaSo
 
     static string So(bool bat) { return bat ? "1" : "0"; }
 
-    string NhacTruoc { get { return nhac60.Checked && nhac30.Checked ? "60,30" : nhac60.Checked ? "60" : nhac30.Checked ? "30" : "0"; } }
+    string NhacTruoc
+    {
+        get
+        {
+            string s = string.Join(",", LichLam.CacMoc.Where((phut, i) => cacNhac[i].Checked));
+            return s == "" ? "0" : s;
+        }
+    }
 
     string NgayLam
     {
@@ -406,7 +414,7 @@ class CuaSoGioiThieu : CuaSo
         "2.  Gõ 2245 là thành 22:45, hoặc bấm − + để đổi từng 15 phút.\n" +
         "3.  Về sớm hay tăng ca: chọn \"Chỉ hôm nay\", ngày mai tự về giờ cũ.\n" +
         "4.  Ca đêm (tan làm trước 09:00): chọn ngày làm theo ngày bắt đầu ca.\n" +
-        "5.  Phần mềm nhắc trước 60 phút và 30 phút, cửa sổ tự ẩn sau 1 phút.\n" +
+        "5.  Phần mềm nhắc trước 60, 30, 15 và 5 phút, cửa sổ tự ẩn sau 1 phút.\n" +
         "6.  Hết giờ, phần mềm báo liên tục tới khi bấm TẮT. Nút TẮT hiện sau khi đếm ngược xong.\n" +
         "7.  Cần làm thêm chút nữa: bấm \"Nhắc lại sau 10 phút\".\n" +
         "8.  Xem, thêm hoặc xóa ngày nghỉ: chọn \"Ngày nghỉ lễ trong năm\" dưới khay.\n" +

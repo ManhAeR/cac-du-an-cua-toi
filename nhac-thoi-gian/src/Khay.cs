@@ -54,8 +54,7 @@ class Khay : ApplicationContext
         catch (IOException) { docDuoc = false; }
         catch (UnauthorizedAccessException) { docDuoc = false; }
         // Có file mà không đọc được thì coi như đã làm các việc chỉ làm một lần, kẻo đè lên lựa chọn của người dùng.
-        if (!docDuoc) tt = new TrangThai { DaDatTuChay = true, BanDaChay = CapNhat.PhienBan, LichNghi = NamLichMoi() };
-        CapNhatNgayNghi();
+        if (!docDuoc) tt = new TrangThai { DaDatTuChay = true, BanDaChay = CapNhat.PhienBan, LichNghi = NamLichMoi(), DaThemMoc = true };
         boNhac = new BoNhac(lich, tt);
         giaiTri = new GiaiTri(tt, delegate { LuuTrangThai(); });
 
@@ -96,6 +95,7 @@ class Khay : ApplicationContext
             tt.BanDaChay = CapNhat.PhienBan;
             if (LuuTrangThai()) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero); // SHCNE_ASSOCCHANGED: Explorer nạp lại biểu tượng của file .exe
         }
+        CapNhatCaiDat(); // làm sau cùng: bản mới sập khi đang khởi động thì bản cũ còn đọc được file cài đặt
         nhip.Tick += delegate { Nhip(); };
         nhip.Start();
         Nhip();
@@ -313,17 +313,21 @@ class Khay : ApplicationContext
 
     // ---------- Ngày nghỉ ----------
 
-    // Mỗi khi phần mềm mang lịch nghỉ năm mới thì đưa vào file cài đặt của máy một lần. Sau đó người dùng sửa thế nào giữ thế ấy.
     static int NamLichMoi() { return NgayNghi.DocFile(CaiDatMacDinh()).Last().Den.Year; }
 
-    void CapNhatNgayNghi()
+    // Mỗi khi phần mềm mang lịch nghỉ năm mới hay mốc nhắc mới thì đưa vào file cài đặt của máy một lần. Sau đó người dùng sửa thế nào giữ thế ấy.
+    void CapNhatCaiDat()
     {
         try
         {
             int nam = NamLichMoi();
-            if (tt.LichNghi >= nam || !File.Exists(fileCaiDat)) return;
-            LichLam.GhiTep(fileCaiDat, NgayNghi.Gop(File.ReadAllLines(fileCaiDat), CaiDatMacDinh(), DateTime.Today));
+            if (tt.LichNghi >= nam && tt.DaThemMoc || !File.Exists(fileCaiDat)) return;
+            string[] d = File.ReadAllLines(fileCaiDat);
+            if (tt.LichNghi < nam) d = NgayNghi.Gop(d, CaiDatMacDinh(), DateTime.Today);
+            if (!tt.DaThemMoc) d = LichLam.ThemMoc(d);
+            LichLam.GhiTep(fileCaiDat, d);
             tt.LichNghi = nam;
+            tt.DaThemMoc = true;
             LuuTrangThai();
         }
         catch (FormatException) { } // NapCaiDatNeuDoi sẽ báo dòng bị lỗi

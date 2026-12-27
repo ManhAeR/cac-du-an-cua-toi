@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-enum LoaiBao { Khong, Truoc60, Truoc30, HetGio }
+enum LoaiBao { Khong, Truoc60, Truoc30, Truoc15, Truoc5, HetGio }
 
 // Một kỳ nghỉ, ứng với một dòng "Nghi=từ-đến ; tên" trong gio-lam.ini
 class NgayNghi
@@ -89,7 +89,8 @@ class LichLam
     public bool PhaoHoa { get; private set; }
     readonly HashSet<DayOfWeek> ngayLam = new HashSet<DayOfWeek>();
     readonly HashSet<DateTime> ngayNghi = new HashSet<DateTime>();
-    HashSet<int> nhacTruoc = new HashSet<int> { 60, 30 };
+    public static readonly int[] CacMoc = { 60, 30, 15, 5 }; // số phút nhắc trước
+    HashSet<int> nhacTruoc = new HashSet<int>(CacMoc);
 
     public static LichLam Doc(string[] cacDong)
     {
@@ -148,9 +149,10 @@ class LichLam
         if (s == "0") return kq;
         foreach (string p in s.Split(','))
         {
-            string phut = p.Trim();
-            if (phut != "60" && phut != "30") throw new FormatException("chỉ nhận 60,30 hoặc 60 hoặc 30, hay 0 để bỏ nhắc trước");
-            kq.Add(int.Parse(phut));
+            const string loi = "chỉ nhận các số 60, 30, 15, 5 cách nhau bằng dấu phẩy, hay 0 để bỏ nhắc trước";
+            int phut = DocSo(p, 5, 60, loi);
+            if (!CacMoc.Contains(phut)) throw new FormatException(loi);
+            kq.Add(phut);
         }
         return kq;
     }
@@ -187,6 +189,13 @@ class LichLam
         }
         if (!daCo) kq.Add(ten + "=" + giaTri);
         return kq.ToArray();
+    }
+
+    // Máy đã cài đang bật cả hai mốc cũ thì bật luôn hai mốc mới; đã bớt mốc nào thì giữ nguyên.
+    public static string[] ThemMoc(string[] cacDong)
+    {
+        LichLam lich = Doc(cacDong);
+        return lich.CoNhac(60) && lich.CoNhac(30) ? DatMuc(cacDong, "NhacTruoc", string.Join(",", CacMoc)) : cacDong;
     }
 
     public bool CoNhac(int phut) { return nhacTruoc.Contains(phut); }
@@ -267,6 +276,8 @@ class LichLam
         DateTime? tan = GioTan(gio, tt);
         if (tan == null) return LoaiBao.Khong;
         if (gio >= tan) return gio < tan + ChoPhepTre ? LoaiBao.HetGio : LoaiBao.Khong;
+        if (CoNhac(5) && gio >= tan - TimeSpan.FromMinutes(5)) return LoaiBao.Truoc5;
+        if (CoNhac(15) && gio >= tan - TimeSpan.FromMinutes(15)) return LoaiBao.Truoc15;
         if (CoNhac(30) && gio >= tan - TimeSpan.FromMinutes(30)) return LoaiBao.Truoc30;
         if (CoNhac(60) && gio >= tan - TimeSpan.FromMinutes(60)) return LoaiBao.Truoc60;
         return LoaiBao.Khong;
@@ -277,7 +288,7 @@ class LichLam
 class TrangThai
 {
     const string Mau = "dd/MM/yyyy HH:mm";
-    static readonly LoaiBao[] CacLoai = { LoaiBao.Truoc60, LoaiBao.Truoc30, LoaiBao.HetGio };
+    static readonly LoaiBao[] CacLoai = { LoaiBao.Truoc60, LoaiBao.Truoc30, LoaiBao.Truoc15, LoaiBao.Truoc5, LoaiBao.HetGio };
 
     // RiengHomNay: lúc tan làm riêng. KhongNhac: ngày bắt đầu của ca được chọn không nhắc.
     // AnLinhVat: ngày bắt đầu của ca được chọn ẩn linh vật. ViTri: chỗ người dùng kéo linh vật tới, null là góc mặc định.
@@ -287,12 +298,14 @@ class TrangThai
     public bool DaDatTuChay;
     // Năm của lịch nghỉ dựng sẵn đã đưa vào gio-lam.ini lần gần nhất, 0 là chưa lần nào.
     public int LichNghi;
+    // Đã xét việc bật thêm mốc nhắc 15 và 5 phút cho máy này một lần.
+    public bool DaThemMoc;
     // Phiên bản chạy lần gần nhất trên máy này.
     public string BanDaChay = "";
     // Số thứ tự câu slogan sẽ hiện ở lần nhắc tới, null là chưa hiện câu nào.
     public int? SloganTruoc, SloganHetGio;
     // Theo LoaiBao: giờ tan làm của lần nhắc đã bấm TẮT.
-    public readonly DateTime[] DaTat = new DateTime[4];
+    public readonly DateTime[] DaTat = new DateTime[(int)LoaiBao.HetGio + 1];
 
     public static TrangThai Doc(string[] cacDong)
     {
@@ -305,6 +318,7 @@ class TrangThai
             DateTime g;
             if (ten == "ViTri") tt.ViTri = DocViTri(giaTri);
             else if (ten == "DaDatTuChay") tt.DaDatTuChay = giaTri == "1";
+            else if (ten == "DaThemMoc") tt.DaThemMoc = giaTri == "1";
             else if (ten == "BanDaChay") tt.BanDaChay = giaTri;
             else if (ten == "LichNghi") tt.LichNghi = DocThuTu(giaTri) ?? 0;
             else if (ten == "SloganTruoc") tt.SloganTruoc = DocThuTu(giaTri);
@@ -337,6 +351,7 @@ class TrangThai
         if (ViTri != null) kq.Add("ViTri=" + ViTri.Value.X + "," + ViTri.Value.Y);
         if (DaDatTuChay) kq.Add("DaDatTuChay=1");
         if (BanDaChay != "") kq.Add("BanDaChay=" + BanDaChay);
+        if (DaThemMoc) kq.Add("DaThemMoc=1");
         if (LichNghi != 0) kq.Add("LichNghi=" + LichNghi);
         if (SloganTruoc != null) kq.Add("SloganTruoc=" + SloganTruoc);
         if (SloganHetGio != null) kq.Add("SloganHetGio=" + SloganHetGio);
@@ -351,7 +366,7 @@ class TrangThai
 class BoNhac
 {
     readonly TrangThai tt;
-    readonly DateTime[] daBao = new DateTime[4]; // theo LoaiBao: giờ tan làm của lần đã báo
+    readonly DateTime[] daBao = new DateTime[(int)LoaiBao.HetGio + 1]; // theo LoaiBao: giờ tan làm của lần đã báo
     DateTime? nhacLai;
 
     public LichLam Lich;

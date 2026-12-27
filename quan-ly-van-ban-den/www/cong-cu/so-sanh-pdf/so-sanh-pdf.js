@@ -3,7 +3,6 @@ const ban = [null, null], nhan = [...document.querySelectorAll('.cc-tha b')], CH
 const luot = [0, 0];   // chọn lại tệp cho một ô khi tệp trước còn đang đọc: chỉ nhận tệp chọn sau
 
 vungTha(/\.pdf$/i, async (tep, o) => {
-  if (o < 0) o = ban[0] && !ban[1] ? 1 : 0;   // thả ngoài hai ô: vào ô còn trống
   const loi = []; boKetQua();
   for (const [j, f] of tep.entries()) {
     const i = (o + j) % 2, l = ++luot[i]; ban[i] = null; nhan[i].textContent = 'Đang đọc ' + f.name + '…';
@@ -16,4 +15,4 @@ vungTha(/\.pdf$/i, async (tep, o) => {
   }
   if (loi.length) baoLoi(loi.join('\n'));
   if (ban.every(Boolean)) try { soSanh(...ban); } catch (e) { baoLoi(e.message); }
-});
+}, i => ban[i]);

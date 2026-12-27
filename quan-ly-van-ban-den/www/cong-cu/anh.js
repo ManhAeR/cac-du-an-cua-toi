@@ -13,7 +13,6 @@ function raCanvas(b, canh = 3508, xoay = 0) {
   g.translate(c.width / 2, c.height / 2); g.rotate(xoay * Math.PI / 180); g.drawImage(b, -w / 2, -h / 2, w, h);
   return c;
 }
-const thanhBlob = (c, loai = 'image/jpeg', q = .9) => new Promise((ok, hong) => c.toBlob(b => b ? ok(b) : hong(new Error('Máy không đủ bộ nhớ cho ảnh này')), loai, q));
 // Kéo chuột (hoặc ngón tay) trên canvas để khoanh một vùng: xong([x, y, rộng, cao]) theo tỷ lệ 0–1 của ảnh. Canvas nằm trong .cc-khung
 function khoanhVung(c, xong) {
   const o = document.createElement('div'); o.className = 'cc-vung'; o.hidden = true; c.parentNode.append(o);

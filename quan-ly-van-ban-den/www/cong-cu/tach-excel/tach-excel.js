@@ -34,7 +34,7 @@ async function tach(k) {
   // Bảng chữ dùng chung chứa chữ của cả sổ: xóa trắng chữ trang này không dùng, giữ nguyên thứ tự
   const dung = new Set(the(tr, 'c').filter(c => c.getAttribute('t') === 's').map(c => +the(c, 'v')[0]?.textContent)), sua = { [so.duong]: vietXml(wb), [t.duong]: vietXml(tr) };
   const lkSo = so.lk.filter(l => l.dich === t.duong || ['styles', 'theme', 'sharedStrings'].includes(l.loai)), ss = lkSo.find(l => l.loai === 'sharedStrings');
-  if (ss) { const d = xml(await z.file(ss.dich).async('string')); the(d, 'si').forEach((s, i) => { if (!dung.has(i)) s.replaceChildren(d.createElementNS(XL_NS, 't')); }); sua[ss.dich] = vietXml(d); }
+  if (ss) { const d = (so.chu = so.chu || xml(await z.file(ss.dich).async('string'))).cloneNode(true); the(d, 'si').forEach((s, i) => { if (!dung.has(i)) s.replaceChildren(d.createElementNS(XL_NS, 't')); }); sua[ss.dich] = vietXml(d); }
 
   async function chep(p, lk) {
     if (da.has(p) || !z.file(p)) return;
@@ -55,9 +55,7 @@ async function tach(k) {
 }
 function ve() {
   const ds = so ? so.trang : [];
-  document.body.classList.toggle('cc-co-tep', ds.length > 0);
-  $('#khungDs').hidden = $('#lam').disabled = !ds.length;
-  $('#ds').innerHTML = ds.map((t, i) => dongTep(t.ten, t.an ? 'đang ẩn trong tệp gốc' : '', i, nutDong(i, 'download', 'Tải trang tính này'))).join('');
+  veDs(ds, (t, i) => dongTep(t.ten, t.an ? 'đang ẩn trong tệp gốc' : '', i, nutDong(i, 'download', 'Tải trang tính này')));
 }
 $('#ds').onclick = e => { const b = e.target.closest('button'); if (b) dangLam(b, '…', async () => taiVe(...(await tach(+b.dataset.v)).reverse())); };
 $('#lam').onclick = () => dangLam($('#lam'), 'Đang tách…', async chu => {
@@ -65,8 +63,4 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tách…', async chu => {
   for (let k = 0; k < so.trang.length; k++) { chu(`Đang tách trang tính ${k + 1}/${so.trang.length}…`); ra.push(await tach(k)); }
   await taiNhieu(ra, boDuoi(tep.name) + ' - tách sheet.zip');
 });
-vungTha(/\.(xlsx|xlsm|xls)$/i, async ([f]) => {
-  try { const m = await moXlsx(f), s = await moSo(m); z = m; so = s; tep = f; } catch (e) { so = null; baoLoi(e.message); }
-  $('.cc-tha b').textContent = so ? f.name : 'Kéo thả một tệp Excel vào đây';
-  ve();
-});
+motTep(t => { ({ tep, z, so } = t || { tep: null, z: null, so: null }); ve(); }, async f => ({ tep: f, ...await moXlsx(f) }), /\.(xlsx|xlsm|xls)$/i);

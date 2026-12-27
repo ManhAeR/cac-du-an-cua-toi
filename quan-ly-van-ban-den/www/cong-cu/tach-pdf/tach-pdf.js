@@ -13,8 +13,8 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tách…', async chu => {
   for (let a = 1; a <= t.trang; a += cum) {
     const b = Math.min(a + cum - 1, t.trang); chu(`Đang tách trang ${a}/${t.trang}…`);
     const d = await tach(Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i));
-    ra.push([`${goc} - trang ${a === b ? a : a + '-' + b}.pdf`, new Blob([await d.save()], { type: 'application/pdf' })]);
+    ra.push([`${goc} - trang ${a === b ? a : a + '-' + b}.pdf`, await blobPdf(d)]);
   }
   await taiNhieu(ra, goc + ' - đã tách.zip');
 });
-motPdf(x => { t = x; });
+motTep(x => { t = x; });

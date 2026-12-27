@@ -16,7 +16,7 @@
 .cc-co-tep .cc-tha .ico{width:24px;height:24px}
 
 .cc-so{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.cc-so .stat{display:flex;flex-direction:column;gap:2px;padding:12px 18px}
+.cc .stat{display:flex;flex-direction:column;gap:2px;padding:12px 18px}
 .cc-o{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
 .cc-o > input,.cc-o > select{width:100%;box-sizing:border-box}
 .cc-o > span{color:var(--muted);font-size:.93em}
@@ -42,18 +42,17 @@
 .cc-xem{max-height:46vh;overflow:auto;white-space:pre-wrap;line-height:1.55;overflow-wrap:anywhere}
 .cc-dau{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
 .cc-dau h3{margin:0}
-.cc-mot{display:flex;flex-direction:column;gap:2px;padding:12px 18px}
 .cc-tick{display:flex;align-items:center;gap:8px;margin:0 0 14px;cursor:pointer}
 .cc-tick input{flex:none;width:auto}
-.cc [hidden]{display:none!important}
 
 /* Lưới hình thu nhỏ các trang (Sắp xếp, xoay, xóa trang) */
 .cc-trang{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px}
 .cc-trang li{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;background:var(--card);border:1px solid var(--line);border-radius:14px;cursor:grab}
 .cc-trang li.keo{opacity:.45}
 .cc-trang li.dich{outline:2px solid #38bdf8}
-.cc-trang .nut{display:flex;gap:4px}
-.cc-trang .nut button{padding:5px 8px}
+.cc-trang .nut{display:flex;gap:4px;width:100%}
+:root .cc-trang .nut button{flex:1;min-width:0;padding:5px 0;justify-content:center}
+:root .cc-trang .nut .ico{margin:0}
 .cc-hinh{width:150px;height:150px;display:flex;align-items:center;justify-content:center}
 .cc-hinh img{max-width:100%;max-height:100%;border:1px solid var(--line);background:#fff}
 

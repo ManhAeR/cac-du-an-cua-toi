@@ -17,4 +17,4 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang đánh số…', async () =>
   });
   await luuPdf(doc, boDuoi(tep.name) + ' - đánh số.pdf');
 });
-motPdf(t => { tep = t && t.tep; }, async f => ({ ...await docPdf(f), tep: f }));
+motTep(t => { tep = t && t.tep; });

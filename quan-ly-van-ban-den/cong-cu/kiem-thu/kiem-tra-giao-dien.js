@@ -9,7 +9,7 @@ const html = docWww('index.html');
 const ma = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
 
 const theme = docWww('assets', 'theme.js');
-const maLuu = theme.slice(theme.indexOf('  let hen = 0'), theme.indexOf('  if (!TRANG_CONG_CU) {\n    kiemTraMacDinh'));
+const maLuu = theme.slice(theme.indexOf('  let hen = 0'), theme.indexOf('  kiemTraMacDinh();\n'));
 const maMacDinh = theme.slice(theme.indexOf("  const KEY_MD = "), theme.indexOf('  // Chuyển giá trị Độ rộng cửa sổ')) + theme.match(/^ *window\.addEventListener\('storage', e => \{ if \(\(e\.key.*$/m)[0];
 
 // Trang Hướng dẫn sử dụng (www/huong-dan) và menu Khác (theme.js): hướng dẫn từng vai trò phải khớp menu của vai trò đó

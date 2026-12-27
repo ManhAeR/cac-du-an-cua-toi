@@ -10,13 +10,10 @@ async function them(tep) {
   ve();
 }
 function ve() {
-  document.body.classList.toggle('cc-co-tep', ds.length > 0);
-  $('#khungDs').hidden = !ds.length;
-  $('#ds').innerHTML = ds.map((x, i) => dongTep(x.ten, `${x.trang} trang · ${co(x.co)}${x.ky ? ' · có chữ ký số' : ''}`, i, nutXep(i, ds.length) + nutBo)).join('');
-  $('#ds').querySelectorAll('li').forEach(li => li.draggable = true);
+  veDs(ds, (x, i) => dongTep(x.ten, `${x.trang} trang · ${co(x.co)}${x.ky ? ' · có chữ ký số' : ''}`, i, nutXep(i, ds.length) + nutBo), true);
   $('#soTep').textContent = ds.length;
   $('#soTrang').textContent = ds.reduce((t, x) => t + x.trang, 0);
-  $('#lam').disabled = ds.length < 2;
+  if (ds.length < 2) $('#lam').disabled = true;
   $('#ten').placeholder = ds.length ? boDuoi(ds[0].ten) + ' - gộp' : 'Tự đặt theo tệp đầu tiên';
   baoKy(ds.some(x => x.ky));
 }

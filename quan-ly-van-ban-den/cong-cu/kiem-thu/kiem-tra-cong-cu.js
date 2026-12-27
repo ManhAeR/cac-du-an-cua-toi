@@ -79,7 +79,7 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
     // Kích thước và màu tại vài điểm (tỷ lệ 0–1) của một ảnh tải về, đọc bằng chính trình duyệt
     const xemAnh = (dl, loai, diem = []) => js(`(async()=>{const b=await createImageBitmap(await new Promise(r=>{const s=atob('${dl.toString('base64')}'),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);r(new Blob([u],{type:'${loai}'}))}));const c=document.createElement('canvas');c.width=b.width;c.height=b.height;const x=c.getContext('2d');x.drawImage(b,0,0);return{w:b.width,h:b.height,mau:${JSON.stringify(diem)}.map(([p,q])=>[...x.getImageData(p*(b.width-1)|0,q*(b.height-1)|0,1,1).data].slice(0,3))}})()`);
     const gan = (a, b, s = 40) => a.every((v, i) => Math.abs(v - b[i]) <= s);
-    const chuPdf = async dl => { ghi('doc-lai.pdf', dl); return js(`(async()=>{const m=await import('/cong-cu/thu-vien/pdf.min.js');m.GlobalWorkerOptions.workerSrc='/cong-cu/thu-vien/pdf.worker.min.js';const s=atob('${dl.toString('base64')}'),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);const d=await m.getDocument({data:u,isEvalSupported:false}).promise,r=[];for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),v=p.getViewport({scale:1});r.push((await p.getTextContent()).items.filter(t=>t.str.trim()).map(t=>{const[x,y]=v.convertToViewportPoint(t.transform[4],t.transform[5]);return{chu:t.str,x:x/v.width,y:y/v.height}}))}return r})()`); };
+    const chuPdf = async dl => { return js(`(async()=>{const m=await import('/cong-cu/thu-vien/pdf.min.js');m.GlobalWorkerOptions.workerSrc='/cong-cu/thu-vien/pdf.worker.min.js';const s=atob('${dl.toString('base64')}'),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);const d=await m.getDocument({data:u,isEvalSupported:false}).promise,r=[];for(let i=1;i<=d.numPages;i++){const p=await d.getPage(i),v=p.getViewport({scale:1});r.push((await p.getTextContent()).items.filter(t=>t.str.trim()).map(t=>{const[x,y]=v.convertToViewportPoint(t.transform[4],t.transform[5]);return{chu:t.str,x:x/v.width,y:y/v.height}}))}return r})()`); };
 
     for (const m of ['Page', 'Runtime', 'Log', 'Network', 'DOM']) await g(m + '.enable');
     await g('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: RA });
@@ -194,7 +194,7 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
         await xlsx('Quý 1.xlsx', [['Sổ', [['Tên', 'Ngày', 'Số tiền'], ['Nguyễn An', { ngay: 46000 }, 1500], ['Lê Bình', { ngay: 46001 }, { f: 'C2*2', v: 3000 }]]], ['Trống', []]]);
         ghi('Quý 2.csv', '\ufeffSố tiền;Tên;Điện thoại\r\n250;"Trần; Cường";0987654321\r\n');
         await nap(0, 'Quý 1.xlsx', 'Quý 2.csv'); await den('document.querySelectorAll("#ds li").length===2 && !lam.disabled'); kt('trang tính trống không đưa vào danh sách', true); await chon({ nguon: true }); await lam();
-        const doc = async (dl) => { ghi('doc-lai.xlsx', dl); return js(`docBang(new File([Uint8Array.from(atob('${dl.toString('base64')}'),c=>c.charCodeAt(0))],'x.xlsx')).then(d=>d.map(b=>[b.ten,b.hang.map(h=>h.map(o=>o instanceof Object?{ngay:o.ngay}:o))]))`); };
+        const doc = async (dl) => { return js(`docBang(new File([Uint8Array.from(atob('${dl.toString('base64')}'),c=>c.charCodeAt(0))],'x.xlsx')).then(d=>d.map(b=>[b.ten,b.hang.map(h=>h.map(o=>o instanceof Object?{ngay:o.ngay}:o))]))`); };
         let b = await doc(await tep('Bảng gộp.xlsx'));
         kt('nối dòng theo tên cột, giữ ngày, số, số 0 đầu', JSON.stringify(b[0][1]) === JSON.stringify([['Tên', 'Ngày', 'Số tiền', 'Điện thoại', 'Nguồn'], ['Nguyễn An', { ngay: 46000 }, 1500, '', 'Quý 1.xlsx'], ['Lê Bình', { ngay: 46001 }, 3000, '', 'Quý 1.xlsx'], ['Trần; Cường', '', 250, '0987654321', 'Quý 2.csv']]), b);
         await chon({ cach: 'rieng' }); await lam(); b = await doc(await tep('Bảng gộp.xlsx')); kt('mỗi bảng một trang tính', b.map(x => x[0]).join('|') === 'Quý 1|Quý 2' && b[1][1].length === 2, b);
@@ -208,6 +208,8 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
         kt('mỗi trang tính một tệp', t.join('|') === 'Lương - Phòng A.xlsx|Lương - Phòng B.xlsx', t); const mo = async k => { const y = await JSZip.loadAsync(await z.file(t[k]).async('nodebuffer')); let s = ''; for (const f of Object.values(y.files)) if (!f.dir) s += '\n' + f.name + '\n' + await f.async('string'); return s; };
         const a = await mo(0), b = await mo(1); kt('không sót dữ liệu của trang tính khác', !a.includes('BÍ MẬT B') && !a.includes('Phòng B') && !b.includes('Nguyễn An') && !b.includes('Phòng A'), [a.match(/.{40}(BÍ MẬT B|Phòng B).{20}/), b.match(/.{40}(Nguyễn An|Phòng A).{20}/)]);
         kt('giữ định dạng và công thức trong trang; công thức trỏ sang trang khác còn giá trị', a.includes('width="33"') && a.includes('SUM(1,2)') && !/<f[ >]/.test(b) && /<v>4<\/v>/.test(b));
+        await xlsx('Chậm.xlsx', [['Một', [['Tên'], ['An']]]]); await js('{const cat=Blob.prototype.slice; Blob.prototype.slice=function(...a){const p=cat.apply(this,a); if(this.name==="Chậm.xlsx"){const d=p.arrayBuffer.bind(p); p.arrayBuffer=()=>new Promise(r=>setTimeout(r,700)).then(d)} return p}}');
+        await nap(0, 'Chậm.xlsx'); await nap(0, 'Lương.xlsx'); await ngu(1500); kt('chọn tệp khác khi tệp trước còn đang đọc: giữ tệp chọn sau', await js('document.querySelectorAll("#ds li").length===2 && document.querySelector(".cc-tha b").textContent==="Lương.xlsx"'));
       },
       async 'so-sanh-van-ban'() {
         await js(`a.value='Điều 1. Áp dụng từ ngày 01/01.\\nĐiều 2. Giữ nguyên.'; b.value='Điều 1. Áp dụng từ ngày 15/01.\\nĐiều 2. Giữ nguyên.\\n<img src=x onerror=alert(1)>'; b.dispatchEvent(new Event('input',{bubbles:true}))`); await den('!!document.querySelector("#kq ins")');
@@ -226,6 +228,9 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
     const ma = fs.readdirSync(path.join(WWW, 'cong-cu'), { recursive: true }).filter(t => /\.(js|html)$/.test(t) && !/thu-vien/.test(t)).map(t => [t, fs.readFileSync(path.join(WWW, 'cong-cu', t), 'utf8')]);
     kt('không dùng máy ảnh, micrô', !ma.some(([, s]) => /getUserMedia|mediaDevices|\bcapture\b/.test(s)));
     kt('trang nào cũng chặn gọi mạng (CSP connect-src none)', ma.filter(([t]) => t.endsWith('.html')).every(([, s]) => /connect-src 'none'/.test(s) && /default-src 'none'/.test(s) && /form-action 'none'/.test(s)));
+    // Cửa sổ công cụ mở riêng (sessionStorage trống): dùng lại kết quả thử hiệu ứng, máy yếu không phải thử lại ở từng cửa sổ
+    await js('sessionStorage.clear(); localStorage.removeItem("vbd_hieu_ung")'); await mo('gop-pdf'); kt('thử hiệu ứng xong thì ghi nhớ trên máy', await den('!!localStorage.getItem("vbd_hieu_ung")', 10000).catch(() => false));
+    await js('sessionStorage.clear(); localStorage.setItem("vbd_hieu_ung","tat")'); await mo('gop-pdf'); kt('cửa sổ công cụ dùng lại kết quả đã thử', await js('document.documentElement.dataset.hieuUng') === 'tat'); await js('localStorage.removeItem("vbd_hieu_ung")');
     for (const [t, ten, bt] of menu) {
       if ((chi.length && !chi.includes(t)) || !MUC[t]) continue;
       console.log(ten);

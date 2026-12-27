@@ -1,10 +1,7 @@
 let ds = [];   // [{ ten, nguon: tên tệp, hang }] – mỗi trang tính có dữ liệu là một dòng
 
 function ve() {
-  document.body.classList.toggle('cc-co-tep', ds.length > 0);
-  $('#khungDs').hidden = !ds.length; $('#lam').disabled = !ds.length;
-  $('#ds').innerHTML = ds.map((x, i) => dongTep(x.ten, `${x.hang.length.toLocaleString('vi-VN')} dòng`, i, nutXep(i, ds.length) + nutBo)).join('');
-  $('#ds').querySelectorAll('li').forEach(li => li.draggable = true);
+  veDs(ds, (x, i) => dongTep(x.ten, `${x.hang.length.toLocaleString('vi-VN')} dòng`, i, nutXep(i, ds.length) + nutBo), true);
 }
 // Nối các dòng, khớp cột theo tên (không phân biệt hoa thường, khoảng trắng); cột chỉ có ở một bảng thì bảng khác để trống
 function noiBang(ds, hangDau, themNguon) {

@@ -12,6 +12,12 @@ function giaiMa(buf) {
   if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);
   try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1258').decode(b).normalize('NFC'); }
 }
+// XML trong tệp Word, Excel
+const XML_DAU = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+const the = (el, ten) => [...el.getElementsByTagNameNS('*', ten)];   // nhiều phần mềm ghi thẻ có tiền tố: <x:row>
+const chuXml = s => thoat(s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ''));   // bỏ ký tự XML không cho phép
+const thanhBlob = (c, loai = 'image/jpeg', q = .9) => new Promise((ok, hong) => c.toBlob(b => b ? ok(b) : hong(new Error('Máy không đủ bộ nhớ cho ảnh này')), loai, q));
 function taiVe(blob, ten) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = ten; a.click();
@@ -31,11 +37,12 @@ async function taiNhieu(ds, tenZip) {
 function baoLoi(chu) { const o = $('#loi'); o.hidden = !chu; o.firstElementChild.textContent = chu || ''; }
 
 // Vùng thả tệp: bấm để chọn, kéo thả vào bất kỳ đâu trên trang, hoặc Ctrl+V. duoi: mẫu đuôi tệp nhận được.
-// nhan(tệp, ô): ô thả thứ mấy; -1 = thả ngoài các ô hoặc dán (trang có hai ô tự chọn ô còn trống)
-function vungTha(duoi, nhan) {
+// nhan(tệp, ô): ô thả thứ mấy; thả ngoài các ô hoặc dán: vào ô còn trống (trang có hai ô: daCo(ô) = ô đó đã có tệp)
+function vungTha(duoi, nhan, daCo) {
   const os = [...document.querySelectorAll('.cc-tha')], nhieu = os[0].querySelector('input').multiple;
   const vao = (ds, i) => {
     if (dangBan) return;
+    if (i < 0) i = daCo && daCo(0) && !daCo(1) ? 1 : 0;
     const tep = [...ds], duoc = tep.filter(f => duoi.test(f.name)), bo = tep.filter(f => !duoi.test(f.name));
     baoLoi(bo.length ? 'Không dùng được tệp: ' + bo.map(f => f.name).join(', ') : '');
     if (duoc.length) nhan(nhieu ? duoc : duoc.slice(0, os.length), i);
@@ -80,15 +87,22 @@ const nutDong = (v, icon, ten, tat) => `<button type="button" data-v="${v}" titl
 const nutXep = (i, n) => nutDong(-1, 'chevron-up', 'Đưa lên', !i) + nutDong(1, 'chevron-down', 'Đưa xuống', i === n - 1);
 const nutBo = nutDong(0, 'close', 'Bỏ khỏi danh sách');
 const dongTep = (ten, phu, i, nut, dau = `<span class="stt">${i + 1}</span>`, sai) => `<li data-i="${i}">${dau}<span class="ten"><b title="${thoat(ten)}">${thoat(ten)}</b><small${sai ? ' class="sai"' : ''}>${thoat(phu)}</small></span><span class="nut">${nut}</span></li>`;
+// Vẽ lại danh sách tệp ở #ds; keo: kéo dòng để đổi thứ tự
+function veDs(ds, dong, keo) {
+  document.body.classList.toggle('cc-co-tep', ds.length > 0);
+  $('#khungDs').hidden = !ds.length; $('#lam').disabled = dangBan || !ds.length;
+  $('#ds').innerHTML = ds.map(dong).join('');
+  if (keo) $('#ds').querySelectorAll('li').forEach(li => li.draggable = true);
+}
 
 // ---- PDF (cần pdf-lib.min.js) ----
-// Mở tệp PDF để sửa: { ten, co, trang, ky, doc }
+// Mở tệp PDF để sửa: { tep, ten, co, trang, ky, doc }
 async function docPdf(f) {
   const b = new Uint8Array(await f.arrayBuffer()); let doc;
-  try { doc = await PDFLib.PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false }); if (!doc.isEncrypted) doc.getPageCount(); }
+  try { doc = await PDFLib.PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false, parseSpeed: PDFLib.ParseSpeeds.Fast }); if (!doc.isEncrypted) doc.getPageCount(); }
   catch (e) { throw new Error(f.name + ': tệp hỏng hoặc không phải PDF'); }
   if (doc.isEncrypted) throw new Error(f.name + ': tệp bị khóa (có mật khẩu hoặc chặn chỉnh sửa)');
-  return { ten: f.name, co: f.size, trang: doc.getPageCount(), ky: coChuKy(b), doc };
+  return { tep: f, ten: f.name, co: f.size, trang: doc.getPageCount(), ky: coChuKy(b), doc };
 }
 // Chữ ký số luôn ghi /ByteRange dạng chữ thường trong tệp (không nằm trong phần nén)
 function coChuKy(b) {
@@ -100,18 +114,21 @@ function baoKy(ky) {
   $('#canhKy').hidden = !ky;
   $('#canhKy p').textContent = 'Tệp có chữ ký số. Tệp mới tạo chỉ còn hình chữ ký, không còn giá trị xác thực. Hãy giữ lại tệp gốc.';
 }
-const luuPdf = async (doc, ten) => taiVe(new Blob([await doc.save()], { type: 'application/pdf' }), ten);
-// Trang chỉ làm việc với một tệp PDF: đọc tệp, ghi tên và số trang, bật nút #lam. xong(tệp) chạy sau khi đọc được, tệp null = không đọc được
-function motPdf(xong, doc = docPdf) {
+// mặc định pdf-lib nghỉ sau mỗi 50 mục: tệp vài trăm trang chậm gấp nhiều lần
+const blobPdf = async doc => new Blob([await doc.save({ objectsPerTick: 1500 })], { type: 'application/pdf' });
+const luuPdf = async (doc, ten) => taiVe(await blobPdf(doc), ten);
+const nhungJpg = async (doc, c, q) => doc.embedJpg(await (await thanhBlob(c, 'image/jpeg', q)).arrayBuffer());
+// Trang chỉ làm việc với một tệp: đọc tệp, ghi tên và số trang, bật nút #lam. xong(tệp) chạy sau khi đọc được, tệp null = không đọc được
+function motTep(xong, doc = docPdf, duoi = /\.pdf$/i) {
   const chu = $('.cc-tha b'), cu = chu.textContent; let luot = 0;
-  vungTha(/\.pdf$/i, async ([f]) => {
+  vungTha(duoi, async ([f]) => {
     const l = ++luot; let t = null;
     $('#lam').disabled = true; chu.textContent = 'Đang đọc ' + f.name + '…';
     try { t = await doc(f); } catch (e) { console.warn(e); if (l === luot) baoLoi(e.message); }
     if (l !== luot) return;
     chu.textContent = t ? f.name : cu;
     document.body.classList.toggle('cc-co-tep', !!t);
-    $('#soTrang').textContent = t ? t.trang : 0;
+    if ($('#soTrang')) $('#soTrang').textContent = t ? t.trang : 0;
     if ($('#canhKy')) baoKy(t && t.ky);
     $('#lam').disabled = !t;
     xong(t);

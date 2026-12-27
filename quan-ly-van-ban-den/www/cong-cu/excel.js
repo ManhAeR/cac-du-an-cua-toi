@@ -1,14 +1,13 @@
 // Đọc và ghi tệp Excel .xlsx, đọc CSV (cần jszip.min.js)
-const XML_DAU = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', XL_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const XL_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const LOAI_LK = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', LK_NS = 'http://schemas.openxmlformats.org/package/2006/relationships', XL_CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
-const xml = s => new DOMParser().parseFromString(s, 'application/xml');
-const the = (el, ten) => [...el.getElementsByTagNameNS('*', ten)];   // nhiều phần mềm ghi thẻ có tiền tố: <x:row>
 const vietXml = d => { const s = new XMLSerializer().serializeToString(d); return s.startsWith('<?xml') ? s : XML_DAU + s; };
 
+// Mở tệp Excel: { z: tệp zip, so: sổ tính (moSo) }
 async function moXlsx(f) {
   const dau = new Uint8Array(await f.slice(0, 4).arrayBuffer());
   if (dau[0] === 0xd0 && dau[1] === 0xcf) throw new Error(f.name + ': tệp .xls kiểu cũ hoặc tệp có mật khẩu. Hãy mở bằng Excel, bỏ mật khẩu rồi "Lưu thành" .xlsx.');
-  try { const z = await JSZip.loadAsync(f); await moSo(z); return z; } catch (e) { console.warn(e); throw new Error(f.name + ': tệp hỏng hoặc không phải Excel .xlsx'); }
+  try { const z = await JSZip.loadAsync(f); return { z, so: await moSo(z) }; } catch (e) { console.warn(e); throw new Error(f.name + ': tệp hỏng hoặc không phải Excel .xlsx'); }
 }
 // Các liên kết của một phần trong tệp: [{ id, loai: phần cuối của kiểu, dich: đường dẫn trong tệp, ngoai }]
 const tepLk = p => p.replace(/([^/]*)$/, '_rels/$1.rels');
@@ -28,7 +27,7 @@ async function moSo(z) {
 // Mọi bảng có dữ liệu trong tệp: [{ ten, hang }]; ô là chữ, số, hoặc { ngay: số ngày kiểu Excel, kieu: 1 ngày | 2 ngày giờ | 3 giờ }
 async function docBang(f) {
   if (/\.csv$/i.test(f.name)) { const hang = docCsv(await f.arrayBuffer()); return hang.length ? [{ ten: boDuoi(f.name), hang }] : []; }
-  const z = await moXlsx(f), so = await moSo(z), phan = async loai => { const l = so.lk.find(l => l.loai === loai), t = l && z.file(l.dich); return t ? xml(await t.async('string')) : null; };
+  const { z, so } = await moXlsx(f), phan = async loai => { const l = so.lk.find(l => l.loai === loai), t = l && z.file(l.dich); return t ? xml(await t.async('string')) : null; };
   const chu = el => the(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('').replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\r/g, '');
   const ss = await phan('sharedStrings'), dsChu = ss ? the(ss, 'si').map(chu) : [], st = await phan('styles');
   const ma = {}; if (st) the(st, 'numFmt').forEach(n => ma[n.getAttribute('numFmtId')] = n.getAttribute('formatCode').replace(/"[^"]*"|\\.|\[[^\]]*\]|_./g, ''));
@@ -79,7 +78,7 @@ function tenTrang(ten, da) {
 // Ghi các bảng [{ ten, hang }] thành tệp .xlsx: hàng đầu in đậm và đứng yên khi cuộn
 async function vietXlsx(bang) {
   const z = new JSZip(), da = new Set(), ten = bang.map(b => tenTrang(b.ten, da));
-  const x = s => thoat(String(s).slice(0, 32767).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '')), chuCot = i => (i > 25 ? chuCot(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
+  const x = s => chuXml(String(s).slice(0, 32767)), chuCot = i => (i > 25 ? chuCot(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
   const o = (v, r, dau) => v === '' || v == null ? '' : typeof v === 'number' && isFinite(v) ? `<c r="${r}"${dau ? ' s="1"' : ''}><v>${v}</v></c>` : v.ngay != null ? `<c r="${r}" s="${v.kieu + 1}"><v>${v.ngay}</v></c>` : `<c r="${r}"${dau ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
   bang.forEach((b, k) => {
     const rong = []; b.hang.slice(0, 300).forEach(h => h.forEach((v, i) => rong[i] = Math.max(rong[i] || 8, Math.min(50, v.ngay != null ? 12 : String(v).length + 2))));

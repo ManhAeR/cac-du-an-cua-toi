@@ -1,9 +1,7 @@
 let ds = [];   // [{ tep, loi }]
 
 function ve() {
-  document.body.classList.toggle('cc-co-tep', ds.length > 0);
-  $('#khungDs').hidden = !ds.length; $('#lam').disabled = dangBan || !ds.length;
-  $('#ds').innerHTML = ds.map((x, i) => dongTep(x.tep.name, co(x.tep.size) + (x.loi ? ' · ' + x.loi : ''), i, nutBo, undefined, x.loi)).join('');
+  veDs(ds, (x, i) => dongTep(x.tep.name, co(x.tep.size) + (x.loi ? ' · ' + x.loi : ''), i, nutBo, undefined, x.loi));
 }
 danhSach($('#ds'), () => ds, ve);
 $('#xoaHet').onclick = () => { ds = []; baoLoi(''); ve(); };

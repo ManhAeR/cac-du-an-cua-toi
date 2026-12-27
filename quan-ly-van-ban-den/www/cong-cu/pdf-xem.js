@@ -17,7 +17,6 @@ export async function veTrang(pdf, i, tyLe) {
   p.cleanup();
   return c;
 }
-export const thanhAnh = (c, loai = 'image/jpeg', q = .9) => new Promise((ok, hong) => c.toBlob(b => b ? ok(b) : hong(new Error('Máy không đủ bộ nhớ để tạo ảnh này')), loai, q));
 
 // Chữ của từng trang: mỗi trang một danh sách đoạn { chu, co, giua }
 export async function docChu(pdf) {

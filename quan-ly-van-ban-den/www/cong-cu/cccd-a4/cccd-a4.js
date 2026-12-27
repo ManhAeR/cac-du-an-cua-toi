@@ -20,15 +20,14 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang tạo PDF…', async () => {
   for (const [i, { c, vung: [x, y, w, h] }] of mat.entries()) {
     const t = document.createElement('canvas'); t.width = Math.max(1, Math.round(w * c.width)); t.height = Math.max(1, Math.round(h * c.height));
     t.getContext('2d').drawImage(c, x * c.width, y * c.height, w * c.width, h * c.height, 0, 0, t.width, t.height);
-    const a = await d.embedJpg(await (await thanhBlob(t, 'image/jpeg', .93)).arrayBuffer()), n = Math.min(W / t.width, H / t.height), aw = t.width * n, ah = t.height * n;   // giữ tỷ lệ, không kéo méo
+    const a = await nhungJpg(d, t, .93), n = Math.min(W / t.width, H / t.height), aw = t.width * n, ah = t.height * n;   // giữ tỷ lệ, không kéo méo
     p.drawImage(a, { x: (p.getWidth() - aw) / 2, y: p.getHeight() - 25 * MM - H - i * (H + HO) + (H - ah) / 2, width: aw, height: ah });
   }
   await luuPdf(d, 'CCCD 2 mặt.pdf');
 });
 vungTha(DUOI_ANH, async (tep, o) => {
-  if (o < 0) o = mat[0] && !mat[1] ? 1 : 0;   // thả ngoài hai ô: vào ô còn trống
   for (const [j, f] of tep.entries()) {
     const i = (o + j) % 2;
     try { mat[i] = { b: await docAnh(f), xoay: 0, vung: [0, 0, 1, 1] }; ve(i); } catch (e) { baoLoi(e.message); }
   }
-});
+}, i => mat[i]);

@@ -10,7 +10,6 @@ const veAnh = (anh, w, h, nen) => {
   g.imageSmoothingQuality = 'high'; g.drawImage(anh, 0, 0, c.width, c.height);
   return c;
 };
-const xuat = (c, loai, q) => new Promise((ok, hong) => c.toBlob(b => b ? ok(b) : hong(new Error('ảnh quá lớn')), loai, q));
 
 async function nenMot(x, loai, cach, ngang) {
   const anh = new Image(); anh.src = x.url;
@@ -19,14 +18,14 @@ async function nenMot(x, loai, cach, ngang) {
   if (ngang && w > ngang) { h = Math.round(h * ngang / w); w = ngang; }
   const nho = w < anh.naturalWidth, jpg = loai === 'image/jpeg', gioiHan = /^kb/.test(cach) && loai !== 'image/png' ? cach.slice(2) * 1024 : 0;
   let ra, c;
-  if (!gioiHan) { c = veAnh(anh, w, h, jpg); ra = await xuat(c, loai, cach.startsWith('kb') ? undefined : cach / 100); }
+  if (!gioiHan) { c = veAnh(anh, w, h, jpg); ra = await thanhBlob(c, loai, cach.startsWith('kb') ? undefined : cach / 100); }
   // Dưới N KB: dò mức chất lượng cao nhất còn lọt; mức thấp nhất vẫn quá thì thu nhỏ ảnh rồi dò lại
   else for (let k = 1; !ra; k *= .8) {
     c = veAnh(anh, w * k, h * k, jpg);
-    let thap = .35, cao = .95, thu = await xuat(c, loai, thap);
+    let thap = .35, cao = .95, thu = await thanhBlob(c, loai, thap);
     if (thu.size > gioiHan) { if (Math.max(c.width, c.height) < 200) ra = thu; continue; }
     ra = thu;
-    for (let i = 0; i < 6; i++) { const q = (thap + cao) / 2; thu = await xuat(c, loai, q); if (thu.size <= gioiHan) { ra = thu; thap = q; } else cao = q; }
+    for (let i = 0; i < 6; i++) { const q = (thap + cao) / 2; thu = await thanhBlob(c, loai, q); if (thu.size <= gioiHan) { ra = thu; thap = q; } else cao = q; }
   }
   // Ảnh gốc đã gọn: nén lại chỉ làm nặng thêm thì giữ nguyên
   if (!nho && ra.size >= x.tep.size && x.tep.type === loai) { x.ra = x.tep; x.chu = 'đã gọn sẵn, giữ nguyên ảnh gốc'; return; }
@@ -34,9 +33,7 @@ async function nenMot(x, loai, cach, ngang) {
 }
 function ve() {
   const xong = ds.filter(x => x.ra);
-  document.body.classList.toggle('cc-co-tep', ds.length > 0);
-  $('#khungDs').hidden = !ds.length; $('#lam').disabled = dangBan || !ds.length;
-  $('#ds').innerHTML = ds.map((x, i) => dongTep(x.tep.name, [co(x.tep.size), x.loi || x.chu].filter(Boolean).join(' · '), i, (x.ra ? nutDong('tai', 'download', 'Tải ảnh này') : '') + nutBo, `<img class="anh" src="${x.url}" alt="">`, x.loi)).join('');
+  veDs(ds, (x, i) => dongTep(x.tep.name, [co(x.tep.size), x.loi || x.chu].filter(Boolean).join(' · '), i, (x.ra ? nutDong('tai', 'download', 'Tải ảnh này') : '') + nutBo, `<img class="anh" src="${x.url}" alt="">`, x.loi));
   $('#truoc').textContent = ds.length ? co(ds.reduce((t, x) => t + x.tep.size, 0)) : '0 KB';
   $('#sau').textContent = xong.length ? co(xong.reduce((t, x) => t + x.ra.size, 0)) : '–';
   $('#tai').hidden = !xong.length;
@@ -53,4 +50,4 @@ $('#lam').onclick = () => dangLam($('#lam'), 'Đang nén…', async () => {
   for (const x of [...ds]) { x.ra = x.loi = x.chu = null; try { await nenMot(x, loai, cach, ngang); } catch (e) { console.warn(e); x.loi = e.message; } ve(); }
 });
 $('#tai').onclick = () => dangLam($('#tai'), 'Đang đóng gói…', () => taiNhieu(ds.filter(x => x.ra).map(x => [tenRa(x), x.ra]), 'Ảnh đã nén.zip'));
-vungTha(/\.(jpe?g|jfif|png|webp|gif|bmp|avif)$/i, tep => { ds.push(...tep.map(t => ({ tep: t, url: URL.createObjectURL(t) }))); ve(); });
+vungTha(DUOI_ANH, tep => { ds.push(...tep.map(t => ({ tep: t, url: URL.createObjectURL(t) }))); ve(); });

@@ -127,7 +127,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
       + `<span class="menu"><button type="button" id="btnMenu" title="Khác">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
       + nhomMenu(MENU.filter(m => VbdTheme.duocThay(m, user.role))) + '</div></span>';
     ganChuong(); ganCongCu();
-    const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList'), dau = btn.closest('.site-header');
+    const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList');
     btn.onclick = e => { e.stopPropagation(); dongMenu('menuList'); list.hidden = !list.hidden; vuaCuaSo(list); };
     list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
   }

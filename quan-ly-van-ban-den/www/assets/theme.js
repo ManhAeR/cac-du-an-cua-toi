@@ -24,8 +24,9 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
 
   // Hiệu ứng làm mờ / kính (theme.css: data-hieu-ung=tat thì tắt). Mỗi lần mở app, khung ngoài thử nhanh (thuHieuUng, cuối tệp);
   // kết quả giữ trong sessionStorage của cửa sổ đó để trang trong khung và các lần chuyển trang dùng chung, không thử lại.
+  // Cửa sổ công cụ có sessionStorage riêng, trống: dùng kết quả gần nhất trong localStorage.
   const HU_KEY = 'vbd_hieu_ung';
-  let huDaThu = null; try { huDaThu = sessionStorage.getItem(HU_KEY); } catch (e) {}
+  let huDaThu = null; try { huDaThu = sessionStorage.getItem(HU_KEY) || (TRANG_CONG_CU && localStorage.getItem(HU_KEY)); } catch (e) {}
   document.documentElement.dataset.hieuUng = huDaThu || 'bat';
   window.addEventListener('storage', e => { if (e.key === HU_KEY && e.newValue) document.documentElement.dataset.hieuUng = e.newValue; });
 
@@ -63,9 +64,10 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     ['/gioi-thieu/', 'Giới thiệu', 'info-circle'],
     ['/lien-he/', 'Liên hệ', 'phone-call'],
   ];
+  const BAN_QUYEN = 'Copyright &copy; 2026 MạnhNT. All rights reserved.';
   const FOOTER = `
     <div class="footer-inner">
-      <span class="footer-copy">Copyright &copy; 2026 MạnhNT. All rights reserved.<br><span data-phien-ban></span></span>
+      <span class="footer-copy">${BAN_QUYEN}<br><span data-phien-ban></span></span>
       <div class="footer-clock">
         <div class="clock-now" data-clock>Bây giờ là: …</div>
         <div class="clock-note">(Lưu ý: Thời gian hiển thị trên phần mềm được điều chỉnh tự động theo cài đặt trên thiết bị của bạn)</div>
@@ -80,12 +82,12 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
 
   // Đầu và chân trang của trang Công cụ hỗ trợ: không có đường về phần mềm
   function khungCongCu() {
-    const b = document.body.dataset, ten = b.congCu || 'Mời cà phê', [, , bieuTuong = 'coffee', mau] = CONG_CU.find(m => m[1] === ten) || [];
+    const m = CONG_CU.find(m => m[0] === location.pathname.split('/')[2]), [, ten, bieuTuong, mau] = m || ['', 'Mời cà phê', 'coffee'];
     document.body.insertAdjacentHTML('afterbegin', `<header class="site-header" id="top"><h1 class="brand"><span class="cc-ten">${iconHtml(bieuTuong, mau)}${ten}</span></h1>`
-      + (b.congCu ? `<span class="cc-nhac">${iconHtml('shield-check')}Tệp không rời khỏi máy này</span>` : '') + '</header>');
-    document.body.insertAdjacentHTML('beforeend', `<footer id="siteFooter" class="site-footer"><div class="footer-inner cc-chan"><span class="footer-copy">Copyright &copy; 2026 MạnhNT. All rights reserved.</span><div class="footer-links">`
+      + (m ? `<span class="cc-nhac">${iconHtml('shield-check')}Tệp không rời khỏi máy này</span>` : '') + '</header>');
+    document.body.insertAdjacentHTML('beforeend', `<footer id="siteFooter" class="site-footer"><div class="footer-inner cc-chan"><span class="footer-copy">${BAN_QUYEN}</span><div class="footer-links">`
       + `<a href="https://manh.info.vn" target="_blank" rel="noopener">${iconHtml('app-window')}manh.info.vn</a>`
-      + (b.congCu ? `<a href="/moi-ca-phe/?cong-cu" target="_blank" rel="noopener">${iconHtml('coffee')}Mời cà phê</a>` : '')
+      + (m ? `<a href="/moi-ca-phe/?cong-cu" target="_blank" rel="noopener">${iconHtml('coffee')}Mời cà phê</a>` : '')
       + `<a href="#top">${iconHtml('chevron-up')}Lên đầu trang</a></div></div></footer>`);
     measureFooter();
   }
@@ -383,6 +385,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     save(); apply(cur); sync();
   }
   async function kiemTraMacDinh() {
+    if (TRANG_CONG_CU) return;
     try { const r = await fetch('/api/theme', { cache: 'no-store', credentials: 'same-origin' }); if (r.ok) nhanMacDinh(await r.json()); }
     catch (e) { /* mất kết nối: giữ giao diện hiện tại */ }
   }
@@ -404,11 +407,9 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     } catch (e) { thongBao('Giao diện vừa chọn chưa lưu được vào tài khoản.\n' + e.message, 'loi', 'Giao diện'); }
     finally { dangGui--; }
   }
-  if (!TRANG_CONG_CU) {
-    kiemTraMacDinh();
-    window.addEventListener('focus', kiemTraMacDinh);
-    setInterval(() => { if (!document.hidden) kiemTraMacDinh(); }, 60000);
-  }
+  kiemTraMacDinh();
+  window.addEventListener('focus', kiemTraMacDinh);
+  setInterval(() => { if (!document.hidden) kiemTraMacDinh(); }, 60000);
 
   function measureFooter() {
     const f = document.getElementById('siteFooter');
@@ -561,7 +562,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     ['huongdan', 'Hướng dẫn sử dụng', 'book-open-text', '#0891b2', 0],   // nội dung theo vai trò: www/huong-dan
     ['logout', 'Đăng xuất', 'log-out', '#dc2626', 0],
   ];
-  // Menu "Công cụ hỗ trợ": [thư mục trong /cong-cu, tên, biểu tượng, màu]; '#' mở một nhóm. Trang nào cũng ghi lại tên và biểu tượng này ở <body>
+  // Menu "Công cụ hỗ trợ": [thư mục trong /cong-cu, tên, biểu tượng, màu]; '#' mở một nhóm.
   const CONG_CU = [
     ['#', 'PDF'],
     ['gop-pdf', 'Gộp PDF', 'gop', '#ea580c'],
@@ -756,7 +757,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     const ok = await thuHieuUng();
     if (ok === null) return chayThuHieuUng();   // bị ẩn giữa chừng (thu nhỏ cửa sổ...): thử lại khi hiện
     const v = ok ? 'bat' : 'tat';
-    try { sessionStorage.setItem(HU_KEY, v); } catch (e) {}
+    try { sessionStorage.setItem(HU_KEY, v); localStorage.setItem(HU_KEY, v); } catch (e) {}
     document.documentElement.dataset.hieuUng = v;
     document.querySelectorAll('iframe').forEach(f => { try { f.contentDocument.documentElement.dataset.hieuUng = v; } catch (e) {} });
     if (!ok && !TRANG_CONG_CU) thongBao('Rất tiếc, máy tính bạn đang sử dụng chưa hỗ trợ các hiệu ứng đẹp mắt trên phần mềm này. Đừng lo nhé, các tính năng khác của phần mềm bạn vẫn dùng bình thường!',

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Che thông tin trên ảnh – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Che thông tin trên ảnh">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept="image/*">
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả một ảnh vào đây</b><small>hoặc bấm để chọn tệp, hoặc Ctrl+V để dán ảnh chụp màn hình</small></label>
+      <div class="card" id="khungAnh" hidden><h3>Kéo chuột trên ảnh để che</h3><div class="cc-khung"><canvas id="c" aria-label="Ảnh đang che"></canvas></div></div>
+    </div>
+    <div class="cc-cot">
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card">
+        <p class="muted" style="margin-top:0">Vùng che được tô đen hẳn, không khôi phục lại được từ ảnh tải về. Ảnh mới cũng bỏ thông tin ẩn như nơi chụp, máy chụp.</p>
+        <div class="cc-hang"><button type="button" id="hoanTac" data-ico="rotate-ccw" disabled>Bỏ vùng vừa che</button><button type="button" id="xoaHet" data-ico="trash-2" disabled>Bỏ hết</button></div>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Tải ảnh đã che</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/anh.js"></script>
+<script src="che-anh.js"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 Bo icon: Material Symbols (Google) - https://github.com/google/material-design-icons
 Kieu Rounded, to dac (fill 1), ban 20px; mau to theo noi dung trong phan mem Quan ly van ban.
 Giay phep Apache License 2.0 (nguyen van ben duoi).
+Rieng anh-pdf.svg, che.svg, danh-so.svg, doi-anh.svg, gop.svg, gop-bang.svg, hai-the.svg, image.svg, nen.svg, nen-anh.svg,
+sap-xep.svg, so-sanh.svg, so-sanh-chu.svg, tach.svg, tach-bang.svg, word.svg do tac gia phan mem tu ve, khong thuoc bo tren.
 
 
                                  Apache License

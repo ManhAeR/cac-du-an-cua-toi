@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ảnh sang PDF – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Ảnh sang PDF">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept="image/*" multiple>
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả ảnh vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+      <div class="card" id="khungDs" hidden>
+        <div class="cc-dau"><h3>Mỗi ảnh một trang, theo thứ tự từ trên xuống</h3><button type="button" id="xoaHet" data-ico="trash-2">Xóa hết</button></div>
+        <ul class="cc-ds" id="ds"></ul>
+      </div>
+    </div>
+    <div class="cc-cot">
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card">
+        <label class="cc-o"><span>Khổ giấy</span><select id="kho"><option value="a4">A4 – tự xoay ngang, dọc theo ảnh</option><option value="anh">Vừa bằng ảnh</option></select></label>
+        <label class="cc-o" id="oLe"><span>Lề giấy</span><select id="le"><option value="10">10 mm</option><option value="0">Không lề, ảnh tràn trang</option></select></label>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Tạo PDF và tải về</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/pdf-lib.min.js"></script>
+<script src="/cong-cu/anh.js"></script>
+<script src="anh-sang-pdf.js"></script>
+</body>
+</html>

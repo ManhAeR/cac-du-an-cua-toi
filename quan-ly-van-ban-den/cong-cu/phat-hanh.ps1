@@ -27,7 +27,7 @@ if (-not [IO.File]::ReadAllText("$goc\src\PhienBan.cs").Contains("`"$pb`"")) { D
 
 Buoc "Kiểm thử bản $pb (khoảng 3 phút)"
 $ps = 'powershell -NoProfile -ExecutionPolicy Bypass -File cong-cu\kiem-thu\'
-$ds = foreach ($l in "${ps}chay-kiem-thu.ps1", "${ps}kiem-tra-cua-so.ps1", "${ps}kiem-tra-cap-nhat.ps1", 'node cong-cu\kiem-thu\kiem-tra-giao-dien.js', 'node cong-cu\kiem-thu\kiem-tra-qr.js', "`"$sh`" cong-cu/kiem-thu/kiem-tra-phien-ban.sh") {
+$ds = foreach ($l in "${ps}chay-kiem-thu.ps1", "${ps}kiem-tra-cua-so.ps1", "${ps}kiem-tra-cap-nhat.ps1", 'node cong-cu\kiem-thu\kiem-tra-giao-dien.js', 'node cong-cu\kiem-thu\kiem-tra-qr.js', "`"$sh`" cong-cu/kiem-thu/kiem-tra-phien-ban.sh", 'node cong-cu\kiem-thu\kiem-tra-cong-cu.js') {
   $psi = New-Object Diagnostics.ProcessStartInfo 'cmd.exe', "/c `"chcp 65001 >nul & $l 2>&1`""; $psi.WorkingDirectory = $goc
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
   $p = [Diagnostics.Process]::Start($psi); @{ p = $p; ra = $p.StandardOutput.ReadToEndAsync(); l = ($l -split '[\\/]')[-1] }

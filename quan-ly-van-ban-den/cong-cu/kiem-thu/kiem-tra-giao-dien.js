@@ -9,13 +9,13 @@ const html = docWww('index.html');
 const ma = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
 
 const theme = docWww('assets', 'theme.js');
-const maLuu = theme.slice(theme.indexOf('  let hen = 0'), theme.indexOf('  kiemTraMacDinh();\n'));
+const maLuu = theme.slice(theme.indexOf('  let hen = 0'), theme.indexOf('  if (!TRANG_CONG_CU) {\n    kiemTraMacDinh'));
 const maMacDinh = theme.slice(theme.indexOf("  const KEY_MD = "), theme.indexOf('  // Chuyển giá trị Độ rộng cửa sổ')) + theme.match(/^ *window\.addEventListener\('storage', e => \{ if \(\(e\.key.*$/m)[0];
 
 // Trang Hướng dẫn sử dụng (www/huong-dan) và menu Khác (theme.js): hướng dẫn từng vai trò phải khớp menu của vai trò đó
 const hd = docWww('huong-dan', 'index.html');
 const hdNoiDung = hd.match(/<main>[\s\S]*<\/main>/)[0], hdLoc = hd.match(/^function locVai\([\s\S]*?\n\}/m)[0];
-const menuKhac = theme.match(/const MENU_KHAC = (\[[\s\S]*?\n  \]);/)[1], duocThay = theme.match(/const duocThay = (.*);$/m)[1];
+const menuKhac = theme.match(/const MENU_KHAC = (\[[\s\S]*?\n  \]);/)[1], duocThay = theme.match(/const duocThay = (.*);$/m)[1], congCu = theme.match(/const CONG_CU = (\[[\s\S]*?\n  \]);/)[1];
 
 // Trang Liên hệ: hàm tạo liên kết gọi / gửi thư;  theme.js: các ô nhập được hiện đủ chữ khi rê chuột
 const maLienHe = docWww('lien-he', 'index.html').match(/^function value\([\s\S]*?\n\}/m)[0];
@@ -349,6 +349,7 @@ async function chay(){
   for (const vai of ['admin', 'lanhdao', 'vanthu', 'canbo']) {
     const chu = chuHd(vai), muc = MENU_KHAC.filter(m => m[0] !== '#' && m[0] !== 'huongdan');
     const thieu = muc.filter(m => DUOC_THAY(m, vai) && !chu.includes(m[1])).map(m => m[1]), thua = muc.filter(m => !DUOC_THAY(m, vai) && chu.includes(m[1])).map(m => m[1]);
+    const ccThieu = CONG_CU.filter(m => m[0] !== '#' && !chu.includes(m[1])).map(m => m[1]); kt('Hướng dẫn sử dụng (' + vai + '): nhắc đủ Công cụ hỗ trợ', !ccThieu.length, ccThieu);
     kt('Hướng dẫn sử dụng (' + vai + '): nhắc đủ mục menu Khác của vai trò này, không nhắc mục không được dùng', MENU_KHAC.some(m => m[0] === 'huongdan') && !thieu.length && !thua.length, { thieu, thua });
   }
   const vaiLa = [...new DOMParser().parseFromString(HD, 'text/html').querySelectorAll('[data-vai]')].flatMap(e => e.dataset.vai.split(' ')).filter(v => !['admin', 'lanhdao', 'vanthu', 'canbo'].includes(v));
@@ -361,7 +362,7 @@ const trang = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <select id="fKhan"><option value=""></option><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select>
 <div id="oYk"></div><input id="fFrom"><input id="fTo"><input type="checkbox" id="fMine"><input type="date" id="oNgay">
 <form id="frm">${(html.match(/<select name="(?:hinhThuc|doMat|doKhan|trangThai)">.*?<\/select>/g) || []).join('')}<input type="hidden" name="nguoiXL"></form><dialog id="dlgForm"><button id="frmSave"></button><b id="frmTitle"></b><b id="frmNhap"></b><b id="frmNote"></b><b id="matNote"></b></dialog><datalist id="dsHoSo"></datalist><dialog id="dlgKhac"></dialog><dialog id="dlgPw"></dialog><table id="docTable"><thead></thead></table>
-<script>const HD = ${chuoiJs(hdNoiDung)}, MENU_KHAC = ${menuKhac}, DUOC_THAY = ${duocThay};
+<script>const HD = ${chuoiJs(hdNoiDung)}, MENU_KHAC = ${menuKhac}, CONG_CU = ${congCu}, DUOC_THAY = ${duocThay};
 ${hdLoc}
 const ROI_FORM = new Function('cuaSoCon', ${chuoiJs(maRoiForm)} + ';return roiForm')(() => window);
 const O_TIP = ${chuoiJs(oTip)}, LIEN_HE = new Function('esc', ${chuoiJs(maLienHe)} + ';return value')(s => s);

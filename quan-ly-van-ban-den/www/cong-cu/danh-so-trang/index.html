@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đánh số trang – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Đánh số trang">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept=".pdf,application/pdf">
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả một tệp PDF vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card cc-canh" id="canhKy" role="status" hidden><p></p></div>
+    </div>
+    <div class="cc-cot">
+      <div class="stat cc-mot"><b id="soTrang">0</b><span>Số trang của tệp</span></div>
+      <div class="card">
+        <label class="cc-o"><span>Vị trí</span><select id="viTri"><option value="tren-giua">Giữa, phía trên (thể thức văn bản hành chính)</option><option value="tren-phai">Bên phải, phía trên</option><option value="duoi-giua">Giữa, phía dưới</option><option value="duoi-phai">Bên phải, phía dưới</option></select></label>
+        <label class="cc-o"><span>Cách ghi</span><select id="dang"><option value="{n}">1, 2, 3…</option><option value="{n}/{t}">1/10, 2/10…</option><option value="Trang {n}">Trang 1, Trang 2…</option><option value="Trang {n}/{t}">Trang 1/10, Trang 2/10…</option></select></label>
+        <label class="cc-o"><span>Trang đầu của tệp là trang số</span><input id="batDau" type="number" min="1" value="1"></label>
+        <label class="cc-tick"><input type="checkbox" id="boDau" checked>Không ghi số ở trang đầu</label>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Đánh số và tải về</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/pdf-lib.min.js"></script>
+<script src="danh-so-trang.js"></script>
+</body>
+</html>

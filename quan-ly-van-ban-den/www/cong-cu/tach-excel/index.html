@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tách sheet Excel – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Tách sheet Excel">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept=".xlsx,.xlsm">
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả một tệp Excel vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card" id="khungDs" hidden>
+        <h3>Các trang tính trong tệp</h3>
+        <ul class="cc-ds" id="ds"></ul>
+      </div>
+    </div>
+    <div class="cc-cot">
+      <div class="card cc-canh"><p>Mỗi trang tính thành một tệp, giữ nguyên màu, khung, độ rộng cột. Tệp tách ra không còn dữ liệu của trang tính khác: công thức lấy số từ trang khác được thay bằng kết quả, bảng PivotTable và macro bị bỏ.</p></div>
+      <div class="card"><button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Tách và tải tất cả</button></div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/jszip.min.js"></script>
+<script src="/cong-cu/excel.js"></script>
+<script src="tach-excel.js"></script>
+</body>
+</html>

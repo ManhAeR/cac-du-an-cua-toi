@@ -68,11 +68,14 @@ $vt = '*chọn vai trò*'; $tat = '*tắt máy chủ'
 function SoHop($p, $mau) { @([W]::Top($p.Id) | ? { [W]::Text($_) -like $mau }).Count }
 function DongHet($p, $mau) { while ($h = Cua $p $mau) { [void][W]::PostMessage($h, 0x10, 0, 0); Start-Sleep -Milliseconds 300 } }
 # Cửa sổ đen (cài đặt máy trạm): gõ phím $go, rồi chờ tới khi chữ trên cửa sổ khớp $mau và trả về chữ đó; chữ đỏ / xanh lơ bọc trong {đỏ …} {xanh …}
+# $p là khối lệnh mở cửa sổ: bộ đọc chạy sẵn rồi mới mở. Máy bận thì riêng khởi động bộ đọc đã mất tới 17 giây, không kịp đọc cửa sổ chỉ hiện 5 giây
 function Den($p, $go, $mau) {
-  $ra = "$tmp\den.txt"; $a = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\cua-so-den.ps1`"", '-So', $p.Id, '-Ra', "`"$ra`""
+  $ra = "$tmp\den.txt"; $a = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\cua-so-den.ps1`"", '-So', $(if ($p -is [scriptblock]) { 0 } else { $p.Id }), '-Ra', "`"$ra`""
   if ($go) { $a += '-Go', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($go)) }
   if ($mau) { $a += '-Cho', [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($mau)) }
-  Remove-Item $ra -ErrorAction SilentlyContinue; Start-Process powershell -ArgumentList $a -WindowStyle Hidden -Wait; [IO.File]::ReadAllText($ra)
+  Remove-Item $ra -ErrorAction SilentlyContinue; $q = Start-Process powershell -ArgumentList $a -WindowStyle Hidden -PassThru
+  if ($p -is [scriptblock]) { [void](Cho { Test-Path "$ra.san" } 60000); Set-Content "$ra.so" (& $p).Id }
+  $q.WaitForExit(); [IO.File]::ReadAllText($ra)
 }
 # Địa chỉ sai dùng "[": không phải địa chỉ hợp lệ nên bị từ chối ngay, không phải chờ mạng
 function Tram($so, $dia) {
@@ -97,10 +100,9 @@ try {
   # Cài đặt máy trạm: nhập sai, nhập đúng, thoát, sai quá 10 lần
   # máy đang tải nặng: máy chủ vừa mở trả lời lần đầu mất hơn 4 giây máy trạm chờ
   [void](Cho { try { Invoke-WebRequest "http://localhost:$cong/api/me" -UseBasicParsing -TimeoutSec 20 } catch {} } 40000)
-  $dung = Tram 1 "localhost:$cong"; $het = Tram 2 '['
 $dong = 'Cửa sổ sẽ tự động đóng sau ({0}) giây hoặc Nhấn phím bất kỳ trên bàn phím để thoát\.'
-  $c = Den $dung '' '*tự động đóng sau*'; Check ($c -match ('Kết nối máy chủ thành công\.\s+' + ($dong -f '[1-5]')) -and (Test-Path "$tmp\tram1\lt\Quản lý văn bản.lnk")) 'máy trạm, địa chỉ đúng: tạo biểu tượng, báo thành công, đếm ngược 5 giây'
-  [void](Den $het '' '*{đỏ*'); $c = Den $het ("1[`r" * 10) '*tự động đóng sau*'
+  $c = Den { ($script:dung = Tram 1 "localhost:$cong") } '' '*tự động đóng sau*'; Check ($c -match ('Kết nối máy chủ thành công\.\s+' + ($dong -f '[1-5]')) -and (Test-Path "$tmp\tram1\lt\Quản lý văn bản.lnk")) 'máy trạm, địa chỉ đúng: tạo biểu tượng, báo thành công, đếm ngược 5 giây'
+  $het = Tram 2 '['; [void](Den $het '' '*{đỏ*'); $c = Den $het ("1[`r" * 10) '*tự động đóng sau*'
   Check (($c -replace '\{đỏ |\}|\s+', ' ' -replace ' +', ' ') -match ('Bạn đã nhập sai địa chỉ máy chủ quá 10 lần, hãy liên hệ với người quản trị hệ thống LAN của cơ quan/đơn vị bạn để hỗ trợ truy cập mạng LAN nội bộ\. ' + ($dong -f '10|\d'))) 'máy trạm, sai lần thứ 11: báo liên hệ quản trị mạng, đếm ngược 10 giây'
   [void](Den $het 'x'); Check ($het.WaitForExit(3000)) 'sai quá 10 lần: nhấn phím bất kỳ thì thoát ngay'
   $t = Tram 3 '['; $c = Den $t '' '*số 2*'

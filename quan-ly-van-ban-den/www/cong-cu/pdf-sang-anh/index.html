@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF sang ảnh – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="PDF sang ảnh">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept=".pdf,application/pdf">
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả một tệp PDF vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+    </div>
+    <div class="cc-cot">
+      <div class="stat cc-mot"><b id="soTrang">0</b><span>Số trang của tệp</span></div>
+      <div class="card">
+        <label class="cc-o"><span>Các trang cần chuyển</span><input id="trang" placeholder="Để trống: mọi trang. Ví dụ: 1-3, 5" autocomplete="off"></label>
+        <label class="cc-o"><span>Độ nét</span><select id="dpi"><option value="100">100 dpi – xem trên màn hình, nhẹ</option><option value="150" selected>150 dpi – vừa</option><option value="300">300 dpi – để in</option></select></label>
+        <label class="cc-o"><span>Định dạng</span><select id="dang"><option value="jpeg">JPG – nhẹ</option><option value="png">PNG – nét chữ sắc hơn, nặng hơn</option></select></label>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Chuyển và tải về</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/jszip.min.js"></script>
+<script type="module" src="pdf-sang-anh.js"></script>
+</body>
+</html>

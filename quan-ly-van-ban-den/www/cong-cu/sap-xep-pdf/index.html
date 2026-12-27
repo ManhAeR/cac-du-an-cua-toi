@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sắp xếp, xoay, xóa trang – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Sắp xếp, xoay, xóa trang">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept=".pdf,application/pdf">
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả một tệp PDF vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+    </div>
+    <div class="cc-cot">
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card cc-canh" id="canhKy" role="status" hidden><p></p></div>
+      <div class="card">
+        <div class="cc-dau"><span><b id="conLai">0</b> / <span id="soTrang">0</span> trang</span><button type="button" id="lamLai" data-ico="rotate-ccw" disabled>Làm lại từ đầu</button></div>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Lưu thành tệp mới</button>
+      </div>
+    </div>
+  </div>
+  <ul class="cc-trang" id="ds"></ul>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/pdf-lib.min.js"></script>
+<script type="module" src="sap-xep-pdf.js"></script>
+</body>
+</html>

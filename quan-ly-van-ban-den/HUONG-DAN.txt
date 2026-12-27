@@ -541,8 +541,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      lại bề ngang mặc định. Nội dung luôn trải hết bề ngang cửa sổ: kéo cửa sổ rộng/hẹp thì nội dung
      giãn/co theo. Ai đang chọn "Vừa" của bản cũ sẽ tự chuyển sang "Vừa màn hình".
      Ở mọi độ rộng (kể cả "Hẹp"), thanh tiêu đề chỉ một hàng: logo "QUẢN LÝ VĂN BẢN" bên trái; Trang chính,
-     Giới thiệu, Liên hệ, chuông và nút Khác sát lề phải. Cửa sổ quá hẹp thì tên phần mềm bị cắt bớt, các nút giữ nguyên.
-     Màn hình rộng dưới 720 điểm ảnh (điện thoại, cửa sổ rất nhỏ): chỉ còn logo và biểu tượng các nút (rê chuột vào
+     Giới thiệu, Công cụ hỗ trợ, Liên hệ, chuông và nút Khác sát lề phải. Cửa sổ quá hẹp thì tên phần mềm bị cắt bớt, các nút giữ nguyên.
+     Màn hình rộng từ 780 điểm ảnh trở xuống (điện thoại, cửa sổ rất nhỏ): chỉ còn logo và biểu tượng các nút (rê chuột vào
      để xem tên), thanh tiêu đề vừa khít màn hình; bảng chuông thông báo trải ngang màn hình.
      Ở "Hẹp", thanh tìm kiếm trang chính gọn trong 2 hàng: ô tìm kiếm co lại, các ô và nút đặt sát nhau hơn,
      lề hai bên trang chính hẹp lại. Cuối thanh tìm kiếm có nút "Xóa lọc" và "Tải lại" (tải dữ liệu mới nhất).
@@ -574,6 +574,23 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      mục cần Trang chính (tài khoản, thông tin cá nhân, mật khẩu, nhật ký, sao lưu, Thùng rác, Cập nhật phần mềm, Xuất/Nhập Excel, In sổ, Danh mục hồ sơ, Thống kê,
      Vào sổ văn bản) tự chuyển về Trang
      chính và mở đúng chức năng. Chưa đăng nhập thì chỗ menu Khác là nút "Đăng nhập".
+   - CÔNG CỤ HỖ TRỢ: nút "Công cụ hỗ trợ" trên thanh tiêu đề (cạnh Giới thiệu, có sau khi đăng nhập, mọi vai trò đều dùng được).
+     Đưa chuột vào nút thì danh sách xổ xuống; bấm một công cụ thì công cụ mở ở cửa sổ trình duyệt mới, phần mềm giữ nguyên trang.
+       PDF             : Gộp PDF; Tách và trích trang; Sắp xếp, xoay, xóa trang; Đánh số trang; Nén PDF; So sánh 2 tệp PDF
+       Chuyển đổi      : Ảnh sang PDF; PDF sang ảnh; PDF sang Word
+       Ảnh, giấy tờ    : Nén và đổi định dạng ảnh; HEIC sang JPG; Che thông tin trên ảnh; Ghép 2 mặt CCCD ra A4
+       Excel, văn bản  : Gộp Excel, CSV; Tách sheet Excel; So sánh 2 văn bản
+     Kéo thả tệp vào ô nét đứt hoặc bấm vào ô để chọn tệp (không dùng máy ảnh). Tệp được xử lý ngay trên máy đang dùng, không gửi lên
+     máy chủ, không cần Internet; trình duyệt chặn các trang này gọi ra ngoài. Kết quả tải về là tệp mới, tệp gốc giữ nguyên.
+     Cần biết trước khi dùng:
+       + Tệp PDF đã ký số: tệp mới tạo ra không còn giá trị chữ ký số (phần mềm có cảnh báo). Giữ lại tệp gốc.
+       + Tệp PDF có mật khẩu hoặc chặn chỉnh sửa: không xử lý được.
+       + Bản quét (scan) không có chữ: PDF sang Word và So sánh 2 tệp PDF báo không lấy được chữ (chưa nhận dạng chữ trong ảnh).
+       + PDF sang Word chỉ lấy chữ, cỡ chữ, dòng căn giữa; không giữ bảng, hình, chữ đậm. Phải đối chiếu với bản gốc.
+       + Nén PDF: mức "Vừa", "Mạnh" chỉ giảm ảnh trong tệp, chữ giữ nguyên; mức "Mạnh nhất" biến trang thành ảnh.
+       + Excel chỉ nhận .xlsx, .xlsm (và .csv khi gộp). Tệp .xls cũ: mở bằng Excel rồi lưu lại thành .xlsx.
+       + Tách sheet Excel: công thức lấy số từ trang tính khác được thay bằng kết quả; PivotTable và macro bị bỏ.
+     Trang công cụ luôn theo kiểu Bento kính; sáng / tối và cỡ chữ theo lựa chọn đã lưu trên máy.
    - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Liên hệ, Khác) luôn ở
      trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
        + Đăng nhập: hiện thành cửa sổ nổi giữa màn hình (dưới nút Đăng nhập có liên kết Giới thiệu · Liên
@@ -622,7 +639,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Các trang:  /  (Trang chính),  /gioi-thieu/,  /lien-he/,  /huong-dan/,  /moi-ca-phe/   – nằm trong thư mục www\
      Khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập): www\khung\index.html
    - Giao diện dùng chung:  www\assets\theme.css  (màu, bố cục)
-                            www\assets\theme.js   (menu điều hướng NAV, menu Khác MENU_KHAC, chân trang FOOTER, đồng hồ,
+                            www\assets\theme.js   (menu điều hướng NAV, menu Khác MENU_KHAC, Công cụ hỗ trợ CONG_CU, chân trang FOOTER, đồng hồ,
                                                    bảng cài đặt giao diện, bảng thông báo)
    - Thêm trang mới: tạo thư mục trong www\ (ví dụ www\chinh-sach\) với tệp index.html, chép phần
      <head> từ trang gioi-thieu (nạp theme.js, theme.css), chỉ viết phần nội dung <main>: thanh tiêu đề và
@@ -643,6 +660,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      "TẤT CẢ ĐẠT" hoặc danh sách mục LỖI. Thêm -Exe <đường dẫn> để thử một tệp exe khác.
    - Kiểm thử phần xử lý của giao diện (ngày tháng, lọc, sắp xếp, đọc / ghi Excel), không cần build; máy có Node.js:
        node cong-cu\kiem-thu\kiem-tra-giao-dien.js
+   - Công cụ hỗ trợ: www\cong-cu\ (mỗi công cụ một thư mục; phần dùng chung cong-cu.js, cong-cu.css; thư viện mã mở và giấy phép ở
+     thu-vien\). Thêm công cụ: tạo thư mục, thêm vào CONG_CU trong theme.js, thêm mục thử và ghi vào hướng dẫn. Kiểm thử (chưa đến 1 phút):
+       node cong-cu\kiem-thu\kiem-tra-cong-cu.js        (thêm tên thư mục để chỉ thử một vài công cụ)
    - Kiểm thử cửa sổ, menu khay và cài đặt máy trạm (khoảng 1 phút): cong-cu\kiem-thu\kiem-tra-cua-so.ps1
    - Kiểm thử tự cập nhật (khoảng 3 phút, cần Node.js): cong-cu\kiem-thu\kiem-tra-cap-nhat.ps1
    - Phát hành bản mới lên GitHub: cong-cu\phat-hanh.ps1 (cách dùng ghi ở đầu tệp). Khóa ký nằm ở

@@ -59,6 +59,7 @@ h1,h2,h3,h4{line-height:1.25}
 .site-header h1 a{min-width:0;white-space:nowrap;overflow:hidden}
 /* ---- Menu Khác, nút nổi: dùng chung cho Trang chính, Giới thiệu, Liên hệ ---- */
 .menu{position:relative}
+.site-nav .menu{display:flex}
 .hdr-btns{display:flex;align-items:center;gap:8px;flex:none}
 /* Nút nổi góc dưới phải ("Vào sổ văn bản"): sticky nên khi cuộn luôn hiện, cuộn tới cuối thì dừng ngay trên chân trang.
    Dải chứa trong suốt, không chặn bấm vào bảng phía sau (pointer-events). */
@@ -615,18 +616,32 @@ dialog::backdrop{background:rgba(15,23,42,.45);backdrop-filter:blur(3px)}
   backdrop-filter:none;-webkit-backdrop-filter:none;--o-kinh:var(--card)}
 :root[data-hieu-ung=tat][data-bento][data-style=modern][data-header=light] :is(.site-header,.site-footer){--glass:var(--card)}
 
-/* Màn hình hẹp (điện thoại, cửa sổ nhỏ): thanh tiêu đề vẫn 1 hàng nhưng chỉ còn logo và biểu tượng
-   (chữ ẩn bằng font-size:0 nên trình đọc màn hình vẫn đọc được, rê chuột thấy title); bảng chuông trải ngang màn hình */
-@media (max-width:720px){
-  :root .site-header{padding-left:10px;padding-right:10px;gap:6px}
+/* Cửa sổ "Hẹp": các nút sát nhau hơn để vẫn đủ chữ và không cắt tên phần mềm (vừa đến 781px, xem khối dưới) */
+@media (max-width:920px){
   :root[data-bento] .site-header,:root[data-style=modern] .site-header{margin-left:8px;margin-right:8px;padding-left:12px;padding-right:8px}
+  :root .site-header{gap:4px}
   :root .site-header h1{margin-right:0}
-  :root .site-header h1 a,:root .site-nav a,:root .site-header #btnMenu{font-size:0;gap:0}
-  :root .site-header h1 a img{height:34px}
-  :root .site-nav{flex:1 1 auto;gap:4px}
-  :root .site-nav a,:root .site-header .hdr-btns button{padding:7px 10px}
-  :root .site-header .site-nav .ico,:root .site-header #btnMenu .ico,:root .site-header #btnChuong .ico{margin-right:0}
+  :root .site-header .site-nav{gap:2px}
+  :root .site-header :is(.site-nav a,#btnMenu,#btnChuong){padding-left:8px;padding-right:8px;font-size:.95em}
   :root .hdr-btns{gap:4px}
   .chuong{margin-right:0}
+}
+/* Màn hình hẹp (điện thoại, cửa sổ nhỏ): thanh tiêu đề vẫn 1 hàng nhưng chỉ còn logo và biểu tượng
+   (chữ ẩn bằng font-size:0 nên trình đọc màn hình vẫn đọc được, rê chuột thấy title); bảng chuông trải ngang màn hình */
+@media (max-width:780px){
+  :root .site-header{padding-left:10px;padding-right:10px;gap:6px}
+  :root .site-header :is(h1 a,.site-nav a,#btnMenu){font-size:0;gap:0}
+  :root .site-header h1 a img{height:34px}
+  :root .site-nav{flex:1 1 auto}
+  :root .site-header :is(.site-nav a,#btnMenu,#btnChuong){padding:7px 10px}
+  :root .site-header .site-nav a .ico,:root .site-header :is(#btnMenu,#btnChuong) .ico{margin-right:0}
   .site-header .chuong-list{position:fixed;top:var(--tb-top,64px);left:8px;right:8px;width:auto}
 }
+
+/* Đầu và chân trang rút gọn của trang Công cụ hỗ trợ (theme.js, khungCongCu) */
+.site-header .cc-nhac{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:.93em;color:var(--muted);padding-right:8px;white-space:nowrap}
+.site-header .cc-ten{display:flex;align-items:center;gap:.4em}
+.site-header .cc-ten .ico{width:28px;height:28px}
+@media(max-width:560px){.site-header .cc-nhac{display:none}}
+.footer-inner.cc-chan{grid-template-columns:1fr auto}
+@media(max-width:760px){.footer-inner.cc-chan{grid-template-columns:1fr}}

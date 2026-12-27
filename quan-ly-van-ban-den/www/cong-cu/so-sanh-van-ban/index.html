@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>So sánh 2 văn bản – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="So sánh 2 văn bản">
+<main class="cc">
+  <div class="cc-doi">
+    <div class="card"><div class="cc-dau"><h3>Bản cũ</h3><label class="cc-tha cc-nho btn"><input type="file" accept=".docx,.txt"><b>Lấy từ tệp Word, .txt</b></label></div><textarea id="a" rows="9" aria-label="Bản cũ" placeholder="Dán văn bản vào đây, hoặc kéo thả tệp .docx, .txt"></textarea></div>
+    <div class="card"><div class="cc-dau"><h3>Bản mới</h3><label class="cc-tha cc-nho btn"><input type="file" accept=".docx,.txt"><b>Lấy từ tệp Word, .txt</b></label></div><textarea id="b" rows="9" aria-label="Bản mới" placeholder="Dán văn bản vào đây, hoặc kéo thả tệp .docx, .txt"></textarea></div>
+  </div>
+  <div class="cc-cot" style="margin-top:14px">
+    <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+    <div class="card" id="khungKq" hidden><div class="cc-dau"><h3 id="tom" role="status"></h3><span class="cc-chuGiai"><del>chữ bị bỏ</del> <ins>chữ thêm vào</ins></span></div><div class="cc-xem cc-kq" id="kq" tabindex="0"></div></div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/diff.min.js"></script>
+<script src="/cong-cu/thu-vien/jszip.min.js"></script>
+<script src="/cong-cu/so-sanh.js"></script>
+<script src="so-sanh-van-ban.js"></script>
+</body>
+</html>

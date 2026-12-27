@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>So sánh 2 tệp PDF – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="So sánh 2 tệp PDF">
+<main class="cc">
+  <div class="cc-doi">
+    <div class="cc-cot"><label class="card cc-tha"><input type="file" accept=".pdf,application/pdf"><img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả bản cũ vào đây</b><small>hoặc bấm để chọn tệp PDF</small></label></div>
+    <div class="cc-cot"><label class="card cc-tha"><input type="file" accept=".pdf,application/pdf"><img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả bản mới vào đây</b><small>hoặc bấm để chọn tệp PDF</small></label></div>
+  </div>
+  <div class="cc-cot" style="margin-top:14px">
+    <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+    <div class="card" id="khungKq" hidden><div class="cc-dau"><h3 id="tom" role="status"></h3><span class="cc-chuGiai"><del>chữ bị bỏ</del> <ins>chữ thêm vào</ins></span></div><div class="cc-xem cc-kq" id="kq" tabindex="0"></div></div>
+    <p class="muted">Chỉ so phần chữ; không so hình, con dấu, định dạng. Bản quét không có chữ thì không so được.</p>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/diff.min.js"></script>
+<script src="/cong-cu/so-sanh.js"></script>
+<script type="module" src="so-sanh-pdf.js"></script>
+</body>
+</html>

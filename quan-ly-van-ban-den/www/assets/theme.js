@@ -9,8 +9,10 @@
 // Giao diện "cửa sổ trong cửa sổ": mọi trang chạy trong khung giữa của /khung/ (thanh tiêu đề + chân trang đứng yên).
 // - Trang nằm trong khung: đánh dấu ngay từ <head> để tiêu đề, nút và chân trang riêng không hiện lên lúc tải.
 // - Trang mở trực tiếp (gõ địa chỉ, mở app): chuyển sang /khung/ và mở đúng trang đó trong khung giữa.
+// - Trang Công cụ hỗ trợ (/cong-cu/...) và trang Mời cà phê mở từ đó: cửa sổ riêng, đầu và chân trang rút gọn, luôn là kiểu Bento, không gọi máy chủ.
+const TRANG_CONG_CU = window.self === window.top && (location.pathname.startsWith('/cong-cu/') || location.pathname + location.search === '/moi-ca-phe/?cong-cu');
 if (window.self !== window.top) document.documentElement.classList.add('trong-khung');
-else if (!location.pathname.startsWith('/khung/')) {
+else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   // ?mang=: tình trạng Internet của máy này lúc mở phần mềm ("Quản lý văn bản đến.exe" gửi kèm), dùng khi cảnh báo đính kèm tệp mật
   const ts = new URLSearchParams(location.search), mang = ts.get('mang');
   if (mang) { try { sessionStorage.setItem('vbd_mang', mang); } catch (e) {} ts.delete('mang'); history.replaceState(null, '', location.pathname + (String(ts) && '?' + ts)); }
@@ -75,6 +77,18 @@ else if (!location.pathname.startsWith('/khung/')) {
         <a href="/moi-ca-phe/"><img class="ico" src="/assets/icons/coffee.svg" alt="">Mời cà phê</a>
       </div>
     </div>`;
+
+  // Đầu và chân trang của trang Công cụ hỗ trợ: không có đường về phần mềm
+  function khungCongCu() {
+    const b = document.body.dataset, ten = b.congCu || 'Mời cà phê', [, , bieuTuong = 'coffee', mau] = CONG_CU.find(m => m[1] === ten) || [];
+    document.body.insertAdjacentHTML('afterbegin', `<header class="site-header" id="top"><h1 class="brand"><span class="cc-ten">${iconHtml(bieuTuong, mau)}${ten}</span></h1>`
+      + (b.congCu ? `<span class="cc-nhac">${iconHtml('shield-check')}Tệp không rời khỏi máy này</span>` : '') + '</header>');
+    document.body.insertAdjacentHTML('beforeend', `<footer id="siteFooter" class="site-footer"><div class="footer-inner cc-chan"><span class="footer-copy">Copyright &copy; 2026 MạnhNT. All rights reserved.</span><div class="footer-links">`
+      + `<a href="https://manh.info.vn" target="_blank" rel="noopener">${iconHtml('app-window')}manh.info.vn</a>`
+      + (b.congCu ? `<a href="/moi-ca-phe/?cong-cu" target="_blank" rel="noopener">${iconHtml('coffee')}Mời cà phê</a>` : '')
+      + `<a href="#top">${iconHtml('chevron-up')}Lên đầu trang</a></div></div></footer>`);
+    measureFooter();
+  }
 
   // ---- Thông báo kiểm tra ô nhập bằng tiếng Việt ----
   // Thông báo mặc định của trình duyệt theo ngôn ngữ Windows (có máy ra tiếng Anh: "Please fill out this field"...)
@@ -229,9 +243,9 @@ else if (!location.pathname.startsWith('/khung/')) {
     } catch (e) { /* mất kết nối: giữ tiêu đề cũ */ }
     finally { titleBusy = false; }
   };
-  document.title = TITLE_GUEST;
+  if (!TRANG_CONG_CU) document.title = TITLE_GUEST;
   // Khung ngoài chép tiêu đề của trang trong khung (khung/index.html) nên không tự hỏi máy chủ: tránh gọi /api/profile hai lần
-  if (!location.pathname.startsWith('/khung/')) {
+  if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     window.capNhatTieuDe();
     // đồng bộ khi quay lại cửa sổ và định kỳ mỗi phút (quản trị viên sửa thông tin của mình từ máy khác...)
     window.addEventListener('focus', () => window.capNhatTieuDe());
@@ -298,6 +312,7 @@ else if (!location.pathname.startsWith('/khung/')) {
   const isDark = s => s.mode === 'dark' || (s.mode === 'auto' && darkMq.matches);
 
   function apply(s) {
+    if (TRANG_CONG_CU) s = Object.assign({}, s, { style: 'bento', width: 'none' });
     const root = document.documentElement, st = root.style, dark = isDark(s);
     root.dataset.mode = dark ? 'dark' : 'light';
     const bento = s.style === 'bento';
@@ -389,9 +404,11 @@ else if (!location.pathname.startsWith('/khung/')) {
     } catch (e) { thongBao('Giao diện vừa chọn chưa lưu được vào tài khoản.\n' + e.message, 'loi', 'Giao diện'); }
     finally { dangGui--; }
   }
-  kiemTraMacDinh();
-  window.addEventListener('focus', kiemTraMacDinh);
-  setInterval(() => { if (!document.hidden) kiemTraMacDinh(); }, 60000);
+  if (!TRANG_CONG_CU) {
+    kiemTraMacDinh();
+    window.addEventListener('focus', kiemTraMacDinh);
+    setInterval(() => { if (!document.hidden) kiemTraMacDinh(); }, 60000);
+  }
 
   function measureFooter() {
     const f = document.getElementById('siteFooter');
@@ -498,6 +515,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     return best;
   }
   document.addEventListener('DOMContentLoaded', () => {
+    if (TRANG_CONG_CU) { khungCongCu(); window.addEventListener('resize', measureFooter); return; }
     const act = activeHref(location.pathname);
     document.querySelectorAll('nav[data-nav]').forEach(n => {
       n.classList.add('site-nav');
@@ -542,6 +560,29 @@ else if (!location.pathname.startsWith('/khung/')) {
     ['#', ''],   // nhóm không tên: các mục nằm chung một hàng, chiếm cả bề ngang (gộp ô)
     ['huongdan', 'Hướng dẫn sử dụng', 'book-open-text', '#0891b2', 0],   // nội dung theo vai trò: www/huong-dan
     ['logout', 'Đăng xuất', 'log-out', '#dc2626', 0],
+  ];
+  // Menu "Công cụ hỗ trợ": [thư mục trong /cong-cu, tên, biểu tượng, màu]; '#' mở một nhóm. Trang nào cũng ghi lại tên và biểu tượng này ở <body>
+  const CONG_CU = [
+    ['#', 'PDF'],
+    ['gop-pdf', 'Gộp PDF', 'gop', '#ea580c'],
+    ['tach-pdf', 'Tách và trích trang', 'tach', '#dc2626'],
+    ['sap-xep-pdf', 'Sắp xếp, xoay, xóa trang', 'sap-xep', '#7c3aed'],
+    ['danh-so-trang', 'Đánh số trang', 'danh-so', '#2563eb'],
+    ['nen-pdf', 'Nén PDF', 'nen', '#0891b2'],
+    ['so-sanh-pdf', 'So sánh 2 tệp PDF', 'so-sanh', '#0d9488'],
+    ['#', 'Chuyển đổi'],
+    ['anh-sang-pdf', 'Ảnh sang PDF', 'anh-pdf', '#db2777'],
+    ['pdf-sang-anh', 'PDF sang ảnh', 'image', '#0891b2'],
+    ['pdf-sang-word', 'PDF sang Word', 'word', '#2563eb'],
+    ['#', 'Ảnh, giấy tờ'],
+    ['nen-anh', 'Nén và đổi định dạng ảnh', 'nen-anh', '#ca8a04'],
+    ['heic-sang-jpg', 'HEIC sang JPG', 'doi-anh', '#64748b'],
+    ['che-anh', 'Che thông tin trên ảnh', 'che', '#dc2626'],
+    ['cccd-a4', 'Ghép 2 mặt CCCD ra A4', 'hai-the', '#2563eb'],
+    ['#', 'Excel, văn bản'],
+    ['gop-excel', 'Gộp Excel, CSV', 'gop-bang', '#15803d'],
+    ['tach-excel', 'Tách sheet Excel', 'tach-bang', '#16a34a'],
+    ['so-sanh-van-ban', 'So sánh 2 văn bản', 'so-sanh-chu', '#7c3aed'],
   ];
   // Vai trò được thấy một mục: 0 mọi tài khoản, 1 quản trị viên, 2 quản trị viên và văn thư
   const duocThay = (m, vai) => !m[4] || vai === 'admin' || (m[4] === 2 && vai === 'vanthu');
@@ -718,7 +759,7 @@ else if (!location.pathname.startsWith('/khung/')) {
     try { sessionStorage.setItem(HU_KEY, v); } catch (e) {}
     document.documentElement.dataset.hieuUng = v;
     document.querySelectorAll('iframe').forEach(f => { try { f.contentDocument.documentElement.dataset.hieuUng = v; } catch (e) {} });
-    if (!ok) thongBao('Rất tiếc, máy tính bạn đang sử dụng chưa hỗ trợ các hiệu ứng đẹp mắt trên phần mềm này. Đừng lo nhé, các tính năng khác của phần mềm bạn vẫn dùng bình thường!',
+    if (!ok && !TRANG_CONG_CU) thongBao('Rất tiếc, máy tính bạn đang sử dụng chưa hỗ trợ các hiệu ứng đẹp mắt trên phần mềm này. Đừng lo nhé, các tính năng khác của phần mềm bạn vẫn dùng bình thường!',
       'ok', 'Hiệu ứng giao diện', 'info-circle');
   }
   if (!trongKhung && !huDaThu) {
@@ -765,6 +806,6 @@ else if (!location.pathname.startsWith('/khung/')) {
   document.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') gianO(e.target); });
   addEventListener('resize', () => document.querySelectorAll('textarea').forEach(gianO));   // cửa sổ hẹp lại: chữ xuống thêm dòng
 
-  window.VbdTheme = { menuKhac: MENU_KHAC, gianO, duocThay, suaMacDinh: moSuaMacDinh,
+  window.VbdTheme = { menuKhac: MENU_KHAC, congCu: CONG_CU, gianO, duocThay, suaMacDinh: moSuaMacDinh,
     taiLai: kiemTraMacDinh, luuNgay: guiNgay };
 })();

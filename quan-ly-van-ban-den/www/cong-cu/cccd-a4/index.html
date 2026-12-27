@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghép 2 mặt CCCD ra A4 – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Ghép 2 mặt CCCD ra A4">
+<main class="cc">
+  <div class="cc-doi">
+    <div class="card cc-the"><div class="cc-dau"><h3>Mặt trước</h3><span class="cc-hang" hidden><button type="button" class="xoay" data-ico="refresh">Xoay</button><button type="button" class="tron" data-ico="rotate-ccw">Lấy cả ảnh</button></span></div>
+        <div class="cc-khung"></div>
+        <label class="cc-tha"><input type="file" accept="image/*"><img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả ảnh mặt trước</b><small>hoặc bấm để chọn tệp</small></label></div>
+    <div class="card cc-the"><div class="cc-dau"><h3>Mặt sau</h3><span class="cc-hang" hidden><button type="button" class="xoay" data-ico="refresh">Xoay</button><button type="button" class="tron" data-ico="rotate-ccw">Lấy cả ảnh</button></span></div>
+        <div class="cc-khung"></div>
+        <label class="cc-tha"><input type="file" accept="image/*"><img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả ảnh mặt sau</b><small>hoặc bấm để chọn tệp</small></label></div>
+  </div>
+  <div class="cc-luoi" style="margin-top:14px">
+    <div class="cc-cot">
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card cc-canh"><p>Ảnh có phần thừa quanh thẻ: kéo chuột trên ảnh để khoanh đúng tấm thẻ. Khi in, chọn cỡ 100% (Actual size) thì thẻ mới đúng kích thước thật.</p></div>
+    </div>
+    <div class="cc-cot">
+      <div class="card">
+        <label class="cc-o"><span>Cỡ thẻ trên giấy</span><select id="co"><option value="1">Đúng kích thước thật (85,6 × 54 mm)</option><option value="1.5">Phóng to 1,5 lần, dễ đọc hơn</option></select></label>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Tạo PDF và tải về</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/pdf-lib.min.js"></script>
+<script src="/cong-cu/anh.js"></script>
+<script src="cccd-a4.js"></script>
+</body>
+</html>

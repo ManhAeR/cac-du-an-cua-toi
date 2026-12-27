@@ -14,8 +14,8 @@ html,body{height:100%}
 body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 .site-header{position:static!important;flex:none}
 .site-footer{position:static!important;flex:none;margin-top:0!important}
-/* Cửa sổ quá thấp so với menu Khác thì cuộn (max-height đặt lúc mở) */
-#menuList{overflow:hidden auto}
+/* Cửa sổ quá thấp so với menu thì cuộn (max-height đặt lúc mở) */
+#menuList,#congCuList{overflow:hidden auto}
 #khung{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg);transition:opacity .16s ease}
 /* Chuyển trang: khung giữa mờ đi lúc rời trang, hiện dần khi trang mới tải xong */
 #khung.chuyen{opacity:0}
@@ -120,17 +120,45 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     } catch (e) { user = null; }
     soMoi = 0;
     const cho = document.getElementById('khungMenu');
+    document.getElementById('btnCongCu')?.parentElement.remove();
     if (!user) { cho.innerHTML = '<a class="btn light" href="/">Đăng nhập</a>'; return; }
     cho.innerHTML = `<span class="menu chuong"><button type="button" id="btnChuong" title="Thông báo" aria-label="Thông báo">${iconHtml('bell')}<span class="so" id="chuongSo" hidden></span></button>`
       + `<div class="menu-list chuong-list" id="chuongList" hidden></div></span>`
       + `<span class="menu"><button type="button" id="btnMenu" title="Khác">${iconHtml('menu')}Khác</button><div class="menu-list" id="menuList" hidden>`
       + nhomMenu(MENU.filter(m => VbdTheme.duocThay(m, user.role))) + '</div></span>';
-    ganChuong();
+    ganChuong(); ganCongCu();
     const btn = document.getElementById('btnMenu'), list = document.getElementById('menuList'), dau = btn.closest('.site-header');
-    btn.onclick = e => { e.stopPropagation(); list.hidden = !list.hidden; list.style.maxHeight = document.body.clientHeight - dau.offsetTop - dau.offsetHeight + 'px'; };   // body chứ không 100vh: đúng cả khi thu 90%
+    btn.onclick = e => { e.stopPropagation(); dongMenu('menuList'); list.hidden = !list.hidden; vuaCuaSo(list); };
     list.onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (m) { list.hidden = true; chayMuc(m); } else e.stopPropagation(); };   // bấm tên nhóm / khoảng trống: menu vẫn mở
   }
-  document.addEventListener('click', () => { ['menuList', 'chuongList'].forEach(id => { const l = document.getElementById(id); if (l) l.hidden = true; }); });
+  // Đóng các danh sách trên thanh tiêu đề (Khác, Công cụ hỗ trợ, chuông), trừ danh sách sắp mở
+  function dongMenu(tru) {
+    ['menuList', 'congCuList', 'chuongList'].forEach(id => { const l = document.getElementById(id); if (l && id !== tru) l.hidden = true; });
+    if (tru !== 'congCuList') document.getElementById('btnCongCu')?.setAttribute('aria-expanded', 'false');
+  }
+  function vuaCuaSo(list) { const dau = document.querySelector('.site-header'); list.style.maxHeight = document.body.clientHeight - dau.offsetTop - dau.offsetHeight + 'px'; }   // body chứ không 100vh: đúng cả khi thu 90%
+  document.addEventListener('click', () => dongMenu());
+
+  // Công cụ hỗ trợ: rê chuột vào nút là xổ xuống, đưa chuột ra ngoài thì đóng (chờ một chút để kịp đưa chuột vào danh sách); chạm / bàn phím: bấm để mở, đóng.
+  // Mỗi công cụ là một trang riêng trong www/cong-cu, mở ở cửa sổ trình duyệt mới
+  function ganCongCu() {
+    // nằm trong cụm Trang chính · Giới thiệu · Liên hệ, ngay sau Giới thiệu
+    document.querySelector('.site-nav :is([href="/gioi-thieu/"],[data-lk="/gioi-thieu/"])').insertAdjacentHTML('afterend', `<span class="menu"><a href="#" id="btnCongCu" title="Công cụ hỗ trợ" aria-haspopup="true" aria-expanded="false">${iconHtml('toolbox')}Công cụ hỗ trợ</a><div class="menu-list" id="congCuList" hidden>${nhomMenu(VbdTheme.congCu)}</div></span>`);
+    const btn = document.getElementById('btnCongCu'), list = document.getElementById('congCuList'), o = btn.parentElement;
+    let hen = 0;
+    const mo = () => {
+      clearTimeout(hen); dongMenu('congCuList'); list.hidden = false; vuaCuaSo(list);
+      list.style.right = ''; const r = list.getBoundingClientRect(); if (r.left < 8) list.style.right = (r.left - 8) * list.offsetWidth / r.width + 'px';   // cửa sổ hẹp: đẩy vào cho khỏi tràn mép trái (trang có zoom nên phải đổi đơn vị)
+      btn.setAttribute('aria-expanded', 'true');
+    };
+    o.onpointerenter = e => { if (e.pointerType === 'mouse') mo(); };
+    o.onpointerleave = e => { if (e.pointerType === 'mouse') { clearTimeout(hen); hen = setTimeout(dongMenu, 250); } };
+    btn.onclick = e => { e.preventDefault(); e.stopPropagation(); if (list.hidden || e.pointerType === 'mouse') mo(); else dongMenu(); };   // chuột: rê vào đã mở rồi, bấm thêm không đóng mất
+    list.onclick = e => {
+      e.stopPropagation(); const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return;
+      dongMenu(); window.open('/cong-cu/' + m + '/', '_blank', `noopener,width=${Math.min(1200, screen.availWidth)},height=${Math.min(860, screen.availHeight)}`);
+    };
+  }
 
   // ---- Chuông thông báo: văn bản mới giao, ý kiến / gia hạn mới, người phối hợp báo xong (máy chủ: GET /api/thong-bao) ----
   const TB_LOAI = { giao: ['file-text', '#2563eb'], yKien: ['forum', '#0d9488'], giaHan: ['alarm-clock', '#d97706'], phoiHop: ['handshake', '#7c3aed'],
@@ -159,7 +187,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   function ganChuong() {
     const btn = document.getElementById('btnChuong'), list = document.getElementById('chuongList');
     btn.onclick = e => {
-      e.stopPropagation(); document.getElementById('menuList').hidden = true; list.hidden = !list.hidden;
+      e.stopPropagation(); dongMenu('chuongList'); list.hidden = !list.hidden;
       list.style.setProperty('--tb-top', btn.getBoundingClientRect().bottom + 6 + 'px');   // màn hình hẹp: bảng chuông đặt ngay dưới nút (xem theme.css)
       if (!list.hidden) taiChuong();
     };
@@ -180,7 +208,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     };
     taiChuong();
   }
-  document.addEventListener('keydown', e => { const l = document.getElementById('menuList'); if (e.key === 'Escape' && l && !l.hidden) l.hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') dongMenu(); });
 
   // Chạy một mục của menu Khác: đang ở Trang chính thì gọi thẳng chức năng trong khung (không tải lại gì cả),
   // trang khác thì đưa khung về Trang chính kèm ?mo=<mục> để Trang chính tự mở
@@ -219,9 +247,8 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     const u = new URL(w.location.href); u.searchParams.delete('mo'); u.searchParams.delete('sua');
     const dangXem = u.pathname + u.search + u.hash;
     history.replaceState(null, '', '/khung/' + (dangXem === '/' ? '' : '?p=' + encodeURIComponent(dangXem)));
-    // Bấm / nhấn Esc trong khung giữa cũng đóng menu Khác của khung ngoài (sự kiện trong khung không lan ra ngoài)
-    const dongMenu = () => { const l = document.getElementById('menuList'); if (l) l.hidden = true; };
-    d.addEventListener('click', dongMenu);
+    // Bấm / nhấn Esc trong khung giữa cũng đóng các danh sách của khung ngoài (sự kiện trong khung không lan ra ngoài)
+    d.addEventListener('click', () => dongMenu());
     d.addEventListener('keydown', e => { if (e.key === 'Escape') dongMenu(); });
     const st = d.createElement('style');
     const phuKin = K => K + '[open]{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;overflow:hidden;animation:none}'

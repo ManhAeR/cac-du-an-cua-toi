@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HEIC sang JPG – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="HEIC sang JPG">
+<!-- CSP nới 'unsafe-eval' và blob: chỉ ở trang này: bộ giải mã HEIC (libheif) cần; vẫn không gọi được mạng -->
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept=".heic,.heif" multiple>
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả ảnh HEIC vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+      <div class="card" id="khungDs" hidden>
+        <div class="cc-dau"><h3>Danh sách ảnh</h3><button type="button" id="xoaHet" data-ico="trash-2">Xóa hết</button></div>
+        <ul class="cc-ds" id="ds"></ul>
+      </div>
+    </div>
+    <div class="cc-cot">
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card">
+        <p class="muted" style="margin-top:0">HEIC là kiểu ảnh của iPhone, nhiều máy tính không mở được. Mỗi ảnh mất vài giây.</p>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Đổi sang JPG và tải về</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/heic2any.min.js"></script>
+<script src="/cong-cu/thu-vien/jszip.min.js"></script>
+<script src="heic-sang-jpg.js"></script>
+</body>
+</html>

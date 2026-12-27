@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nén PDF – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Nén PDF">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept=".pdf,application/pdf">
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả một tệp PDF vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card cc-canh" id="canhKy" role="status" hidden><p></p></div>
+      <div class="card cc-canh" id="canhAnh" hidden><p>Mức này biến mỗi trang thành một tấm ảnh: không còn chọn, tìm, chép được chữ trong tệp. Chỉ nên dùng cho bản quét.</p></div>
+    </div>
+    <div class="cc-cot">
+      <div class="cc-so"><div class="stat"><b id="truoc">–</b><span>Trước khi nén</span></div><div class="stat"><b id="sau">–</b><span>Sau khi nén</span></div></div>
+      <div class="card">
+        <p class="muted" style="margin-top:0">Số trang: <span id="soTrang">0</span></p>
+        <label class="cc-o"><span>Mức nén</span><select id="muc"><option value="vua">Vừa – in ra vẫn rõ</option><option value="manh">Mạnh – đủ đọc trên màn hình</option><option value="anh">Mạnh nhất – chuyển từng trang thành ảnh</option></select></label>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Nén và tải về</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/pdf-lib.min.js"></script>
+<script type="module" src="nen-pdf.js"></script>
+</body>
+</html>

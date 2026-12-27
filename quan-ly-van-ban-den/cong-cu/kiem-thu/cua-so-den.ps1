@@ -25,6 +25,8 @@ public static class C {
   }
 }
 '@
+# -So 0: báo đã sẵn sàng (<Ra>.san) rồi chờ số tiến trình trong <Ra>.so
+if (-not $So) { Set-Content "$Ra.san" 1; for ($i = 0; -not $So -and $i -lt 1200; $i++) { Start-Sleep -Milliseconds 50; $So = Get-Content "$Ra.so" -ErrorAction SilentlyContinue } }
 function Giai($s) { [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($s)) }
 $chu = ''; if ($Go) { $chu = [C]::Go($So, (Giai $Go)) }
 if ($Cho) {

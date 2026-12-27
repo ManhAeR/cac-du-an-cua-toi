@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gộp Excel, CSV – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Gộp Excel, CSV">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept=".xlsx,.xlsm,.csv" multiple>
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả các tệp Excel, CSV vào đây</b><small>hoặc bấm để chọn tệp từ máy tính</small></label>
+      <div class="card" id="khungDs" hidden>
+        <div class="cc-dau"><h3>Gộp theo thứ tự từ trên xuống</h3><button type="button" id="xoaHet" data-ico="trash-2">Xóa hết</button></div>
+        <ul class="cc-ds" id="ds"></ul>
+      </div>
+    </div>
+    <div class="cc-cot">
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card cc-canh"><p>Chỉ lấy chữ, số, ngày. Màu, khung kẻ, công thức, ô gộp không được giữ.</p></div>
+      <div class="card">
+        <label class="cc-o"><span>Cách gộp</span><select id="cach"><option value="noi">Nối các dòng vào một bảng (khớp theo tên cột)</option><option value="rieng">Mỗi bảng một trang tính trong cùng tệp</option></select></label>
+        <div id="oNoi">
+          <label class="cc-o"><span>Dòng tiêu đề cột nằm ở hàng thứ</span><input id="hang" type="number" min="1" value="1"></label>
+          <label class="cc-tick"><input type="checkbox" id="nguon">Thêm cột "Nguồn" ghi tên tệp</label>
+        </div>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="download" disabled>Gộp và tải về</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/jszip.min.js"></script>
+<script src="/cong-cu/excel.js"></script>
+<script src="gop-excel.js"></script>
+</body>
+</html>

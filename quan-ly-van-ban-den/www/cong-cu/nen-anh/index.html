@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nén và đổi định dạng ảnh – Công cụ hỗ trợ</title>
+<link rel="icon" href="/favicon.ico?v=4">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/cong-cu/cong-cu.css">
+</head>
+<body data-cong-cu="Nén và đổi định dạng ảnh">
+<main class="cc">
+  <div class="cc-luoi">
+    <div class="cc-cot">
+      <label class="card cc-tha"><input type="file" accept="image/*" multiple>
+        <img class="ico" src="/assets/icons/upload-file.svg" alt=""><b>Kéo thả ảnh vào đây</b><small>hoặc bấm để chọn tệp, hoặc Ctrl+V để dán ảnh vừa chép</small></label>
+      <div class="card" id="khungDs" hidden>
+        <div class="cc-dau"><h3>Danh sách ảnh</h3><button type="button" id="xoaHet" data-ico="trash-2">Xóa hết</button></div>
+        <ul class="cc-ds" id="ds"></ul>
+      </div>
+    </div>
+    <div class="cc-cot">
+      <div class="cc-so"><div class="stat"><b id="truoc">0 KB</b><span>Trước khi nén</span></div><div class="stat"><b id="sau">–</b><span>Sau khi nén</span></div></div>
+      <div class="card cc-loi" id="loi" role="alert" hidden><p></p></div>
+      <div class="card">
+        <label class="cc-o"><span>Định dạng kết quả</span><select id="dang"><option value="jpeg">JPG – dùng được ở mọi nơi</option><option value="png">PNG – giữ nền trong suốt, nét chữ rõ</option><option value="webp">WebP – nhẹ nhất</option></select></label>
+        <label class="cc-o" id="oCach"><span>Mức nén</span><select id="cach"><option value="82">Vừa – nhìn gần như ảnh gốc</option><option value="60">Mạnh – nhẹ hơn, giảm nét</option><option value="kb200">Mỗi ảnh dưới 200 KB</option><option value="kb100">Mỗi ảnh dưới 100 KB</option><option value="kb50">Mỗi ảnh dưới 50 KB</option></select></label>
+        <label class="cc-o"><span>Bề ngang tối đa</span><select id="ngang"><option value="0">Giữ nguyên kích thước</option><option value="2480">2480 px – in khổ A4</option><option value="1600">1600 px – xem trên màn hình</option><option value="1024">1024 px – gửi tin nhắn</option></select></label>
+        <button type="button" class="pri cc-nut" id="lam" data-ico="zap" disabled>Nén ảnh</button>
+        <button type="button" class="cc-nut" id="tai" data-ico="download" style="margin-top:8px" hidden>Tải tất cả</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/cong-cu/cong-cu.js"></script>
+<script src="/cong-cu/thu-vien/jszip.min.js"></script>
+<script src="nen-anh.js"></script>
+</body>
+</html>

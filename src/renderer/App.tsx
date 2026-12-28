@@ -1,4 +1,5 @@
 import { AppShell } from './components/AppShell';
+import { HelpView } from './components/HelpView';
 import { HistoryView } from './components/HistoryView';
 import { IncomingModal } from './components/IncomingModal';
 import { SendView } from './components/SendView';
@@ -25,6 +26,7 @@ function LandropWorkspace() {
         {activeTab === 'history' && <HistoryView />}
         {activeTab === 'trusted' && <TrustedPeersView />}
         {activeTab === 'settings' && <SettingsView />}
+        {activeTab === 'help' && <HelpView />}
       </AppShell>
 
       <IncomingModal

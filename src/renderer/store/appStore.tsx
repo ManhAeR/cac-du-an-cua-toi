@@ -32,7 +32,7 @@ import type {
 import { getLandropApi } from '../lib/ipc';
 import { playNotificationChime } from '../lib/sound';
 
-export type NavTab = 'send' | 'history' | 'trusted' | 'settings';
+export type NavTab = 'send' | 'history' | 'trusted' | 'settings' | 'help';
 
 export interface ActiveTransfer {
   transferId: string;

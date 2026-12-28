@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { ReceiveMode } from '../../shared/protocol';
 import { type NavTab, useAppStore } from '../store/appStore';
 import {
+  BookHelpIcon,
   BrandMarkIcon,
   HistoryNavIcon,
   MoonIcon,
@@ -35,6 +36,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; renderIcon: () => ReactNode 
   { id: 'history', label: 'Lịch sử', renderIcon: () => <HistoryNavIcon /> },
   { id: 'trusted', label: 'Tin cậy', renderIcon: () => <ShieldNavIcon /> },
   { id: 'settings', label: 'Cài đặt', renderIcon: () => <SettingsNavIcon /> },
+  { id: 'help', label: 'Hướng dẫn', renderIcon: () => <BookHelpIcon /> },
 ];
 
 const RECEIVE_MODE_OPTIONS: Array<{ value: ReceiveMode; label: string }> = [
@@ -113,6 +115,16 @@ export function AppShell({
               {localInfo ? ` - ${localInfo.display_name} (${localInfo.ip})` : ''}
             </span>
           </div>
+
+          <button
+            type="button"
+            className={`theme-toggle-btn ${activeTab === 'help' ? 'theme-toggle-btn-active' : ''}`}
+            onClick={() => setActiveTab('help')}
+            title="Mở hướng dẫn sử dụng chi tiết"
+            aria-label="Mở hướng dẫn sử dụng chi tiết"
+          >
+            <BookHelpIcon size={16} />
+          </button>
 
           <button
             type="button"

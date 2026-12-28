@@ -19,6 +19,7 @@ export function SendView() {
     setDraftText,
     verificationCodes,
     pinRequiredError,
+    outgoingPayloads,
     interrupted,
     dismissVerificationCode,
     dismissPinRequiredError,
@@ -251,17 +252,35 @@ export function SendView() {
     pinRequiredError &&
       interrupted.some((session) => session.transfer_id === pinRequiredError.transferId),
   );
+  const retryOutgoingPayload = pinRequiredError
+    ? outgoingPayloads[pinRequiredError.transferId]
+    : undefined;
+  const canRetryPinError = canResumeInterruptedPinError || Boolean(retryOutgoingPayload);
 
-  const handleRetryInterruptedWithPin = async (event: FormEvent) => {
+  const handleRetryPinError = async (event: FormEvent) => {
     event.preventDefault();
-    if (!pinRequiredError || !retryPin.trim()) return;
+    const trimmedPin = retryPin.trim();
+    if (!pinRequiredError || !trimmedPin) return;
+    const targetTransferId = pinRequiredError.transferId;
     setIsRetryingPin(true);
     try {
-      await resumeTransfer(pinRequiredError.transferId, retryPin.trim());
+      if (canResumeInterruptedPinError) {
+        await resumeTransfer(targetTransferId, trimmedPin);
+      } else if (retryOutgoingPayload) {
+        const pins = { [retryOutgoingPayload.peerDeviceId]: trimmedPin };
+        if (retryOutgoingPayload.kind === 'text') {
+          await sendText([retryOutgoingPayload.peerDeviceId], retryOutgoingPayload.text, pins);
+        } else {
+          await sendPaths([retryOutgoingPayload.peerDeviceId], retryOutgoingPayload.paths, pins);
+        }
+      }
       setRetryPin('');
-      dismissPinRequiredError();
-    } catch {
-      // Error toast is already surfaced by the store.
+      dismissPinRequiredError(targetTransferId);
+    } catch (err) {
+      if (!canResumeInterruptedPinError) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast('error', `Gửi lại thất bại: ${msg}`);
+      }
     } finally {
       setIsRetryingPin(false);
     }
@@ -314,8 +333,8 @@ export function SendView() {
             </strong>{' '}
             khi gửi tới <strong>{pinErrorPeerName}</strong>.
           </div>
-          {canResumeInterruptedPinError ? (
-            <form className="pin-retry-form" onSubmit={(e) => void handleRetryInterruptedWithPin(e)}>
+          {canRetryPinError ? (
+            <form className="pin-retry-form" onSubmit={(e) => void handleRetryPinError(e)}>
               <input
                 type="password"
                 className="input input-sm"
@@ -329,12 +348,12 @@ export function SendView() {
                 className="btn btn-primary btn-sm"
                 disabled={!retryPin.trim() || isRetryingPin}
               >
-                Thử lại
+                {canResumeInterruptedPinError ? 'Thử lại' : 'Thử lại với PIN'}
               </button>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={dismissPinRequiredError}
+                onClick={() => dismissPinRequiredError(pinRequiredError.transferId)}
               >
                 Đóng
               </button>
@@ -343,7 +362,7 @@ export function SendView() {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={dismissPinRequiredError}
+              onClick={() => dismissPinRequiredError(pinRequiredError.transferId)}
             >
               Đóng
             </button>

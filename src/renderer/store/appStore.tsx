@@ -50,6 +50,10 @@ export interface ToastMessage {
   message: string;
 }
 
+export type OutgoingSendPayload =
+  | { kind: 'text'; peerDeviceId: string; text: string }
+  | { kind: 'paths'; peerDeviceId: string; paths: string[] };
+
 export interface AppStoreValue {
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
@@ -66,6 +70,7 @@ export interface AppStoreValue {
   keyMismatchAlert: KeyMismatchPayload | null;
   verificationCodes: VerificationCodeEventPayload[];
   pinRequiredError: PinRequiredEventPayload | null;
+  outgoingPayloads: Record<string, OutgoingSendPayload>;
   draftText: string;
   setDraftText: (text: string) => void;
   toast: ToastMessage | null;
@@ -90,7 +95,7 @@ export interface AppStoreValue {
   writeClipboardText: (text: string) => Promise<void>;
   dismissKeyMismatch: () => void;
   dismissVerificationCode: (transferId: string) => void;
-  dismissPinRequiredError: () => void;
+  dismissPinRequiredError: (transferId?: string) => void;
 }
 
 const AppStoreContext = createContext<AppStoreValue | null>(null);
@@ -129,10 +134,22 @@ export function AppStoreProvider({
   const [keyMismatchAlert, setKeyMismatchAlert] = useState<KeyMismatchPayload | null>(null);
   const [verificationCodes, setVerificationCodes] = useState<VerificationCodeEventPayload[]>([]);
   const [pinRequiredError, setPinRequiredError] = useState<PinRequiredEventPayload | null>(null);
+  const [outgoingPayloads, setOutgoingPayloads] = useState<Record<string, OutgoingSendPayload>>({});
   const [draftText, setDraftText] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastSeqRef = useRef(0);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const removeOutgoingPayload = useCallback((transferId: string) => {
+    setOutgoingPayloads((prev) => {
+      if (!(transferId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[transferId];
+      return next;
+    });
+  }, []);
 
   const dismissToast = useCallback(() => {
     if (toastTimerRef.current) {
@@ -237,9 +254,11 @@ export function AppStoreProvider({
         const computedEta =
           payload.etaSecs !== undefined
             ? payload.etaSecs
-            : payload.speedBps > 0 && payload.totalBytes > payload.bytesTransferred
-              ? (payload.totalBytes - payload.bytesTransferred) / payload.speedBps
-              : 0;
+            : payload.totalBytes > 0 && payload.bytesTransferred >= payload.totalBytes
+              ? 0
+              : payload.speedBps > 0 && payload.totalBytes > payload.bytesTransferred
+                ? (payload.totalBytes - payload.bytesTransferred) / payload.speedBps
+                : undefined;
         setActiveTransfers((prev) => {
           const idx = prev.findIndex((item) => item.transferId === payload.transferId);
           const nextItem: ActiveTransfer = {
@@ -268,6 +287,7 @@ export function AppStoreProvider({
       api.on('transfer:completed', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
+        removeOutgoingPayload(payload.transferId);
         void refreshHistory();
         void refreshInterrupted();
         const label = payload.direction === 'sent' ? 'Đã gửi xong' : 'Đã nhận xong';
@@ -283,6 +303,7 @@ export function AppStoreProvider({
       api.on('transfer:rejected', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
+        removeOutgoingPayload(payload.transferId);
         void refreshHistory();
         showToast('error', `${payload.peerName} đã từ chối: ${payload.reason}`);
       }),
@@ -290,6 +311,7 @@ export function AppStoreProvider({
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         setIncomingQueue((prev) => prev.filter((item) => item.transfer_id !== payload.transferId));
+        removeOutgoingPayload(payload.transferId);
         void refreshHistory();
         showToast('info', 'Đã hủy phiên truyền.');
       }),
@@ -345,7 +367,7 @@ export function AppStoreProvider({
         unsub();
       }
     };
-  }, [api, refreshHistory, refreshInterrupted, refreshLocalInfo, showToast]);
+  }, [api, refreshHistory, refreshInterrupted, refreshLocalInfo, removeOutgoingPayload, showToast]);
 
   const refreshPeers = useCallback(async () => {
     try {
@@ -372,6 +394,16 @@ export function AppStoreProvider({
   const sendText = useCallback(
     async (peerIds: string[], text: string, pins?: Record<string, string>) => {
       const ids = await api.sendText(peerIds, text, pins);
+      setOutgoingPayloads((prev) => {
+        const next = { ...prev };
+        ids.forEach((transferId, idx) => {
+          const peerDeviceId = peerIds[idx];
+          if (peerDeviceId) {
+            next[transferId] = { kind: 'text', peerDeviceId, text };
+          }
+        });
+        return next;
+      });
       showToast('info', `Đang gửi văn bản tới ${peerIds.length} máy...`);
       return ids;
     },
@@ -381,6 +413,16 @@ export function AppStoreProvider({
   const sendPaths = useCallback(
     async (peerIds: string[], paths: string[], pins?: Record<string, string>) => {
       const ids = await api.sendPaths(peerIds, paths, pins);
+      setOutgoingPayloads((prev) => {
+        const next = { ...prev };
+        ids.forEach((transferId, idx) => {
+          const peerDeviceId = peerIds[idx];
+          if (peerDeviceId) {
+            next[transferId] = { kind: 'paths', peerDeviceId, paths: [...paths] };
+          }
+        });
+        return next;
+      });
       showToast('info', `Đang gửi ${paths.length} mục tới ${peerIds.length} máy...`);
       return ids;
     },
@@ -494,7 +536,22 @@ export function AppStoreProvider({
   const dismissVerificationCode = useCallback((transferId: string) => {
     setVerificationCodes((prev) => prev.filter((item) => item.transferId !== transferId));
   }, []);
-  const dismissPinRequiredError = useCallback(() => setPinRequiredError(null), []);
+  const dismissPinRequiredError = useCallback(
+    (transferId?: string) => {
+      const idToRemove = transferId ?? pinRequiredError?.transferId;
+      if (idToRemove) {
+        removeOutgoingPayload(idToRemove);
+      }
+      setPinRequiredError((current) => {
+        if (!current) return null;
+        if (transferId && current.transferId !== transferId) {
+          return current;
+        }
+        return null;
+      });
+    },
+    [pinRequiredError, removeOutgoingPayload],
+  );
 
   const value = useMemo<AppStoreValue>(
     () => ({
@@ -513,6 +570,7 @@ export function AppStoreProvider({
       keyMismatchAlert,
       verificationCodes,
       pinRequiredError,
+      outgoingPayloads,
       draftText,
       setDraftText,
       toast,
@@ -554,6 +612,7 @@ export function AppStoreProvider({
       keyMismatchAlert,
       verificationCodes,
       pinRequiredError,
+      outgoingPayloads,
       draftText,
       toast,
       dismissToast,

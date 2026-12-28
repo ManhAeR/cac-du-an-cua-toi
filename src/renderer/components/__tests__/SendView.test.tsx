@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LandropApi } from '../../../shared/ipc-api';
+import type { LandropApi, LandropEventMap } from '../../../shared/ipc-api';
 import type { PeerRecord, TrustedPeer } from '../../../shared/protocol';
 import { AppStoreProvider } from '../../store/appStore';
 import { SendView } from '../SendView';
+import { TransferBar } from '../TransferBar';
 
 function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
   return {
@@ -167,5 +168,118 @@ describe('SendView', () => {
     });
     expect(screen.queryByLabelText(/PIN cho PC-KeToan/i)).not.toBeInTheDocument();
     expect(api.sendText).toHaveBeenCalledWith(['dev-ketoan'], 'Báo cáo quý', undefined);
+  });
+
+  it('retries a non-interrupted transfer inline when transfer:pin_required fires', async () => {
+    const user = userEvent.setup();
+    const listeners = new Map<keyof LandropEventMap, Array<(payload: unknown) => void>>();
+    const onMock = vi.fn(<K extends keyof LandropEventMap>(
+      channel: K,
+      listener: (payload: LandropEventMap[K]) => void,
+    ) => {
+      const list = listeners.get(channel) ?? [];
+      list.push(listener as (payload: unknown) => void);
+      listeners.set(channel, list);
+      return () => {
+        const current = listeners.get(channel) ?? [];
+        listeners.set(
+          channel,
+          current.filter((item) => item !== listener),
+        );
+      };
+    });
+
+    const api = createMockApi({
+      listPeers: vi.fn().mockResolvedValue([PEER_AN]),
+      listInterrupted: vi.fn().mockResolvedValue([]),
+      sendText: vi
+        .fn()
+        .mockResolvedValueOnce(['tx-stale-pin'])
+        .mockResolvedValueOnce(['tx-retry-ok']),
+      on: onMock,
+    });
+    window.landrop = api;
+
+    render(
+      <AppStoreProvider>
+        <SendView />
+      </AppStoreProvider>,
+    );
+
+    const anCard = await screen.findByText('Laptop-An');
+    await user.click(anCard);
+    await user.type(
+      screen.getByPlaceholderText('Nhập hoặc dán văn bản tại đây...'),
+      'Ghi chú mật',
+    );
+    await user.click(screen.getByRole('button', { name: 'Gửi tới 1 máy' }));
+
+    await waitFor(() => {
+      expect(api.sendText).toHaveBeenCalledWith(['dev-an'], 'Ghi chú mật', undefined);
+    });
+
+    act(() => {
+      for (const listener of listeners.get('transfer:pin_required') ?? []) {
+        listener({
+          transferId: 'tx-stale-pin',
+          peerDeviceId: 'dev-an',
+          reason: 'pin_required',
+        });
+      }
+    });
+
+    const retryInput = await screen.findByLabelText(/Nhập lại PIN cho Laptop-An/i);
+    await user.type(retryInput, '9912');
+    await user.click(screen.getByRole('button', { name: 'Thử lại với PIN' }));
+
+    await waitFor(() => {
+      expect(api.sendText).toHaveBeenCalledTimes(2);
+    });
+    expect(api.sendText).toHaveBeenLastCalledWith(
+      ['dev-an'],
+      'Ghi chú mật',
+      { 'dev-an': '9912' },
+    );
+    expect(screen.queryByLabelText(/Nhập lại PIN cho Laptop-An/i)).not.toBeInTheDocument();
+  });
+
+  it('displays ETA as -- instead of 0 giây when speedBps is 0 and transfer is incomplete', async () => {
+    const listeners = new Map<keyof LandropEventMap, Array<(payload: unknown) => void>>();
+    const onMock = vi.fn(<K extends keyof LandropEventMap>(
+      channel: K,
+      listener: (payload: LandropEventMap[K]) => void,
+    ) => {
+      const list = listeners.get(channel) ?? [];
+      list.push(listener as (payload: unknown) => void);
+      listeners.set(channel, list);
+      return () => {};
+    });
+
+    const api = createMockApi({ on: onMock });
+    window.landrop = api;
+
+    render(
+      <AppStoreProvider>
+        <TransferBar />
+      </AppStoreProvider>,
+    );
+
+    act(() => {
+      for (const listener of listeners.get('transfer:progress') ?? []) {
+        listener({
+          direction: 'sent',
+          transferId: 'tx-zero-speed',
+          fileId: 'file-1',
+          fileName: 'archive.zip',
+          peerName: 'Laptop-An',
+          bytesTransferred: 1024,
+          totalBytes: 10_240,
+          speedBps: 0,
+        });
+      }
+    });
+
+    expect(await screen.findByText('ETA: --')).toBeInTheDocument();
+    expect(screen.queryByText('ETA: 0 giây')).not.toBeInTheDocument();
   });
 });

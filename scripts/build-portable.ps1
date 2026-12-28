@@ -10,6 +10,19 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 
 try {
+    $signScript = Join-Path $PSScriptRoot 'sign-lan.ps1'
+    $embeddedCerPath = Join-Path $repoRoot 'assets\certs\mLANDrop-LAN-Trust.cer'
+
+    # Step 1: Prepare/export public .cer into assets/certs/ BEFORE electron-builder
+    # so the certificate is embedded directly inside the portable .exe.
+    if (-not $SkipSign) {
+        Write-Host 'Preparing embedded LAN public certificate...'
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $signScript -PrepareCertOnly -CertOutPath $embeddedCerPath
+        if ($LASTEXITCODE -ne 0) {
+            throw "sign-lan.ps1 (-PrepareCertOnly) failed with exit code $LASTEXITCODE"
+        }
+    }
+
     Write-Host 'Building renderer...'
     & npm.cmd run build:renderer
     if ($LASTEXITCODE -ne 0) {
@@ -56,16 +69,14 @@ try {
     $portableFlag = Join-Path $portableDir 'portable.flag'
     New-Item -Path $portableFlag -ItemType File -Force | Out-Null
 
-    $certPath = Join-Path $portableDir 'mLANDrop-LAN-Trust.cer'
     if (-not $SkipSign) {
         Write-Host 'Signing portable executable with internal LAN certificate...'
-        $signScript = Join-Path $PSScriptRoot 'sign-lan.ps1'
         $signCliArgs = @(
             '-NoProfile',
             '-ExecutionPolicy', 'Bypass',
             '-File', $signScript,
             '-ExePath', $targetExe,
-            '-CertOutPath', $certPath
+            '-CertOutPath', $embeddedCerPath
         )
         if ($InstallLocalTrust) {
             $signCliArgs += '-InstallLocalTrust'
@@ -74,20 +85,6 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "sign-lan.ps1 failed with exit code $LASTEXITCODE"
         }
-
-        # Copy one-click trust & unblock helper right beside the portable .exe
-        $installPs1Src = Join-Path $PSScriptRoot 'install-lan-cert.ps1'
-        $installPs1Dst = Join-Path $portableDir 'install-lan-cert.ps1'
-        Copy-Item -Path $installPs1Src -Destination $installPs1Dst -Force
-
-        $batPath = Join-Path $portableDir 'Cai-Chung-Chi-Tin-Cay.bat'
-        $batContent = @(
-            '@echo off',
-            'chcp 65001 >nul',
-            'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install-lan-cert.ps1" -TargetDir "%~dp0"',
-            'pause'
-        ) -join "`r`n"
-        [System.IO.File]::WriteAllText($batPath, $batContent, [System.Text.UTF8Encoding]::new($false))
     } else {
         Unblock-File -Path $targetExe -ErrorAction SilentlyContinue
     }
@@ -96,7 +93,13 @@ try {
     if (Test-Path $zipPath) {
         Remove-Item -Path $zipPath -Force
     }
-    Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $zipPath -Force
+    $prevProgress = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'
+    try {
+        Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $zipPath -Force
+    } finally {
+        $ProgressPreference = $prevProgress
+    }
 
     $exeInfo = Get-Item -Path $targetExe
     $zipInfo = Get-Item -Path $zipPath
@@ -104,14 +107,10 @@ try {
     $zipMb = [Math]::Round($zipInfo.Length / 1MB, 2)
 
     Write-Host ''
-    Write-Host 'Portable package ready:'
+    Write-Host 'Single-EXE Portable package ready (embedded LAN cert + signed):'
     Write-Host ("  Folder: {0}" -f $portableDir)
     Write-Host ("  EXE:    {0} ({1} bytes / {2} MiB)" -f $exeInfo.FullName, $exeInfo.Length, $exeMb)
     Write-Host ("  Flag:   {0}" -f $portableFlag)
-    if (Test-Path $certPath) {
-        Write-Host ("  Cert:   {0}" -f $certPath)
-        Write-Host ("  Setup:  {0}" -f (Join-Path $portableDir 'Cai-Chung-Chi-Tin-Cay.bat'))
-    }
     Write-Host ("  ZIP:    {0} ({1} bytes / {2} MiB)" -f $zipInfo.FullName, $zipInfo.Length, $zipMb)
 }
 finally {

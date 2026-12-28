@@ -524,6 +524,9 @@ export class AppStore {
     if (patch.accentTheme !== undefined) {
       merged.accentTheme = patch.accentTheme;
     }
+    if (patch.lanCertPromptDismissed !== undefined) {
+      merged.lanCertPromptDismissed = patch.lanCertPromptDismissed;
+    }
     return merged;
   }
 

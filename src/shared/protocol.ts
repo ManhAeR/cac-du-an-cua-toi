@@ -134,6 +134,7 @@ export interface AppSettings {
   clipboardSyncEnabled?: boolean;
   themeMode?: ThemePreference;
   accentTheme?: AccentTheme;
+  lanCertPromptDismissed?: boolean;
 }
 
 export interface TrustedPeer {
@@ -278,6 +279,17 @@ export interface FirewallStatus {
   bound_port: number;
   message?: string;
   fix_command?: string;
+}
+
+export interface LanCertStatus {
+  supported: boolean;
+  hasEmbeddedCert: boolean;
+  installed: boolean;
+  signatureStatus: string;
+  thumbprint?: string;
+  subject?: string;
+  exePath?: string;
+  message?: string;
 }
 
 function isNonEmptyString(value: unknown): value is string {

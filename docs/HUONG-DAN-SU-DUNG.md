@@ -1,6 +1,6 @@
-# Hướng dẫn sử dụng mLANDrop v2.5 chi tiết
+# Hướng dẫn sử dụng mLANDrop chi tiết
 
-Tài liệu này mô tả đầy đủ cách cài đặt, sử dụng và xử lý sự cố cho phần mềm **mLANDrop v2.5** (chuyển văn bản, trò chuyện 1-1, ảnh chụp màn hình và tệp/thư mục dung lượng lớn trong mạng nội bộ LAN).
+Tài liệu này mô tả đầy đủ cách cài đặt, sử dụng và xử lý sự cố cho phần mềm **mLANDrop** (`© 2026 mLANDrop — Phần mềm nội bộ LAN`) — chuyển văn bản, trò chuyện 1-1, ảnh chụp màn hình và tệp/thư mục dung lượng lớn trong mạng nội bộ LAN.
 
 ---
 
@@ -53,6 +53,7 @@ Tài liệu này mô tả đầy đủ cách cài đặt, sử dụng và xử l
 - **Cửa sổ Thả Nhanh nổi (Mini Drop):** Bấm biểu tượng cửa sổ nổi trên thanh tiêu đề (hoặc từ khay hệ thống) để mở khung thả nhỏ gọn luôn nổi trên mọi ứng dụng Windows.
 - **Gộp tệp `.zip` & Đo tốc độ LAN:** Khi chọn nhiều tệp nhỏ (>20 tệp), tích **Gộp thành 1 tệp .zip khi gửi** để giảm chi phí tạo từng tệp nhỏ. Mỗi thẻ thiết bị hiển thị độ trễ `ms` và nút **Đo LAN** kiểm tra băng thông thực ngay trong bộ nhớ (không ghi ổ cứng).
 - **Thư viện Mẫu văn bản & Sao lưu cấu hình:** Lưu sẵn các đoạn văn bản hay gửi trong mục **Mẫu ▾**, và dùng **Xuất / Nhập cấu hình (.json)** trong *Cài đặt* để mang danh sách máy tin cậy & mẫu văn bản sang máy mới (khóa riêng tư và mã PIN không bao giờ bị xuất ra ngoài).
+- **Chứng chỉ tin cậy nội bộ LAN nhúng sẵn trong `.exe`:** File Portable `.exe` đã được ký số nội bộ LAN và nhúng sẵn chứng chỉ công khai. Lần mở đầu trên máy mới, mLANDrop sẽ đề nghị cài chứng chỉ tin cậy (1 chạm, không cần quyền Admin) và tự gỡ cờ chặn Internet (`Unblock-File`); bạn cũng có thể xem trạng thái, cài lại hoặc gỡ chứng chỉ trong mục **Cài đặt**.
 
 ---
 

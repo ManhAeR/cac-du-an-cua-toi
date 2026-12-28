@@ -7,6 +7,7 @@ import type {
   IncomingPrompt,
   InspectPathsResult,
   InterruptedSession,
+  LanCertStatus,
   PeerRecord,
   PromptDecision,
   QuickSnippet,
@@ -66,6 +67,9 @@ export const IPC_CHANNELS = {
   WINDOW_MAXIMIZE_TOGGLE: 'window:maximizeToggle',
   WINDOW_CLOSE: 'window:close',
   WINDOW_TOGGLE_MINI_DROP: 'window:toggleMiniDrop',
+  SECURITY_LAN_CERT_STATUS: 'security:lanCertStatus',
+  SECURITY_INSTALL_LAN_CERT: 'security:installLanCert',
+  SECURITY_UNINSTALL_LAN_CERT: 'security:uninstallLanCert',
 } as const;
 
 export const IPC_EVENTS = {
@@ -255,6 +259,9 @@ export interface MmLANDropApi {
   maximizeToggleWindow?(): Promise<boolean>;
   closeWindow?(): Promise<void>;
   toggleMiniDrop?(): Promise<boolean>;
+  getLanCertStatus?(): Promise<LanCertStatus>;
+  installLanCert?(): Promise<LanCertStatus>;
+  uninstallLanCert?(): Promise<LanCertStatus>;
   getPathForFile?: (file: File) => string;
   on<K extends keyof MmLANDropEventMap>(
     channel: K,

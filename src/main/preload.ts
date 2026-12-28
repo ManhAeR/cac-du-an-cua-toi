@@ -81,6 +81,9 @@ const api: MmLANDropApi = {
   maximizeToggleWindow: () => ipcRenderer.invoke('window:maximizeToggle'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
   toggleMiniDrop: () => ipcRenderer.invoke('window:toggleMiniDrop'),
+  getLanCertStatus: () => ipcRenderer.invoke('security:lanCertStatus'),
+  installLanCert: () => ipcRenderer.invoke('security:installLanCert'),
+  uninstallLanCert: () => ipcRenderer.invoke('security:uninstallLanCert'),
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   on(channel, listener) {
     if (!ALLOWED_EVENTS.has(channel)) {

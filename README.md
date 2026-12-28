@@ -1,9 +1,12 @@
-# mLANDrop v2.5 — Công cụ chuyển văn bản & tệp tin mạng nội bộ LAN
+# mLANDrop — Công cụ chuyển văn bản & tệp tin mạng nội bộ LAN
 
 Ứng dụng desktop ngang hàng (Peer-to-Peer) dành cho Windows 10/11 giúp truyền nhanh văn bản, ảnh chụp màn hình, tệp tin và thư mục dung lượng lớn giữa các máy tính trong cùng mạng LAN — **không cần Internet, không cần máy chủ trung tâm, không cần tài khoản**.
 
-## Tính năng chính (v2.5)
-- **Giao diện Studio hiện đại:** Thanh tiêu đề tùy biến Windows 11 kèm nhãn `mLANDrop v2.5`, chế độ Sáng/Tối theo hệ điều hành + 4 bảng màu nhấn (*Xanh Dương, Chàm Indigo, Xanh Ngọc, Hổ Phách*), vùng kéo-thả toàn cửa sổ (Global Drop Overlay), biểu đồ tốc độ truyền (sparkline), thống kê lưu lượng hôm nay và thông báo tương tác có nút mở thư mục/sao chép ngay.
+> **Bản quyền:** `© 2026 mLANDrop — Phần mềm nội bộ LAN` · Phiên bản tự động tăng số patch sau mỗi lần commit (xem [package.json](package.json) và [src/shared/appMeta.ts](src/shared/appMeta.ts)).
+
+## Tính năng chính (v2.5+)
+- **Giao diện Studio hiện đại:** Thanh tiêu đề tùy biến Windows 11 kèm nhãn phiên bản đầy đủ (`v2.5.x`) & bản quyền, chế độ Sáng/Tối theo hệ điều hành + 4 bảng màu nhấn (*Xanh Dương, Chàm Indigo, Xanh Ngọc, Hổ Phách*), vùng kéo-thả toàn cửa sổ (Global Drop Overlay), biểu đồ tốc độ truyền (sparkline), thống kê lưu lượng hôm nay và thông báo tương tác có nút mở thư mục/sao chép ngay.
+- **Đóng gói `.exe` đơn tệp kèm chứng chỉ tin cậy nội bộ LAN:** Khi build Portable qua `scripts/build-portable.ps1`, chứng chỉ công khai `mLANDrop-LAN-Trust.cer` được nhúng trực tiếp vào trong `.exe` và file `.exe` được ký số SHA-256 Authenticode. Lần chạy đầu, phần mềm tự gỡ cờ chặn (`Unblock-File`) và đề nghị cài chứng chỉ tin cậy 1 chạm (hoặc cài/gỡ bất cứ lúc nào trong *Cài đặt*).
 - **Trao đổi 1-1 LAN & Tiện ích tốc độ cao:** Tab **Trao đổi** nhắn tin bong bóng theo từng máy (`Enter` gửi nhanh, `Ctrl+V` dán ảnh), **Bảng lệnh nhanh (`Ctrl+K`)**, **Cửa sổ Thả Nhanh nổi (Mini Drop)** luôn ghim trên màn hình, **Thư viện Mẫu văn bản nhanh** (`Mẫu ▾`), tự nhận diện dung lượng/số tệp & **gộp nhiều tệp thành 1 file `.zip`** khi gửi, cùng đo độ trễ `ms` và **Đo tốc độ LAN** ngay trong bộ nhớ.
 - **Tự động tìm máy trong LAN:** Phát hiện các PC khác qua UDP Multicast/Broadcast, tự lọc card mạng ảo (WSL/Docker/Hyper-V/VPN), đặt biệt danh cho thiết bị tin cậy và hỗ trợ nhập tay `IP:Port`.
 - **An toàn & mã hóa nội bộ:** Bắt buộc TLS 1.3, xác thực danh tính máy gửi bằng chữ ký Ed25519, mã đối chiếu 6 chữ số cho lần kết nối đầu, bảo vệ mã PIN bằng `scrypt` + muối ngẫu nhiên (`pin_salt`), cùng **Xuất / Nhập cấu hình JSON** (không bao giờ xuất khóa riêng tư hay mã PIN).

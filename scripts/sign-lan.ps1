@@ -1,21 +1,17 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$ExePath,
+    [string]$ExePath = '',
 
     [Parameter(Mandatory = $true)]
     [string]$CertOutPath,
 
     [string]$Subject = 'CN=mLANDrop LAN Internal Publisher, O=mLANDrop LAN',
 
+    [switch]$PrepareCertOnly,
     [switch]$InstallLocalTrust
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-
-if (-not (Test-Path -LiteralPath $ExePath)) {
-    throw "Khong tim thay file .exe de ky: $ExePath"
-}
 
 $now = Get-Date
 $cert = Get-ChildItem -Path 'Cert:\CurrentUser\My' -CodeSigningCert |
@@ -51,10 +47,18 @@ if ($certDir -and -not (Test-Path -LiteralPath $certDir)) {
 Export-Certificate -Cert $cert -FilePath $CertOutPath -Force | Out-Null
 Write-Host ("Da xuat chung chi cong khai (.cer): {0}" -f $CertOutPath)
 
-# Remove Mark of the Web (Zone.Identifier) if present (Way 1).
+if ($PrepareCertOnly) {
+    exit 0
+}
+
+if (-not $ExePath -or -not (Test-Path -LiteralPath $ExePath)) {
+    throw "Khong tim thay file .exe de ky: $ExePath"
+}
+
+# Remove Mark of the Web (Zone.Identifier) if present.
 Unblock-File -Path $ExePath -ErrorAction SilentlyContinue
 
-# Apply Authenticode SHA-256 signature (Way 2).
+# Apply Authenticode SHA-256 signature.
 $sig = Set-AuthenticodeSignature `
     -FilePath $ExePath `
     -Certificate $cert `

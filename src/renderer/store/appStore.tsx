@@ -25,6 +25,7 @@ import type {
   IncomingPrompt,
   InspectPathsResult,
   InterruptedSession,
+  LanCertStatus,
   PeerRecord,
   PromptDecision,
   QuickSnippet,
@@ -124,6 +125,9 @@ export interface AppStoreValue {
   maximizeToggleWindow: () => Promise<void>;
   closeWindow: () => Promise<void>;
   toggleMiniDrop: () => Promise<void>;
+  getLanCertStatus: () => Promise<LanCertStatus | null>;
+  installLanCert: () => Promise<LanCertStatus>;
+  uninstallLanCert: () => Promise<LanCertStatus>;
   respondIncoming: (transferId: string, decision: PromptDecision) => Promise<void>;
   pauseTransfer: (transferId: string) => Promise<void>;
   cancelTransfer: (transferId: string) => Promise<void>;
@@ -722,6 +726,29 @@ export function AppStoreProvider({
     await api.toggleMiniDrop?.();
   }, [api]);
 
+  const getLanCertStatus = useCallback(async (): Promise<LanCertStatus | null> => {
+    if (!api.getLanCertStatus) return null;
+    try {
+      return await api.getLanCertStatus();
+    } catch {
+      return null;
+    }
+  }, [api]);
+
+  const installLanCert = useCallback(async (): Promise<LanCertStatus> => {
+    if (!api.installLanCert) {
+      throw new Error('Tính năng cài chứng chỉ tin cậy LAN chưa sẵn sàng.');
+    }
+    return api.installLanCert();
+  }, [api]);
+
+  const uninstallLanCert = useCallback(async (): Promise<LanCertStatus> => {
+    if (!api.uninstallLanCert) {
+      throw new Error('Tính năng gỡ chứng chỉ tin cậy LAN chưa sẵn sàng.');
+    }
+    return api.uninstallLanCert();
+  }, [api]);
+
   const openChatWithPeer = useCallback((deviceId: string) => {
     setChatPeerId(deviceId);
     setActiveTab('chat');
@@ -1006,6 +1033,9 @@ export function AppStoreProvider({
       maximizeToggleWindow,
       closeWindow,
       toggleMiniDrop,
+      getLanCertStatus,
+      installLanCert,
+      uninstallLanCert,
       respondIncoming,
       pauseTransfer,
       cancelTransfer,
@@ -1079,6 +1109,9 @@ export function AppStoreProvider({
       maximizeToggleWindow,
       closeWindow,
       toggleMiniDrop,
+      getLanCertStatus,
+      installLanCert,
+      uninstallLanCert,
       respondIncoming,
       pauseTransfer,
       cancelTransfer,

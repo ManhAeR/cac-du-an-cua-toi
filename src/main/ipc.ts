@@ -15,6 +15,7 @@ import {
   type IncomingPrompt,
   type InspectPathsResult,
   type InterruptedSession,
+  type LanCertStatus,
   type PeerRecord,
   type PromptDecision,
   type QuickSnippet,
@@ -35,6 +36,12 @@ import {
 } from '../shared/ipc-api';
 import { derivePinSecretV2, generatePinSalt } from './security/auth';
 import type { DeviceIdentity } from './security/identity';
+import {
+  type LanTrustRunner,
+  checkLanCertStatus,
+  installLanCertTrust,
+  uninstallLanCertTrust,
+} from './security/lanTrust';
 import type { AppStore } from './storage/db';
 import { inspectPaths as inspectLocalPaths } from './storage/inspect';
 import {
@@ -79,6 +86,7 @@ export interface AppControllerDeps {
   readClipboardImagePng?: () => Buffer | null;
   onSettingsUpdated?: (settings: AppSettings) => void;
   firewallRunner?: CommandRunner;
+  lanTrustRunner?: LanTrustRunner;
   webDrop?: WebDropServer;
   clipboardSync?: ClipboardSyncService;
   appVersion?: string;
@@ -152,6 +160,9 @@ function buildSettingsPatch(input: UpdateSettingsInput): Partial<AppSettings> {
   if (input.accentTheme !== undefined) {
     patch.accentTheme = input.accentTheme;
   }
+  if (input.lanCertPromptDismissed !== undefined) {
+    patch.lanCertPromptDismissed = input.lanCertPromptDismissed;
+  }
   if (input.clearPin) {
     patch.pinSecretHex = undefined;
     patch.pinSaltHex = undefined;
@@ -182,6 +193,7 @@ export class AppController {
   private readonly readClipboardImagePng?: () => Buffer | null;
   private readonly onSettingsUpdated?: (settings: AppSettings) => void;
   private readonly firewallRunner?: CommandRunner;
+  private readonly lanTrustRunner?: LanTrustRunner;
   private readonly webDrop: WebDropServer;
   private readonly clipboardSync?: ClipboardSyncService;
   private readonly appVersion: string;
@@ -202,6 +214,7 @@ export class AppController {
     this.readClipboardImagePng = deps.readClipboardImagePng;
     this.onSettingsUpdated = deps.onSettingsUpdated;
     this.firewallRunner = deps.firewallRunner;
+    this.lanTrustRunner = deps.lanTrustRunner;
     this.webDrop = deps.webDrop ?? new WebDropServer(deps.store);
     this.clipboardSync = deps.clipboardSync;
     this.appVersion = deps.appVersion ?? APP_VERSION;
@@ -428,6 +441,18 @@ export class AppController {
 
   checkFirewallStatus(): Promise<FirewallStatus> {
     return diagnoseFirewall(this.server.boundPort, this.exePath, this.firewallRunner);
+  }
+
+  getLanCertStatus(): Promise<LanCertStatus> {
+    return checkLanCertStatus(this.exePath, { runner: this.lanTrustRunner });
+  }
+
+  installLanCert(): Promise<LanCertStatus> {
+    return installLanCertTrust(this.exePath, { runner: this.lanTrustRunner });
+  }
+
+  uninstallLanCert(): Promise<LanCertStatus> {
+    return uninstallLanCertTrust(this.exePath, { runner: this.lanTrustRunner });
   }
 
   readClipboardText(): string {
@@ -830,4 +855,13 @@ export function registerElectronIpc(
   ipcMain.handle(IPC_CHANNELS.WINDOW_TOGGLE_MINI_DROP, () => {
     return windowActions?.toggleMiniDrop ? windowActions.toggleMiniDrop() : false;
   });
+  ipcMain.handle(IPC_CHANNELS.SECURITY_LAN_CERT_STATUS, () =>
+    controller.getLanCertStatus(),
+  );
+  ipcMain.handle(IPC_CHANNELS.SECURITY_INSTALL_LAN_CERT, () =>
+    controller.installLanCert(),
+  );
+  ipcMain.handle(IPC_CHANNELS.SECURITY_UNINSTALL_LAN_CERT, () =>
+    controller.uninstallLanCert(),
+  );
 }

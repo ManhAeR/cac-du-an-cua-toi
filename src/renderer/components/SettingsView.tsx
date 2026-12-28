@@ -5,6 +5,7 @@ import type {
   AccentTheme,
   ExportedConfigBundle,
   FolderOrganization,
+  LanCertStatus,
   ThemePreference,
 } from '../../shared/protocol';
 import { useAppStore } from '../store/appStore';
@@ -18,10 +19,57 @@ export function SettingsView() {
     pickFolder,
     exportConfig,
     importConfig,
+    getLanCertStatus,
+    installLanCert,
+    uninstallLanCert,
     showToast,
   } = useAppStore();
 
   const importFileRef = useRef<HTMLInputElement | null>(null);
+  const [lanCert, setLanCert] = useState<LanCertStatus | null>(null);
+  const [certBusy, setCertBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getLanCertStatus().then((status) => {
+      if (!cancelled && status) {
+        setLanCert(status);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [getLanCertStatus]);
+
+  const handleInstallLanCert = async () => {
+    setCertBusy(true);
+    try {
+      const next = await installLanCert();
+      setLanCert(next);
+      if (next.installed) {
+        showToast('success', 'Đã cài chứng chỉ tin cậy nội bộ LAN và bỏ chặn SmartScreen.');
+      } else {
+        showToast('info', 'Đã chạy cài đặt nhưng Windows chưa xác nhận tin cậy (bạn có thể bấm thử lại và chọn Yes).');
+      }
+    } catch (err) {
+      showToast('error', `Không cài được chứng chỉ: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setCertBusy(false);
+    }
+  };
+
+  const handleUninstallLanCert = async () => {
+    setCertBusy(true);
+    try {
+      const next = await uninstallLanCert();
+      setLanCert(next);
+      showToast('info', 'Đã gỡ chứng chỉ tin cậy nội bộ LAN khỏi máy.');
+    } catch (err) {
+      showToast('error', `Không gỡ được chứng chỉ: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setCertBusy(false);
+    }
+  };
 
   const [displayName, setDisplayName] = useState('');
   const [downloadDir, setDownloadDir] = useState('');
@@ -216,6 +264,49 @@ export function SettingsView() {
             />
           </div>
         </div>
+
+        {lanCert?.supported && (
+          <div className="version-info-card" style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border)' }}>
+            <div>
+              <strong>Chứng chỉ tin cậy nội bộ LAN (SmartScreen)</strong>{' '}
+              <span className={`badge ${lanCert.installed ? 'badge-success' : 'badge-neutral'}`}>
+                {lanCert.installed
+                  ? 'Đã tin cậy ✓'
+                  : lanCert.hasEmbeddedCert
+                    ? 'Chưa cài đặt'
+                    : 'Bản phát triển'}
+              </span>
+              <div className="toggle-sub">
+                {lanCert.hasEmbeddedCert
+                  ? `Thumbprint: ${lanCert.thumbprint?.slice(0, 16)}… · Chữ ký .exe: ${lanCert.signatureStatus}`
+                  : (lanCert.message ?? 'Chứng chỉ sẽ tự động nhúng khi đóng gói file .exe Portable.')}
+              </div>
+            </div>
+            {lanCert.hasEmbeddedCert && (
+              <div className="button-row">
+                {!lanCert.installed ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-xs"
+                    disabled={certBusy}
+                    onClick={() => void handleInstallLanCert()}
+                  >
+                    {certBusy ? 'Đang cài...' : 'Cài chứng chỉ tin cậy'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-xs"
+                    disabled={certBusy}
+                    onClick={() => void handleUninstallLanCert()}
+                  >
+                    {certBusy ? 'Đang gỡ...' : 'Gỡ chứng chỉ'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <form className="settings-form" onSubmit={(e) => void handleSubmit(e)}>
           <div className="composer-grid">

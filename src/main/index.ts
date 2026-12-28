@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BrowserWindow, app, clipboard, ipcMain, shell } from 'electron';
+import { BrowserWindow, app, clipboard, dialog, ipcMain, shell } from 'electron';
 import { APP_NAME, APP_VERSION, formatAppVersion } from '../shared/appMeta';
 import { PROTOCOL_VERSION, type IncomingPrompt } from '../shared/protocol';
 import {
@@ -13,6 +13,12 @@ import {
   resolveDataDir,
   resolveRuntimePaths,
 } from './security/identity';
+import {
+  checkLanCertStatus,
+  installLanCertTrust,
+  resolveTargetExePath,
+  unblockTargetExe,
+} from './security/lanTrust';
 import { AppStore } from './storage/db';
 import { cleanupExpiredParts } from './storage/files';
 import { DiscoveryService } from './network/discovery';
@@ -231,6 +237,43 @@ function shutdownServices(): Promise<void> {
   return shutdownPromise;
 }
 
+async function ensureLanTrustOnFirstLaunch(
+  exePath: string,
+  appStore: AppStore,
+): Promise<void> {
+  if (!app.isPackaged || process.platform !== 'win32') {
+    return;
+  }
+  const targetExe = resolveTargetExePath(exePath, process.env);
+  await unblockTargetExe(targetExe).catch(() => undefined);
+
+  if (appStore.getSettings().lanCertPromptDismissed) {
+    return;
+  }
+  const status = await checkLanCertStatus(targetExe).catch(() => null);
+  if (!status || !status.hasEmbeddedCert || status.installed) {
+    return;
+  }
+
+  const choice = await dialog.showMessageBox({
+    type: 'info',
+    title: 'mLANDrop — Cài đặt chứng chỉ tin cậy nội bộ LAN',
+    message: 'Cài đặt chứng chỉ tin cậy cho mLANDrop trên máy tính này?',
+    detail:
+      'Cài đặt 1 lần giúp Windows xác thực mLANDrop là phần mềm nội bộ tin cậy (không cần quyền Admin, hạn chế cảnh báo SmartScreen cho các lần mở sau và bản cập nhật mới).\n\nKhi Windows hiện hộp thoại xác nhận chứng chỉ, hãy bấm Yes.',
+    buttons: ['Cài chứng chỉ tin cậy (Khuyên dùng)', 'Để sau', 'Không hỏi lại'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+
+  if (choice.response === 0) {
+    await installLanCertTrust(targetExe).catch(() => undefined);
+  } else if (choice.response === 2) {
+    appStore.saveSettings({ lanCertPromptDismissed: true });
+  }
+}
+
 async function bootstrap(): Promise<void> {
   const { exeDir, exePath } = resolveRuntimePaths(app.getPath('exe'), process.env);
   const dataDir = resolveDataDir(exeDir, app.getPath('appData'));
@@ -238,6 +281,10 @@ async function bootstrap(): Promise<void> {
   const identity = await loadOrCreateIdentity(dataDir);
   store = new AppStore(dataDir);
   const initialSettings = store.getSettings();
+
+  if (!launchHidden) {
+    await ensureLanTrustOnFirstLaunch(exePath, store);
+  }
 
   await cleanupExpiredParts(initialSettings.downloadDir).catch(() => 0);
   store.pruneExpiredSessions();

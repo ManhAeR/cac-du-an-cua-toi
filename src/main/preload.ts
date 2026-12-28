@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import type { LandropApi, LandropEventMap } from '../shared/ipc-api';
 
 // Keep runtime channel names inline because Electron sandboxed preload scripts
@@ -52,6 +52,7 @@ const api: LandropApi = {
   readClipboardText: () => ipcRenderer.invoke('clipboard:readText'),
   writeClipboardText: (text) =>
     ipcRenderer.invoke('clipboard:writeText', text),
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   on(channel, listener) {
     if (!ALLOWED_EVENTS.has(channel)) {
       throw new Error(`Disallowed IPC event channel: ${String(channel)}`);

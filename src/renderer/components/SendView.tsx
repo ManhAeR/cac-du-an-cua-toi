@@ -267,11 +267,12 @@ export function SendView() {
       if (canResumeInterruptedPinError) {
         await resumeTransfer(targetTransferId, trimmedPin);
       } else if (retryOutgoingPayload) {
-        const pins = { [retryOutgoingPayload.peerDeviceId]: trimmedPin };
+        const targetPeerId = pinRequiredError.peerDeviceId;
+        const pins = { [targetPeerId]: trimmedPin };
         if (retryOutgoingPayload.kind === 'text') {
-          await sendText([retryOutgoingPayload.peerDeviceId], retryOutgoingPayload.text, pins);
+          await sendText([targetPeerId], retryOutgoingPayload.text, pins);
         } else {
-          await sendPaths([retryOutgoingPayload.peerDeviceId], retryOutgoingPayload.paths, pins);
+          await sendPaths([targetPeerId], retryOutgoingPayload.paths, pins);
         }
       }
       setRetryPin('');

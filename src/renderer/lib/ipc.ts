@@ -87,17 +87,26 @@ interface WindowWithOptionalWebUtils {
 
 /**
  * Extracts filesystem paths from dropped `File` objects using Electron's
- * `webUtils.getPathForFile` when available, falling back to legacy `File.path`.
+ * sandbox-safe preload `window.landrop.getPathForFile` bridge first, falling
+ * back to `window.electron.webUtils.getPathForFile` and legacy `File.path`.
  */
 export function getDroppedFilePaths(files: FileList | File[]): string[] {
   const win = typeof window !== 'undefined' ? (window as unknown as WindowWithOptionalWebUtils) : undefined;
+  const preloadGetPath = typeof window !== 'undefined' ? window.landrop?.getPathForFile : undefined;
   const webUtils = win?.electron?.webUtils;
   const seen = new Set<string>();
   const paths: string[] = [];
 
   for (const file of Array.from(files)) {
     let resolved = '';
-    if (typeof webUtils?.getPathForFile === 'function') {
+    if (typeof preloadGetPath === 'function') {
+      try {
+        resolved = preloadGetPath(file);
+      } catch {
+        resolved = '';
+      }
+    }
+    if (!resolved && typeof webUtils?.getPathForFile === 'function') {
       try {
         resolved = webUtils.getPathForFile(file);
       } catch {

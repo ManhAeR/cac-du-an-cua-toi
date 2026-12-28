@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LandropApi, LandropEventMap } from '../../../shared/ipc-api';
 import type { PeerRecord, TrustedPeer } from '../../../shared/protocol';
+import { getDroppedFilePaths } from '../../lib/ipc';
 import { AppStoreProvider } from '../../store/appStore';
 import { SendView } from '../SendView';
 import { TransferBar } from '../TransferBar';
@@ -281,5 +282,83 @@ describe('SendView', () => {
 
     expect(await screen.findByText('ETA: --')).toBeInTheDocument();
     expect(screen.queryByText('ETA: 0 giây')).not.toBeInTheDocument();
+  });
+
+  it('retries pin_required using authoritative peerDeviceId even when backend returns fewer transferIds', async () => {
+    const user = userEvent.setup();
+    const listeners = new Map<keyof LandropEventMap, Array<(payload: unknown) => void>>();
+    const onMock = vi.fn(<K extends keyof LandropEventMap>(
+      channel: K,
+      listener: (payload: LandropEventMap[K]) => void,
+    ) => {
+      const list = listeners.get(channel) ?? [];
+      list.push(listener as (payload: unknown) => void);
+      listeners.set(channel, list);
+      return () => {};
+    });
+
+    const api = createMockApi({
+      listPeers: vi.fn().mockResolvedValue([PEER_AN, { ...PEER_KETOAN, pin_required: false }]),
+      sendText: vi
+        .fn()
+        .mockResolvedValueOnce(['tx-only-second'])
+        .mockResolvedValueOnce(['tx-retry-second']),
+      on: onMock,
+    });
+    window.landrop = api;
+
+    render(
+      <AppStoreProvider>
+        <SendView />
+      </AppStoreProvider>,
+    );
+
+    await user.click(await screen.findByText('Laptop-An'));
+    await user.click(await screen.findByText('PC-KeToan'));
+    await user.type(
+      screen.getByPlaceholderText('Nhập hoặc dán văn bản tại đây...'),
+      'Gửi lại đúng máy',
+    );
+    await user.click(screen.getByRole('button', { name: 'Gửi tới 2 máy' }));
+
+    await waitFor(() => {
+      expect(api.sendText).toHaveBeenCalledTimes(1);
+    });
+
+    act(() => {
+      for (const listener of listeners.get('transfer:pin_required') ?? []) {
+        listener({
+          transferId: 'tx-only-second',
+          peerDeviceId: 'dev-ketoan',
+          reason: 'pin_required',
+        });
+      }
+    });
+
+    const retryInput = await screen.findByLabelText(/Nhập lại PIN cho PC-KeToan/i);
+    await user.type(retryInput, '1234');
+    await user.click(screen.getByRole('button', { name: 'Thử lại với PIN' }));
+
+    await waitFor(() => {
+      expect(api.sendText).toHaveBeenCalledTimes(2);
+    });
+    expect(api.sendText).toHaveBeenLastCalledWith(
+      ['dev-ketoan'],
+      'Gửi lại đúng máy',
+      { 'dev-ketoan': '1234' },
+    );
+  });
+
+  it('getDroppedFilePaths prefers window.landrop.getPathForFile over legacy File.path', () => {
+    const getPathForFile = vi.fn((file: File) => `C:\\sandbox-safe\\${file.name}`);
+    window.landrop = createMockApi({ getPathForFile });
+
+    const dropped = new File(['hello'], 'bao-cao.pdf', { type: 'application/pdf' });
+    Object.defineProperty(dropped, 'path', { value: 'C:\\legacy\\bao-cao.pdf' });
+
+    const result = getDroppedFilePaths([dropped]);
+
+    expect(getPathForFile).toHaveBeenCalledWith(dropped);
+    expect(result).toEqual(['C:\\sandbox-safe\\bao-cao.pdf']);
   });
 });

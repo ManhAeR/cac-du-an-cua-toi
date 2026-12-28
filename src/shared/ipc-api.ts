@@ -192,6 +192,7 @@ export interface LandropApi {
   pickFolder(): Promise<string | null>;
   readClipboardText(): Promise<string>;
   writeClipboardText(text: string): Promise<void>;
+  getPathForFile?: (file: File) => string;
   on<K extends keyof LandropEventMap>(
     channel: K,
     listener: (payload: LandropEventMap[K]) => void,

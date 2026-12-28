@@ -51,8 +51,8 @@ export interface ToastMessage {
 }
 
 export type OutgoingSendPayload =
-  | { kind: 'text'; peerDeviceId: string; text: string }
-  | { kind: 'paths'; peerDeviceId: string; paths: string[] };
+  | { kind: 'text'; text: string }
+  | { kind: 'paths'; paths: string[] };
 
 export interface AppStoreValue {
   activeTab: NavTab;
@@ -396,11 +396,8 @@ export function AppStoreProvider({
       const ids = await api.sendText(peerIds, text, pins);
       setOutgoingPayloads((prev) => {
         const next = { ...prev };
-        ids.forEach((transferId, idx) => {
-          const peerDeviceId = peerIds[idx];
-          if (peerDeviceId) {
-            next[transferId] = { kind: 'text', peerDeviceId, text };
-          }
+        ids.forEach((transferId) => {
+          next[transferId] = { kind: 'text', text };
         });
         return next;
       });
@@ -415,11 +412,8 @@ export function AppStoreProvider({
       const ids = await api.sendPaths(peerIds, paths, pins);
       setOutgoingPayloads((prev) => {
         const next = { ...prev };
-        ids.forEach((transferId, idx) => {
-          const peerDeviceId = peerIds[idx];
-          if (peerDeviceId) {
-            next[transferId] = { kind: 'paths', peerDeviceId, paths: [...paths] };
-          }
+        ids.forEach((transferId) => {
+          next[transferId] = { kind: 'paths', paths: [...paths] };
         });
         return next;
       });

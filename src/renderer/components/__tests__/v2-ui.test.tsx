@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LandropApi } from '../../../shared/ipc-api';
+import type { MmLANDropApi } from '../../../shared/ipc-api';
 import type { HistoryEntry, TrustedPeer } from '../../../shared/protocol';
 import { generateQrMatrix, generateQrSvgDataUrl } from '../../lib/qr';
 import { AppStoreProvider } from '../../store/appStore';
@@ -11,7 +11,7 @@ import { HistoryView } from '../HistoryView';
 import { SendView } from '../SendView';
 import { TrustedPeersView } from '../TrustedPeersView';
 
-function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
+function createMockApi(overrides: Partial<MmLANDropApi> = {}): MmLANDropApi {
   return {
     getLocalInfo: vi.fn().mockResolvedValue({
       device_id: 'dev-local',
@@ -41,7 +41,7 @@ function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
     removeTrustedPeer: vi.fn().mockResolvedValue(true),
     getSettings: vi.fn().mockResolvedValue({
       displayName: 'PC-Cua-Toi',
-      downloadDir: 'C:\\Users\\Test\\Downloads\\LanDrop',
+      downloadDir: 'C:\\Users\\Test\\Downloads\\mLANDrop',
       receiveMode: 'ask_always',
       pinEnabled: false,
       autoCopyTrustedText: true,
@@ -89,7 +89,7 @@ function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
 
 afterEach(() => {
   cleanup();
-  delete window.landrop;
+  delete window.mlandrop;
   vi.restoreAllMocks();
 });
 
@@ -134,7 +134,7 @@ describe('v1.1 & v2.0 UI features', () => {
       },
     ];
     const clearHistory = vi.fn().mockResolvedValue(undefined);
-    window.landrop = createMockApi({
+    window.mlandrop = createMockApi({
       listHistory: vi.fn().mockResolvedValue(entries),
       clearHistory,
     });
@@ -169,7 +169,7 @@ describe('v1.1 & v2.0 UI features', () => {
       },
     ];
     const renameTrustedPeer = vi.fn().mockResolvedValue(true);
-    window.landrop = createMockApi({
+    window.mlandrop = createMockApi({
       listTrustedPeers: vi.fn().mockResolvedValue(trusted),
       renameTrustedPeer,
     });
@@ -196,7 +196,7 @@ describe('v1.1 & v2.0 UI features', () => {
       received_count: 0,
       shared_files: [],
     });
-    window.landrop = createMockApi({ startWebDrop });
+    window.mlandrop = createMockApi({ startWebDrop });
 
     render(
       <AppStoreProvider>
@@ -210,7 +210,7 @@ describe('v1.1 & v2.0 UI features', () => {
     await user.click(screen.getByRole('button', { name: 'Web & QR' }));
     await user.click(screen.getByRole('button', { name: 'Bật phiên Web & Tạo mã QR' }));
     expect(startWebDrop).toHaveBeenCalledTimes(1);
-    expect(await screen.findByAltText('Mã QR kết nối LanDrop Web')).toBeInTheDocument();
+    expect(await screen.findByAltText('Mã QR kết nối mLANDrop Web')).toBeInTheDocument();
     expect(screen.getByText('4829')).toBeInTheDocument();
   });
 });

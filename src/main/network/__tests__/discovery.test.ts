@@ -202,7 +202,7 @@ describe('parseHostPort & probeManualPeer', () => {
     'probes a local TLS 1.3 GET /v1/info endpoint and returns a manual PeerRecord',
     { timeout: 20_000 },
     async () => {
-      const identity = await loadOrCreateIdentity(makeTempDir('landrop-probe-'));
+      const identity = await loadOrCreateIdentity(makeTempDir('mlandrop-probe-'));
       let responseProtocolVersion = PROTOCOL_VERSION;
       let responseTlsFingerprint = identity.tlsCertFingerprint;
       let delayResponse = false;

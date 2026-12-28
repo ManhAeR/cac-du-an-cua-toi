@@ -24,7 +24,7 @@ function sha256Hex(data: Buffer): string {
 }
 
 function makeTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'landrop-files-test-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'mlandrop-files-test-'));
 }
 
 describe('sanitizeRelativePath', () => {
@@ -87,7 +87,7 @@ describe('sanitizeRelativePath', () => {
 
 describe('toWindowsExtendedPath', () => {
   it('leaves short paths untouched', () => {
-    const shortPath = 'C:\\Downloads\\LanDrop\\report.pdf';
+    const shortPath = 'C:\\Downloads\\mLANDrop\\report.pdf';
     expect(toWindowsExtendedPath(shortPath, true)).toBe(shortPath);
   });
 
@@ -245,12 +245,12 @@ describe('ChunkPartWriter and resume lifecycle', () => {
     expect(finalPath).toBe(path.join(downloadDir, relPath));
     expect(fs.readFileSync(finalPath).equals(full)).toBe(true);
 
-    const transferTmpDir = path.join(downloadDir, '.landrop-tmp', 'tx-resume');
+    const transferTmpDir = path.join(downloadDir, '.mlandrop-tmp', 'tx-resume');
     expect(fs.existsSync(path.join(transferTmpDir, 'file-1.part'))).toBe(false);
     expect(fs.existsSync(path.join(transferTmpDir, 'file-1.part.meta'))).toBe(false);
     await cleanupEmptyTransferDir(downloadDir, 'tx-resume');
     expect(fs.existsSync(transferTmpDir)).toBe(false);
-    expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+    expect(fs.existsSync(path.join(downloadDir, '.mlandrop-tmp'))).toBe(false);
   });
 
   it('resets resume index to 0 when source mtime mismatches', async () => {
@@ -321,7 +321,7 @@ describe('ChunkPartWriter and resume lifecycle', () => {
     const finalPath = await writer.finalize();
     expect(finalPath).toBe(path.join(downloadDir, 'empty.txt'));
     expect(fs.statSync(finalPath).size).toBe(0);
-    const transferTmpDir = path.join(downloadDir, '.landrop-tmp', 'tx-empty');
+    const transferTmpDir = path.join(downloadDir, '.mlandrop-tmp', 'tx-empty');
     expect(fs.existsSync(path.join(transferTmpDir, 'file-0.part'))).toBe(false);
     expect(fs.existsSync(path.join(transferTmpDir, 'file-0.part.meta'))).toBe(false);
     await cleanupEmptyTransferDir(downloadDir, 'tx-empty');
@@ -340,7 +340,7 @@ describe('ChunkPartWriter and resume lifecycle', () => {
     );
     await writer.writeChunk(0, data, sha256Hex(data));
 
-    const transferTmpDir = path.join(downloadDir, '.landrop-tmp', 'tx-delete');
+    const transferTmpDir = path.join(downloadDir, '.mlandrop-tmp', 'tx-delete');
     expect(fs.existsSync(transferTmpDir)).toBe(true);
 
     await deleteTransferParts(downloadDir, 'tx-delete');
@@ -349,7 +349,7 @@ describe('ChunkPartWriter and resume lifecycle', () => {
 
   it('cleans up only expired transfer directories in cleanupExpiredParts', async () => {
     const nowMs = 1_800_000_000_000;
-    const tmpRoot = path.join(downloadDir, '.landrop-tmp');
+    const tmpRoot = path.join(downloadDir, '.mlandrop-tmp');
     const oldDir = path.join(tmpRoot, 'tx-old');
     const freshDir = path.join(tmpRoot, 'tx-fresh');
     fs.mkdirSync(oldDir, { recursive: true });
@@ -430,7 +430,7 @@ describe('ChunkPartWriter and resume lifecycle', () => {
     for (let idx = 0; idx < count; idx += 1) {
       await cleanupEmptyTransferDir(downloadDir, `tx-concurrent-${idx}`);
     }
-    expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+    expect(fs.existsSync(path.join(downloadDir, '.mlandrop-tmp'))).toBe(false);
   });
 
   it('advances collision counter on link EEXIST and unlinks staging part', async () => {
@@ -488,7 +488,7 @@ describe('ChunkPartWriter and resume lifecycle', () => {
       expect(fs.readFileSync(existing, 'utf8')).toBe('keep me');
       expect(fs.readFileSync(finalPath).equals(incoming)).toBe(true);
       await cleanupEmptyTransferDir(downloadDir, 'tx-fallback');
-      expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+      expect(fs.existsSync(path.join(downloadDir, '.mlandrop-tmp'))).toBe(false);
     } finally {
       linkSpy.mockRestore();
     }

@@ -61,7 +61,7 @@ function createMainWindow(): BrowserWindow {
     height: 700,
     minWidth: 780,
     minHeight: 540,
-    title: 'LanDrop — Chuyển văn bản & tệp mạng LAN',
+    title: 'mLANDrop — Chuyển văn bản & tệp mạng LAN',
     icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
     show: false,
     webPreferences: {
@@ -361,6 +361,6 @@ if (!gotSingleInstanceLock) {
   });
 
   void app.whenReady().then(() => bootstrap()).catch((err) => {
-    console.error('[LanDrop] Bootstrap failed:', err);
+    console.error('[mLANDrop] Bootstrap failed:', err);
   });
 }

@@ -179,7 +179,7 @@ describe('TransferServer', () => {
   let port: number;
 
   beforeEach(async () => {
-    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'landrop-server-test-'));
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mlandrop-server-test-'));
     receiverDir = path.join(tempRoot, 'receiver');
     senderDir = path.join(tempRoot, 'sender');
     attackerDir = path.join(tempRoot, 'attacker');
@@ -946,7 +946,7 @@ describe('TransferServer', () => {
       path: '/v1/transfers/prepare',
       headers: {
         'content-type': 'application/json',
-        'x-landrop-session-token': token,
+        'x-mlandrop-session-token': token,
         ...buildAuthHeaders({
           sender: senderIdentity,
           nonce: c2.nonce,
@@ -993,7 +993,7 @@ describe('TransferServer', () => {
     const emptyDest = path.join(downloadDir, 'sub', 'empty.txt');
     expect(fs.readFileSync(mainDest).equals(fullFile)).toBe(true);
     expect(fs.readFileSync(emptyDest)).toHaveLength(0);
-    expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+    expect(fs.existsSync(path.join(downloadDir, '.mlandrop-tmp'))).toBe(false);
 
     const completed = await completedPromise;
     expect(completed.transferId).toBe('tx-multi-1');
@@ -1050,7 +1050,7 @@ describe('TransferServer', () => {
     });
     expect(putRes.statusCode).toBe(200);
 
-    const partPath = path.join(downloadDir, '.landrop-tmp', 'tx-cancel-1', 'f1.part');
+    const partPath = path.join(downloadDir, '.mlandrop-tmp', 'tx-cancel-1', 'f1.part');
     expect(fs.existsSync(partPath)).toBe(true);
 
     const cancelledPromise = waitForEvent<{ transferId: string; reason?: string }>(
@@ -1461,7 +1461,7 @@ describe('TransferServer', () => {
     expect(completed.transferId).toBe(transferId);
     expect(completed.savedPaths).toEqual([expectedDest]);
     expect(fs.readFileSync(expectedDest).equals(data)).toBe(true);
-    expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+    expect(fs.existsSync(path.join(downloadDir, '.mlandrop-tmp'))).toBe(false);
     expect(store.listHistory()[0].transfer_id).toBe(transferId);
   });
 });

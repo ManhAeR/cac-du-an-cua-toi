@@ -8,7 +8,7 @@ import { TransferBar } from './components/TransferBar';
 import { TrustedPeersView } from './components/TrustedPeersView';
 import { AppStoreProvider, useAppStore } from './store/appStore';
 
-function LandropWorkspace() {
+function MmLANDropWorkspace() {
   const {
     activeTab,
     incomingQueue,
@@ -42,7 +42,7 @@ function LandropWorkspace() {
 export function App() {
   return (
     <AppStoreProvider>
-      <LandropWorkspace />
+      <MmLANDropWorkspace />
     </AppStoreProvider>
   );
 }

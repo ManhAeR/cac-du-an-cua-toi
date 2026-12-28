@@ -82,7 +82,7 @@ export function WebDropModal({
           Chia sẻ nhanh qua Web &amp; Mã QR (LAN)
         </h3>
         <p className="modal-desc">
-          Dành cho điện thoại (Android/iOS) hoặc máy tính chưa cài LanDrop. Phiên Web tạm chỉ
+          Dành cho điện thoại (Android/iOS) hoặc máy tính chưa cài mLANDrop. Phiên Web tạm chỉ
           hoạt động trong mạng nội bộ LAN và tự động tắt sau 15 phút.
         </p>
 
@@ -110,7 +110,7 @@ export function WebDropModal({
           <div className="webdrop-active-grid">
             {qrDataUrl && (
               <div className="qr-box">
-                <img src={qrDataUrl} alt="Mã QR kết nối LanDrop Web" className="qr-image" />
+                <img src={qrDataUrl} alt="Mã QR kết nối mLANDrop Web" className="qr-image" />
                 <span className="field-hint">Quét bằng camera điện thoại</span>
               </div>
             )}

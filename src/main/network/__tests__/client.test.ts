@@ -200,7 +200,7 @@ describe('TransferClient', () => {
   const clients: TransferClient[] = [];
 
   beforeEach(async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'landrop-client-test-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mlandrop-client-test-'));
     const senderDir = path.join(tmpDir, 'sender-data');
     const receiverDir = path.join(tmpDir, 'receiver-data');
     receiverDownloadDir = path.join(tmpDir, 'receiver-downloads');
@@ -248,7 +248,7 @@ describe('TransferClient', () => {
 
     const fileA = path.join(rootFolder, 'giới thiệu.txt');
     const fileB = path.join(nestedFolder, 'báo cáo cuối năm.bin');
-    const contentA = Buffer.from('Xin chào LanDrop Việt Nam!', 'utf8');
+    const contentA = Buffer.from('Xin chào mLANDrop Việt Nam!', 'utf8');
     const contentB = crypto.randomBytes(1024);
 
     fs.writeFileSync(fileA, contentA);
@@ -362,14 +362,14 @@ describe('TransferClient', () => {
     );
 
     const tempDirsBefore = new Set(
-      fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('landrop-text-')),
+      fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('mlandrop-text-')),
     );
     const transferIds = await client.sendText([peer], largeText);
     expect(transferIds).toHaveLength(1);
 
     const createdTempDirs = fs
       .readdirSync(os.tmpdir())
-      .filter((name) => name.startsWith('landrop-text-') && !tempDirsBefore.has(name))
+      .filter((name) => name.startsWith('mlandrop-text-') && !tempDirsBefore.has(name))
       .map((name) => path.join(os.tmpdir(), name));
     expect(createdTempDirs).toHaveLength(1);
 

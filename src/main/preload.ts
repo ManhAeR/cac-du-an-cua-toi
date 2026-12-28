@@ -1,9 +1,9 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
-import type { LandropApi, LandropEventMap } from '../shared/ipc-api';
+import type { MmLANDropApi, MmLANDropEventMap } from '../shared/ipc-api';
 
 // Keep runtime channel names inline because Electron sandboxed preload scripts
 // cannot require local relative CommonJS modules.
-const ALLOWED_EVENTS = new Set<keyof LandropEventMap>([
+const ALLOWED_EVENTS = new Set<keyof MmLANDropEventMap>([
   'peers:updated',
   'incoming:request',
   'transfer:progress',
@@ -20,7 +20,7 @@ const ALLOWED_EVENTS = new Set<keyof LandropEventMap>([
   'webdrop:updated',
 ]);
 
-const api: LandropApi = {
+const api: MmLANDropApi = {
   getLocalInfo: () => ipcRenderer.invoke('local:getInfo'),
   listPeers: () => ipcRenderer.invoke('peers:list'),
   refreshPeers: () => ipcRenderer.invoke('peers:refresh'),
@@ -75,7 +75,7 @@ const api: LandropApi = {
     }
     const handler = (
       _event: IpcRendererEvent,
-      payload: LandropEventMap[typeof channel],
+      payload: MmLANDropEventMap[typeof channel],
     ): void => {
       listener(payload);
     };
@@ -86,4 +86,4 @@ const api: LandropApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('landrop', api);
+contextBridge.exposeInMainWorld('mlandrop', api);

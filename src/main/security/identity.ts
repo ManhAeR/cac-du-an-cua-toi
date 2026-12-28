@@ -43,7 +43,7 @@ export function resolveDataDir(exeDir: string, appDataDir: string): string {
   if (fs.existsSync(path.join(exeDir, PORTABLE_FLAG_FILENAME))) {
     return path.join(exeDir, 'data');
   }
-  return path.join(appDataDir, 'LanDrop');
+  return path.join(appDataDir, 'mLANDrop');
 }
 
 export function deriveDeviceId(ed25519PublicKeyHex: string): string {

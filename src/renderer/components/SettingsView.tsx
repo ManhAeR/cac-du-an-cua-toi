@@ -90,7 +90,7 @@ export function SettingsView() {
       await updateSettings(input);
       setNewPin('');
       setClearPin(false);
-      showToast('success', 'Đã lưu cài đặt LanDrop.');
+      showToast('success', 'Đã lưu cài đặt mLANDrop.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       showToast('error', `Không thể lưu cài đặt: ${msg}`);
@@ -314,7 +314,7 @@ export function SettingsView() {
             <div>
               <div className="toggle-title">Khởi động cùng Windows (chạy ẩn dưới khay hệ thống)</div>
               <div className="toggle-sub">
-                Tự mở LanDrop khi bật máy để luôn sẵn sàng nhận tệp trong LAN.
+                Tự mở mLANDrop khi bật máy để luôn sẵn sàng nhận tệp trong LAN.
               </div>
             </div>
             <input
@@ -328,7 +328,7 @@ export function SettingsView() {
 
           <div className="toggle-row">
             <div>
-              <div className="toggle-title">Thêm "Gửi qua LanDrop" vào menu chuột phải Explorer</div>
+              <div className="toggle-title">Thêm "Gửi qua mLANDrop" vào menu chuột phải Explorer</div>
               <div className="toggle-sub">
                 Đăng ký ở cấp người dùng hiện tại (HKCU), không yêu cầu quyền Admin.
               </div>
@@ -346,7 +346,7 @@ export function SettingsView() {
             <div>
               <div className="toggle-title">Thu nhỏ xuống khay hệ thống khi đóng cửa sổ</div>
               <div className="toggle-sub">
-                Giữ LanDrop chạy nền để tiếp tục nhận tệp bất cứ lúc nào.
+                Giữ mLANDrop chạy nền để tiếp tục nhận tệp bất cứ lúc nào.
               </div>
             </div>
             <input

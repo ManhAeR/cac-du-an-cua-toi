@@ -7,7 +7,7 @@ const ED25519_SIGNATURE_BYTES = 64;
 const SHA256_BYTES = 32;
 const NONCE_BYTES = 32;
 const PIN_SALT_BYTES = 16;
-const PIN_SECRET_PREFIX = 'landrop-pin-v1:';
+const PIN_SECRET_PREFIX = 'mlandrop-pin-v1:';
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 } as const;
 
 function isValidHex(value: string, expectedBytes?: number): boolean {
@@ -27,7 +27,7 @@ export function buildSigningPayload(
   methodPath: string,
 ): Buffer {
   const canonical = JSON.stringify([
-    'landrop-sig-v1',
+    'mlandrop-sig-v1',
     nonce,
     receiverTlsFp.toLowerCase(),
     transferId,
@@ -82,7 +82,7 @@ export function computeVerificationCode(
   const digest = crypto
     .createHash('sha256')
     .update(
-      `landrop-sas-v1\n${senderPubkeyHex.toLowerCase()}\n${receiverTlsFp.toLowerCase()}`,
+      `mlandrop-sas-v1\n${senderPubkeyHex.toLowerCase()}\n${receiverTlsFp.toLowerCase()}`,
       'utf8',
     )
     .digest();

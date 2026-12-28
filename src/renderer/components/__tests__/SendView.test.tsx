@@ -3,14 +3,14 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LandropApi, LandropEventMap } from '../../../shared/ipc-api';
+import type { MmLANDropApi, MmLANDropEventMap } from '../../../shared/ipc-api';
 import type { PeerRecord, TrustedPeer } from '../../../shared/protocol';
 import { getDroppedFilePaths } from '../../lib/ipc';
 import { AppStoreProvider } from '../../store/appStore';
 import { SendView } from '../SendView';
 import { TransferBar } from '../TransferBar';
 
-function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
+function createMockApi(overrides: Partial<MmLANDropApi> = {}): MmLANDropApi {
   return {
     getLocalInfo: vi.fn().mockResolvedValue({
       device_id: 'dev-local',
@@ -87,7 +87,7 @@ describe('SendView', () => {
 
   afterEach(() => {
     cleanup();
-    delete window.landrop;
+    delete window.mlandrop;
   });
 
   it('prompts for PIN only for untrusted PIN-required peers and submits pins map', async () => {
@@ -96,7 +96,7 @@ describe('SendView', () => {
       listPeers: vi.fn().mockResolvedValue([PEER_KETOAN, PEER_AN]),
       listTrustedPeers: vi.fn().mockResolvedValue([]),
     });
-    window.landrop = api;
+    window.mlandrop = api;
 
     render(
       <AppStoreProvider>
@@ -147,7 +147,7 @@ describe('SendView', () => {
       listTrustedPeers: vi.fn().mockResolvedValue([trustedKetoan]),
       sendText: vi.fn().mockResolvedValue(['tx-trusted']),
     });
-    window.landrop = api;
+    window.mlandrop = api;
 
     render(
       <AppStoreProvider>
@@ -174,10 +174,10 @@ describe('SendView', () => {
 
   it('retries a non-interrupted transfer inline when transfer:pin_required fires', async () => {
     const user = userEvent.setup();
-    const listeners = new Map<keyof LandropEventMap, Array<(payload: unknown) => void>>();
-    const onMock = vi.fn(<K extends keyof LandropEventMap>(
+    const listeners = new Map<keyof MmLANDropEventMap, Array<(payload: unknown) => void>>();
+    const onMock = vi.fn(<K extends keyof MmLANDropEventMap>(
       channel: K,
-      listener: (payload: LandropEventMap[K]) => void,
+      listener: (payload: MmLANDropEventMap[K]) => void,
     ) => {
       const list = listeners.get(channel) ?? [];
       list.push(listener as (payload: unknown) => void);
@@ -200,7 +200,7 @@ describe('SendView', () => {
         .mockResolvedValueOnce(['tx-retry-ok']),
       on: onMock,
     });
-    window.landrop = api;
+    window.mlandrop = api;
 
     render(
       <AppStoreProvider>
@@ -246,10 +246,10 @@ describe('SendView', () => {
   });
 
   it('displays ETA as -- instead of 0 giây when speedBps is 0 and transfer is incomplete', async () => {
-    const listeners = new Map<keyof LandropEventMap, Array<(payload: unknown) => void>>();
-    const onMock = vi.fn(<K extends keyof LandropEventMap>(
+    const listeners = new Map<keyof MmLANDropEventMap, Array<(payload: unknown) => void>>();
+    const onMock = vi.fn(<K extends keyof MmLANDropEventMap>(
       channel: K,
-      listener: (payload: LandropEventMap[K]) => void,
+      listener: (payload: MmLANDropEventMap[K]) => void,
     ) => {
       const list = listeners.get(channel) ?? [];
       list.push(listener as (payload: unknown) => void);
@@ -258,7 +258,7 @@ describe('SendView', () => {
     });
 
     const api = createMockApi({ on: onMock });
-    window.landrop = api;
+    window.mlandrop = api;
 
     render(
       <AppStoreProvider>
@@ -287,10 +287,10 @@ describe('SendView', () => {
 
   it('retries pin_required using authoritative peerDeviceId even when backend returns fewer transferIds', async () => {
     const user = userEvent.setup();
-    const listeners = new Map<keyof LandropEventMap, Array<(payload: unknown) => void>>();
-    const onMock = vi.fn(<K extends keyof LandropEventMap>(
+    const listeners = new Map<keyof MmLANDropEventMap, Array<(payload: unknown) => void>>();
+    const onMock = vi.fn(<K extends keyof MmLANDropEventMap>(
       channel: K,
-      listener: (payload: LandropEventMap[K]) => void,
+      listener: (payload: MmLANDropEventMap[K]) => void,
     ) => {
       const list = listeners.get(channel) ?? [];
       list.push(listener as (payload: unknown) => void);
@@ -306,7 +306,7 @@ describe('SendView', () => {
         .mockResolvedValueOnce(['tx-retry-second']),
       on: onMock,
     });
-    window.landrop = api;
+    window.mlandrop = api;
 
     render(
       <AppStoreProvider>
@@ -350,9 +350,9 @@ describe('SendView', () => {
     );
   });
 
-  it('getDroppedFilePaths prefers window.landrop.getPathForFile over legacy File.path', () => {
+  it('getDroppedFilePaths prefers window.mlandrop.getPathForFile over legacy File.path', () => {
     const getPathForFile = vi.fn((file: File) => `C:\\sandbox-safe\\${file.name}`);
-    window.landrop = createMockApi({ getPathForFile });
+    window.mlandrop = createMockApi({ getPathForFile });
 
     const dropped = new File(['hello'], 'bao-cao.pdf', { type: 'application/pdf' });
     Object.defineProperty(dropped, 'path', { value: 'C:\\legacy\\bao-cao.pdf' });

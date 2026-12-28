@@ -107,7 +107,7 @@ function buildWebDropHtml(token: string, deviceName: string): string {
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>LanDrop Web — ${safeName}</title>
+<title>mLANDrop Web — ${safeName}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0f172a;color:#f1f5f9;padding:18px}
 .wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
@@ -125,7 +125,7 @@ a.dl{color:#60a5fa;text-decoration:none;font-weight:600;white-space:nowrap}
 <body>
 <div class="wrap">
   <div class="card">
-    <h1>LanDrop Web — ${safeName}</h1>
+    <h1>mLANDrop Web — ${safeName}</h1>
     <p>Kết nối tạm trong mạng LAN nội bộ. Nhập mã PIN 4 số hiển thị trên máy tính để gửi hoặc tải tệp.</p>
     <input id="pin" inputmode="numeric" maxlength="8" placeholder="Nhập mã PIN 4 số..." style="margin-top:10px"/>
     <button id="unlockBtn">Xác nhận PIN &amp; Tải danh sách tệp</button>
@@ -201,7 +201,7 @@ document.getElementById('sendFileBtn').onclick=async()=>{
 }
 
 /**
- * Ephemeral LAN-only Quick Web Drop HTTP server so phones or PCs without LanDrop
+ * Ephemeral LAN-only Quick Web Drop HTTP server so phones or PCs without mLANDrop
  * installed can scan a QR code and exchange text/files for up to 15 minutes.
  */
 export class WebDropServer extends EventEmitter {
@@ -521,7 +521,7 @@ export class WebDropServer extends EventEmitter {
         }
 
         const downloadDir = path.resolve(this.store.getSettings().downloadDir);
-        const stageDir = path.join(downloadDir, '.landrop-tmp', 'webdrop');
+        const stageDir = path.join(downloadDir, '.mlandrop-tmp', 'webdrop');
         fs.mkdirSync(toWindowsExtendedPath(stageDir), { recursive: true });
 
         const contentLen = Number(req.headers['content-length'] ?? 0);

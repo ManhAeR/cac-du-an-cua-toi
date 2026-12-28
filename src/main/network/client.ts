@@ -34,7 +34,7 @@ import { extractPeerCertFingerprint } from '../security/tls';
 import type { AppStore } from '../storage/db';
 import { toWindowsExtendedPath } from '../storage/files';
 
-const SESSION_TOKEN_HEADER = 'x-landrop-session-token';
+const SESSION_TOKEN_HEADER = 'x-mlandrop-session-token';
 const CHUNK_SHA256_HEADER = 'x-chunk-sha256';
 const DEFAULT_RETRY_DELAY_MS = 500;
 const MAX_RETRY_DELAY_MS = 5_000;
@@ -372,7 +372,7 @@ export class TransferClient extends EventEmitter {
 
     const textBytes = Buffer.byteLength(text, 'utf8');
     if (textBytes > MAX_TEXT_BYTES) {
-      const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'landrop-text-'));
+      const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'mlandrop-text-'));
       const tempFilePath = path.join(tempDir, `text-${Date.now()}.txt`);
       try {
         await fs.promises.writeFile(tempFilePath, text, 'utf8');
@@ -638,7 +638,7 @@ export class TransferClient extends EventEmitter {
     return {
       protocol_version: PROTOCOL_VERSION,
       device_id: this.identity.deviceId,
-      display_name: settings.displayName || os.hostname() || 'LanDrop',
+      display_name: settings.displayName || os.hostname() || 'mLANDrop',
       os: process.platform,
       tcp_port: DEFAULT_PORT,
       pin_required: settings.pinEnabled && Boolean(settings.pinSecretHex),

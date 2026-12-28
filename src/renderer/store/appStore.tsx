@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type {
   KeyMismatchPayload,
-  LandropApi,
+  MmLANDropApi,
   LocalDeviceSummary,
   NetInterfaceInfo,
   PinRequiredEventPayload,
@@ -29,7 +29,7 @@ import type {
   TrustedPeer,
   WebDropStatus,
 } from '../../shared/protocol';
-import { getLandropApi } from '../lib/ipc';
+import { getMmLANDropApi } from '../lib/ipc';
 import { playNotificationChime } from '../lib/sound';
 
 export type NavTab = 'send' | 'history' | 'trusted' | 'settings' | 'help';
@@ -127,11 +127,11 @@ export function AppStoreProvider({
   api: injectedApi,
 }: {
   children: ReactNode;
-  api?: LandropApi;
+  api?: MmLANDropApi;
 }) {
-  const apiRef = useRef<LandropApi | null>(null);
+  const apiRef = useRef<MmLANDropApi | null>(null);
   if (!apiRef.current) {
-    apiRef.current = injectedApi ?? getLandropApi();
+    apiRef.current = injectedApi ?? getMmLANDropApi();
   }
   const api = apiRef.current;
 

@@ -1,15 +1,15 @@
-import type { LandropApi } from '../../shared/ipc-api';
+import type { MmLANDropApi } from '../../shared/ipc-api';
 
 /**
- * Returns the typed preload API exposed on `window.landrop`.
+ * Returns the typed preload API exposed on `window.mlandrop`.
  * Throws a clear error when invoked outside the Electron renderer bridge
  * (or without a mock injected in tests).
  */
-export function getLandropApi(): LandropApi {
-  if (typeof window === 'undefined' || !window.landrop) {
-    throw new Error('Không tìm thấy cầu nối IPC LanDrop (window.landrop).');
+export function getMmLANDropApi(): MmLANDropApi {
+  if (typeof window === 'undefined' || !window.mlandrop) {
+    throw new Error('Không tìm thấy cầu nối IPC mLANDrop (window.mlandrop).');
   }
-  return window.landrop;
+  return window.mlandrop;
 }
 
 export function formatBytes(bytes: number): string {
@@ -87,12 +87,12 @@ interface WindowWithOptionalWebUtils {
 
 /**
  * Extracts filesystem paths from dropped `File` objects using Electron's
- * sandbox-safe preload `window.landrop.getPathForFile` bridge first, falling
+ * sandbox-safe preload `window.mlandrop.getPathForFile` bridge first, falling
  * back to `window.electron.webUtils.getPathForFile` and legacy `File.path`.
  */
 export function getDroppedFilePaths(files: FileList | File[]): string[] {
   const win = typeof window !== 'undefined' ? (window as unknown as WindowWithOptionalWebUtils) : undefined;
-  const preloadGetPath = typeof window !== 'undefined' ? window.landrop?.getPathForFile : undefined;
+  const preloadGetPath = typeof window !== 'undefined' ? window.mlandrop?.getPathForFile : undefined;
   const webUtils = win?.electron?.webUtils;
   const seen = new Set<string>();
   const paths: string[] = [];

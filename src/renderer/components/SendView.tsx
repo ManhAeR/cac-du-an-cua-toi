@@ -485,9 +485,9 @@ export function SendView() {
             <div className="empty-icon-circle" aria-hidden="true">
               <WifiRadarIcon size={26} />
             </div>
-            <p className="empty-title">Chưa tìm thấy thiết bị LanDrop nào khác trong mạng LAN.</p>
+            <p className="empty-title">Chưa tìm thấy thiết bị mLANDrop nào khác trong mạng LAN.</p>
             <p className="empty-hint">
-              Hãy mở LanDrop trên máy kia hoặc bấm <strong>+ Nhập IP</strong> để kết nối thủ công.
+              Hãy mở mLANDrop trên máy kia hoặc bấm <strong>+ Nhập IP</strong> để kết nối thủ công.
             </p>
           </div>
         ) : (

@@ -29,11 +29,11 @@ describe('protocol constants and validators', () => {
     expect(RECONNECT_WINDOW_MS).toBe(30_000);
     expect(TEXT_PREVIEW_LEN).toBe(200);
     expect(AUTH_HEADERS).toEqual({
-      DEVICE_ID: 'x-landrop-device-id',
-      PUBKEY: 'x-landrop-pubkey',
-      NONCE: 'x-landrop-nonce',
-      SIGNATURE: 'x-landrop-signature',
-      PIN_PROOF: 'x-landrop-pin-proof',
+      DEVICE_ID: 'x-mlandrop-device-id',
+      PUBKEY: 'x-mlandrop-pubkey',
+      NONCE: 'x-mlandrop-nonce',
+      SIGNATURE: 'x-mlandrop-signature',
+      PIN_PROOF: 'x-mlandrop-pin-proof',
     });
   });
 

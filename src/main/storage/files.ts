@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CHUNK_SIZE_BYTES, RESUME_TTL_MS } from '../../shared/protocol';
 
-const TMP_DIR_NAME = '.landrop-tmp';
+const TMP_DIR_NAME = '.mlandrop-tmp';
 const DISK_SPACE_MARGIN_BYTES = 16 * 1024 * 1024;
 const WINDOWS_EXTENDED_THRESHOLD = 240;
 const INVALID_CHARS_RE = /[<>:"|?*\x00-\x1f]/;
@@ -349,7 +349,7 @@ export function readResumeChunkIndex(
   return meta.next_chunk_index;
 }
 
-/** Stages incoming sequential chunks under `.landrop-tmp/<transferId>/` with resume and atomic finalize. */
+/** Stages incoming sequential chunks under `.mlandrop-tmp/<transferId>/` with resume and atomic finalize. */
 export class ChunkPartWriter {
   private readonly partPath: string;
   private readonly metaPath: string;
@@ -574,7 +574,7 @@ export class ChunkPartWriter {
   }
 }
 
-/** Removes an empty `.landrop-tmp/<transferId>` directory (and `.landrop-tmp` if empty). */
+/** Removes an empty `.mlandrop-tmp/<transferId>` directory (and `.mlandrop-tmp` if empty). */
 export async function cleanupEmptyTransferDir(downloadDir: string, transferId: string): Promise<void> {
   const safeTransferId = validateSafeId(transferId, 'transferId');
   const tmpRoot = path.join(path.resolve(downloadDir), TMP_DIR_NAME);
@@ -638,7 +638,7 @@ async function getTransferLatestTimestamp(transferDir: string): Promise<number> 
   return latest;
 }
 
-/** Removes `.landrop-tmp/<transferId>` directories older than `maxAgeMs`. */
+/** Removes `.mlandrop-tmp/<transferId>` directories older than `maxAgeMs`. */
 export async function cleanupExpiredParts(
   downloadDir: string,
   maxAgeMs: number = RESUME_TTL_MS,

@@ -375,7 +375,7 @@ export class AppController {
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const name = `anh-chup-${stamp}.png`;
-    const filePath = path.join(os.tmpdir(), `landrop-clip-${crypto.randomBytes(4).toString('hex')}-${name}`);
+    const filePath = path.join(os.tmpdir(), `mlandrop-clip-${crypto.randomBytes(4).toString('hex')}-${name}`);
     fs.writeFileSync(filePath, png);
     this.stagedImages.add(filePath);
     return {

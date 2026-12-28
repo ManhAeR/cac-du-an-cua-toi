@@ -32,7 +32,7 @@ try {
         throw "Portable executable not found in $releaseDir"
     }
 
-    $portableDir = Join-Path $releaseDir 'LanDrop-portable'
+    $portableDir = Join-Path $releaseDir 'mLANDrop-portable'
     if (Test-Path $portableDir) {
         Remove-Item -Path $portableDir -Recurse -Force
     }
@@ -44,7 +44,7 @@ try {
     $portableFlag = Join-Path $portableDir 'portable.flag'
     New-Item -Path $portableFlag -ItemType File -Force | Out-Null
 
-    $zipPath = Join-Path $releaseDir 'LanDrop-portable.zip'
+    $zipPath = Join-Path $releaseDir 'mLANDrop-portable.zip'
     if (Test-Path $zipPath) {
         Remove-Item -Path $zipPath -Force
     }

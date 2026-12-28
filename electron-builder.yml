@@ -1,5 +1,5 @@
-appId: dev.landrop.app
-productName: LanDrop
+appId: dev.mlandrop.app
+productName: mLANDrop
 directories:
   output: release
   buildResources: build
@@ -23,4 +23,4 @@ nsis:
   allowToChangeInstallationDirectory: true
   include: build/installer.nsh
 portable:
-  artifactName: LanDrop-${version}-portable.${ext}
+  artifactName: mLANDrop-${version}-portable.${ext}

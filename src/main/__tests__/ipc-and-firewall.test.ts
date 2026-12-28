@@ -18,7 +18,7 @@ import { buildFirewallFixCommand, diagnoseFirewall } from '../network/firewall';
 const tempDirs: string[] = [];
 
 function createTempStore(): AppStore {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'landrop-ipc-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mlandrop-ipc-test-'));
   tempDirs.push(dir);
   return new AppStore(dir, path.join(dir, 'downloads'));
 }
@@ -74,7 +74,7 @@ function createHarness() {
     discovery: discovery as never,
     server: server as never,
     client: client as never,
-    exePath: 'C:\\Apps\\LanDrop\\LanDrop.exe',
+    exePath: 'C:\\Apps\\mLANDrop\\mLANDrop.exe',
     emitEvent,
     readClipboard,
     writeClipboard,
@@ -106,11 +106,11 @@ afterEach(() => {
 
 describe('firewall diagnostics', () => {
   it('buildFirewallFixCommand targets profile=private,domain and never public', () => {
-    const exePath = 'C:\\Program Files\\LanDrop\\LanDrop.exe';
+    const exePath = 'C:\\Program Files\\mLANDrop\\mLANDrop.exe';
     const cmd = buildFirewallFixCommand(exePath);
 
     expect(cmd).toContain('netsh advfirewall firewall add rule');
-    expect(cmd).toContain('name="LanDrop"');
+    expect(cmd).toContain('name="mLANDrop"');
     expect(cmd).toContain(`program="${exePath}"`);
     expect(cmd).toContain('profile=private,domain');
     expect(cmd.toLowerCase()).not.toContain('public');
@@ -120,7 +120,7 @@ describe('firewall diagnostics', () => {
     const runner = vi.fn(async () => ({
       code: 0,
       stdout: [
-        'Rule Name: LanDrop',
+        'Rule Name: mLANDrop',
         'Enabled: Yes',
         'Direction: In',
         'Profiles: Private,Domain',
@@ -128,14 +128,14 @@ describe('firewall diagnostics', () => {
       ].join('\n'),
     }));
 
-    const status = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', runner);
+    const status = await diagnoseFirewall(53317, 'C:\\mLANDrop.exe', runner);
 
     expect(runner).toHaveBeenCalledWith('netsh', [
       'advfirewall',
       'firewall',
       'show',
       'rule',
-      'name=LanDrop',
+      'name=mLANDrop',
     ]);
     expect(status).toEqual({ ok: true, bound_port: 53317 });
   });
@@ -146,7 +146,7 @@ describe('firewall diagnostics', () => {
       stdout: 'No rules match the specified criteria.',
     }));
 
-    const status = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', runner);
+    const status = await diagnoseFirewall(53317, 'C:\\mLANDrop.exe', runner);
 
     expect(status.ok).toBe(false);
     expect(status.bound_port).toBe(53317);
@@ -157,10 +157,10 @@ describe('firewall diagnostics', () => {
   it('diagnoseFirewall returns ok=false with fix_command when port is unbound', async () => {
     const runner = vi.fn(async () => ({
       code: 0,
-      stdout: 'Rule Name: LanDrop\nEnabled: Yes\nAction: Allow',
+      stdout: 'Rule Name: mLANDrop\nEnabled: Yes\nAction: Allow',
     }));
 
-    const status = await diagnoseFirewall(0, 'C:\\LanDrop.exe', runner);
+    const status = await diagnoseFirewall(0, 'C:\\mLANDrop.exe', runner);
 
     expect(status.ok).toBe(false);
     expect(status.bound_port).toBe(0);
@@ -173,28 +173,28 @@ describe('firewall diagnostics', () => {
     const outboundRunner = vi.fn(async () => ({
       code: 0,
       stdout: [
-        'Rule Name: LanDrop',
+        'Rule Name: mLANDrop',
         'Enabled: Yes',
         'Direction: Out',
         'Profiles: Private,Domain',
         'Action: Allow',
       ].join('\n'),
     }));
-    const outboundStatus = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', outboundRunner);
+    const outboundStatus = await diagnoseFirewall(53317, 'C:\\mLANDrop.exe', outboundRunner);
     expect(outboundStatus.ok).toBe(false);
     expect(outboundStatus.fix_command).toContain('profile=private,domain');
 
     const publicOnlyRunner = vi.fn(async () => ({
       code: 0,
       stdout: [
-        'Rule Name: LanDrop',
+        'Rule Name: mLANDrop',
         'Enabled: Yes',
         'Direction: In',
         'Profiles: Public',
         'Action: Allow',
       ].join('\n'),
     }));
-    const publicOnlyStatus = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', publicOnlyRunner);
+    const publicOnlyStatus = await diagnoseFirewall(53317, 'C:\\mLANDrop.exe', publicOnlyRunner);
     expect(publicOnlyStatus.ok).toBe(false);
     expect(publicOnlyStatus.fix_command).toContain('profile=private,domain');
   });
@@ -203,13 +203,13 @@ describe('firewall diagnostics', () => {
     const multiRuleRunner = vi.fn(async () => ({
       code: 0,
       stdout: [
-        'Rule Name: LanDrop',
+        'Rule Name: mLANDrop',
         'Enabled: No',
         'Direction: In',
         'Profiles: Public',
         'Action: Block',
         '',
-        'Rule Name: LanDrop',
+        'Rule Name: mLANDrop',
         'Enabled: Yes',
         'Direction: In',
         'Profiles: Private',
@@ -217,19 +217,19 @@ describe('firewall diagnostics', () => {
       ].join('\n'),
     }));
 
-    const status = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', multiRuleRunner);
+    const status = await diagnoseFirewall(53317, 'C:\\mLANDrop.exe', multiRuleRunner);
     expect(status).toEqual({ ok: true, bound_port: 53317 });
   });
 
   it('resolveRuntimePaths prefers PORTABLE_EXECUTABLE_DIR and PORTABLE_EXECUTABLE_FILE', () => {
-    const tempExe = 'C:\\Users\\Alice\\AppData\\Local\\Temp\\1234\\LanDrop.exe';
+    const tempExe = 'C:\\Users\\Alice\\AppData\\Local\\Temp\\1234\\mLANDrop.exe';
     expect(resolveRuntimePaths(tempExe, {})).toEqual({
       exeDir: path.dirname(tempExe),
       exePath: tempExe,
     });
 
-    const portableDir = 'D:\\USB\\LanDrop';
-    const portableExe = 'D:\\USB\\LanDrop\\LanDrop-portable.exe';
+    const portableDir = 'D:\\USB\\mLANDrop';
+    const portableExe = 'D:\\USB\\mLANDrop\\mLANDrop-portable.exe';
     expect(
       resolveRuntimePaths(tempExe, {
         PORTABLE_EXECUTABLE_DIR: portableDir,
@@ -299,19 +299,19 @@ describe('AppController', () => {
     server.emit('transfer_completed', {
       transferId: 'tx-text-1',
       kind: 'text',
-      text: 'Xin chào LanDrop',
+      text: 'Xin chào mLANDrop',
       copyText: true,
       sender,
     });
 
-    expect(writeClipboard).toHaveBeenCalledWith('Xin chào LanDrop');
+    expect(writeClipboard).toHaveBeenCalledWith('Xin chào mLANDrop');
     expect(emitEvent).toHaveBeenCalledWith(
       'transfer:completed',
       expect.objectContaining({
         direction: 'received',
         transferId: 'tx-text-1',
         kind: 'text',
-        text: 'Xin chào LanDrop',
+        text: 'Xin chào mLANDrop',
         copyText: true,
         sender,
       }),

@@ -160,7 +160,7 @@ export interface PrefillPathsEventPayload {
   paths: string[];
 }
 
-export interface LandropEventMap {
+export interface MmLANDropEventMap {
   'peers:updated': PeerRecord[];
   'incoming:request': IncomingPrompt;
   'transfer:progress': TransferProgressEventPayload;
@@ -177,7 +177,7 @@ export interface LandropEventMap {
   'webdrop:updated': WebDropStatus;
 }
 
-export interface LandropApi {
+export interface MmLANDropApi {
   getLocalInfo(): Promise<LocalDeviceSummary>;
   listPeers(): Promise<PeerRecord[]>;
   refreshPeers(): Promise<void>;
@@ -223,14 +223,14 @@ export interface LandropApi {
   getWebDropStatus?(): Promise<WebDropStatus>;
   addWebDropFiles?(paths: string[]): Promise<WebDropStatus>;
   getPathForFile?: (file: File) => string;
-  on<K extends keyof LandropEventMap>(
+  on<K extends keyof MmLANDropEventMap>(
     channel: K,
-    listener: (payload: LandropEventMap[K]) => void,
+    listener: (payload: MmLANDropEventMap[K]) => void,
   ): () => void;
 }
 
 declare global {
   interface Window {
-    landrop?: LandropApi;
+    mlandrop?: MmLANDropApi;
   }
 }

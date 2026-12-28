@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { CommandRunner } from './firewall';
 
-const MENU_LABEL = 'Gửi qua LanDrop';
-const FILE_KEY = 'HKCU\\Software\\Classes\\*\\shell\\LanDrop';
-const DIR_KEY = 'HKCU\\Software\\Classes\\Directory\\shell\\LanDrop';
+const MENU_LABEL = 'Gửi qua mLANDrop';
+const FILE_KEY = 'HKCU\\Software\\Classes\\*\\shell\\mLANDrop';
+const DIR_KEY = 'HKCU\\Software\\Classes\\Directory\\shell\\mLANDrop';
 const REG_TIMEOUT_MS = 4_000;
 
 function defaultRegRunner(
@@ -30,7 +30,7 @@ function defaultRegRunner(
 
 /**
  * Extracts existing file/directory paths passed via CLI arguments or Windows
- * Explorer "Send via LanDrop" context menu, ignoring Electron/app flags.
+ * Explorer "Send via mLANDrop" context menu, ignoring Electron/app flags.
  */
 export function extractLaunchFilePaths(
   argv: string[],
@@ -41,7 +41,7 @@ export function extractLaunchFilePaths(
   const results: string[] = [];
   let afterDoubleDash = false;
 
-  // Skip argv[0] (electron / LanDrop executable).
+  // Skip argv[0] (electron / mLANDrop executable).
   for (let i = 1; i < argv.length; i += 1) {
     const raw = argv[i]?.trim();
     if (!raw) {
@@ -75,7 +75,7 @@ export function buildContextMenuCommand(exePath: string): string {
 
 /**
  * Enables or disables the per-user (HKCU, no UAC needed) Windows Explorer
- * right-click menu entry "Gửi qua LanDrop" for files and folders.
+ * right-click menu entry "Gửi qua mLANDrop" for files and folders.
  */
 export async function setExplorerContextMenu(
   enabled: boolean,

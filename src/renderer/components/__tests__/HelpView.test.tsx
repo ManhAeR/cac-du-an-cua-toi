@@ -3,12 +3,12 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LandropApi } from '../../../shared/ipc-api';
+import type { MmLANDropApi } from '../../../shared/ipc-api';
 import { AppStoreProvider } from '../../store/appStore';
 import { AppShell } from '../AppShell';
 import { HelpView } from '../HelpView';
 
-function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
+function createMockApi(overrides: Partial<MmLANDropApi> = {}): MmLANDropApi {
   return {
     getLocalInfo: vi.fn().mockResolvedValue({
       device_id: 'dev-local',
@@ -38,7 +38,7 @@ function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
     removeTrustedPeer: vi.fn().mockResolvedValue(true),
     getSettings: vi.fn().mockResolvedValue({
       displayName: 'PC-VanPhong',
-      downloadDir: 'C:\\Users\\Test\\Downloads\\LanDrop',
+      downloadDir: 'C:\\Users\\Test\\Downloads\\mLANDrop',
       receiveMode: 'ask_always',
       pinEnabled: false,
       autoCopyTrustedText: true,
@@ -52,7 +52,7 @@ function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
       ok: false,
       bound_port: 53317,
       message: 'Chưa có luật tường lửa',
-      fix_command: 'netsh advfirewall firewall add rule name="LanDrop" dir=in action=allow program="C:\\LanDrop.exe" enable=yes profile=private,domain',
+      fix_command: 'netsh advfirewall firewall add rule name="mLANDrop" dir=in action=allow program="C:\\mLANDrop.exe" enable=yes profile=private,domain',
     }),
     pickFiles: vi.fn().mockResolvedValue([]),
     pickFolder: vi.fn().mockResolvedValue(null),
@@ -75,7 +75,7 @@ function createMockApi(overrides: Partial<LandropApi> = {}): LandropApi {
 
 afterEach(() => {
   cleanup();
-  delete window.landrop;
+  delete window.mlandrop;
   vi.restoreAllMocks();
 });
 
@@ -83,7 +83,7 @@ describe('HelpView — Hướng dẫn sử dụng chi tiết', () => {
   it('renders all 6 Vietnamese guide sections, filters by keyword and category, and copies firewall fix command', async () => {
     const user = userEvent.setup();
     const writeClipboardText = vi.fn().mockResolvedValue(undefined);
-    window.landrop = createMockApi({ writeClipboardText });
+    window.mlandrop = createMockApi({ writeClipboardText });
 
     render(
       <AppStoreProvider>
@@ -91,7 +91,7 @@ describe('HelpView — Hướng dẫn sử dụng chi tiết', () => {
       </AppStoreProvider>,
     );
 
-    expect(await screen.findByText('Hướng dẫn sử dụng LanDrop chi tiết')).toBeInTheDocument();
+    expect(await screen.findByText('Hướng dẫn sử dụng mLANDrop chi tiết')).toBeInTheDocument();
     expect(screen.getByText('Bắt đầu nhanh trong 3 bước')).toBeInTheDocument();
     expect(screen.getByText('Chia sẻ với điện thoại & PC chưa cài app (Web & Mã QR)')).toBeInTheDocument();
     expect(screen.getByText('Xử lý sự cố thường gặp (FAQ)')).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe('HelpView — Hướng dẫn sử dụng chi tiết', () => {
 
   it('opens HelpView from sidebar navigation and topbar quick-help button in AppShell', async () => {
     const user = userEvent.setup();
-    window.landrop = createMockApi();
+    window.mlandrop = createMockApi();
 
     render(
       <AppStoreProvider>

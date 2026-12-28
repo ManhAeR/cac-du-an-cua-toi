@@ -11,11 +11,11 @@ export const RECONNECT_WINDOW_MS = 30_000;
 export const TEXT_PREVIEW_LEN = 200;
 
 export const AUTH_HEADERS = {
-  DEVICE_ID: 'x-landrop-device-id',
-  PUBKEY: 'x-landrop-pubkey',
-  NONCE: 'x-landrop-nonce',
-  SIGNATURE: 'x-landrop-signature',
-  PIN_PROOF: 'x-landrop-pin-proof',
+  DEVICE_ID: 'x-mlandrop-device-id',
+  PUBKEY: 'x-mlandrop-pubkey',
+  NONCE: 'x-mlandrop-nonce',
+  SIGNATURE: 'x-mlandrop-signature',
+  PIN_PROOF: 'x-mlandrop-pin-proof',
 } as const;
 
 export type ReceiveMode =
@@ -58,11 +58,11 @@ export interface AuthChallengeResponse {
 }
 
 export type SignedAuthHeaders = {
-  'x-landrop-device-id': string;
-  'x-landrop-pubkey': string;
-  'x-landrop-nonce': string;
-  'x-landrop-signature': string;
-  'x-landrop-pin-proof'?: string;
+  'x-mlandrop-device-id': string;
+  'x-mlandrop-pubkey': string;
+  'x-mlandrop-nonce': string;
+  'x-mlandrop-signature': string;
+  'x-mlandrop-pin-proof'?: string;
 };
 
 export interface TextTransferRequest {

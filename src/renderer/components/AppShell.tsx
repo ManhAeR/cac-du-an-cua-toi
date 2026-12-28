@@ -14,7 +14,7 @@ import {
 
 type ThemeMode = 'light' | 'dark';
 
-const THEME_STORAGE_KEY = 'landrop-theme';
+const THEME_STORAGE_KEY = 'mlandrop-theme';
 
 function getInitialTheme(): ThemeMode {
   try {
@@ -99,7 +99,7 @@ export function AppShell({
             <BrandMarkIcon size={20} />
           </div>
           <div>
-            <h1 className="brand-title">LanDrop</h1>
+            <h1 className="brand-title">mLANDrop</h1>
             <span className="brand-subtitle">Truyền file &amp; văn bản nội bộ LAN</span>
           </div>
         </div>

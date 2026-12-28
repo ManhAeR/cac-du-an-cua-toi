@@ -54,7 +54,7 @@ const MAX_TEXT_BODY_BYTES = MAX_TEXT_BYTES + 64 * 1024;
 const MAX_PREPARE_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_CANCEL_BODY_BYTES = 16 * 1024;
 
-const SESSION_TOKEN_HEADER = 'x-landrop-session-token';
+const SESSION_TOKEN_HEADER = 'x-mlandrop-session-token';
 const CHUNK_SHA256_HEADER = 'x-chunk-sha256';
 const CHUNK_INDEX_RE = /^\d+$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
@@ -480,7 +480,7 @@ function summarizeFiles(savedPaths: string[]): string {
 }
 
 /**
- * TLS 1.3 HTTPS receiver server enforcing LanDrop's 4-step Ed25519 + PIN +
+ * TLS 1.3 HTTPS receiver server enforcing mLANDrop's 4-step Ed25519 + PIN +
  * user-approval authorization pipeline and chunked atomic file ingestion.
  */
 export class TransferServer extends EventEmitter {

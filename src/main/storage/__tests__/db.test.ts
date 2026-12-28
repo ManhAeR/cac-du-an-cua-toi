@@ -11,7 +11,7 @@ import {
 import { AppStore } from '../db';
 
 function makeTempDir(): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'landrop-db-test-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'mlandrop-db-test-'));
 }
 
 function makeTrustedPeer(overrides: Partial<TrustedPeer> = {}): TrustedPeer {
@@ -35,7 +35,7 @@ function makeHistoryEntry(overrides: Partial<HistoryEntry> = {}): HistoryEntry {
     peer_name: 'Alice Laptop',
     kind: 'files',
     summary: 'report.pdf',
-    saved_paths: ['C:\\Downloads\\LanDrop\\report.pdf'],
+    saved_paths: ['C:\\Downloads\\mLANDrop\\report.pdf'],
     total_size: 1024,
     status: 'completed',
     created_at: 1_700_000_000_000,
@@ -104,7 +104,7 @@ describe('AppStore', () => {
       expect(fs.existsSync(nestedDir)).toBe(true);
       expect(store.getSettings()).toEqual({
         displayName: os.hostname(),
-        downloadDir: path.join(os.homedir(), 'Downloads', 'LanDrop'),
+        downloadDir: path.join(os.homedir(), 'Downloads', 'mLANDrop'),
         receiveMode: 'ask_always',
         pinEnabled: false,
         autoCopyTrustedText: false,

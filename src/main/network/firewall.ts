@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import type { FirewallStatus } from '../../shared/protocol';
 
-const FIREWALL_RULE_NAME = 'LanDrop';
+const FIREWALL_RULE_NAME = 'mLANDrop';
 const DEFAULT_NETSH_TIMEOUT_MS = 4_000;
 
 export type CommandRunner = (
@@ -37,7 +37,7 @@ function defaultCommandRunner(
 
 /**
  * Builds the elevated netsh command a user can copy and run manually to allow
- * LanDrop on Private and Domain Windows networks only (never Public).
+ * mLANDrop on Private and Domain Windows networks only (never Public).
  */
 export function buildFirewallFixCommand(exePath: string): string {
   const sanitized = exePath.replace(/"/g, '');
@@ -87,7 +87,7 @@ export async function diagnoseFirewall(
     return {
       ok: false,
       bound_port: boundPort,
-      message: 'Máy chủ LanDrop không thể mở cổng TCP nội bộ.',
+      message: 'Máy chủ mLANDrop không thể mở cổng TCP nội bộ.',
       fix_command: fixCommand,
     };
   }
@@ -112,7 +112,7 @@ export async function diagnoseFirewall(
       ok: false,
       bound_port: boundPort,
       message:
-        'Chưa phát hiện luật cho phép LanDrop qua Windows Firewall trên mạng Private/Domain.',
+        'Chưa phát hiện luật cho phép mLANDrop qua Windows Firewall trên mạng Private/Domain.',
       fix_command: fixCommand,
     };
   } catch (err) {

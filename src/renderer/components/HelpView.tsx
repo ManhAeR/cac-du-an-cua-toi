@@ -45,7 +45,7 @@ export function HelpView() {
   const [category, setCategory] = useState<HelpCategoryId>('all');
 
   const hotkeyLabel = settings?.globalHotkey?.trim() || 'Đang tắt';
-  const downloadDir = settings?.downloadDir || 'Downloads\\LanDrop';
+  const downloadDir = settings?.downloadDir || 'Downloads\\mLANDrop';
 
   const topics: HelpTopic[] = useMemo(
     () => [
@@ -57,7 +57,7 @@ export function HelpView() {
         keywords: ['bat dau', 'ket noi', 'lan', 'ip', 'may tinh', 'quét', 'tu dong'],
         steps: [
           {
-            title: '1. Mở LanDrop trên cả hai máy tính cùng mạng LAN',
+            title: '1. Mở mLANDrop trên cả hai máy tính cùng mạng LAN',
             detail:
               'Hai PC kết nối chung bộ định tuyến (Ethernet hoặc Wi-Fi nội bộ). Danh sách thiết bị trực tuyến sẽ tự động xuất hiện sau 2–3 giây mà không cần cấu hình IP.',
           },
@@ -101,11 +101,11 @@ export function HelpView() {
           {
             title: 'Dán ảnh chụp màn hình trực tiếp (Ctrl+V)',
             detail:
-              'Chụp màn hình bằng Win+Shift+S, sau đó nhấn Ctrl+V trong ô văn bản hoặc bấm nút "Dán ảnh". LanDrop tự tạo ảnh PNG, hiển thị ảnh thu nhỏ xem trước và gửi đi ngay.',
+              'Chụp màn hình bằng Win+Shift+S, sau đó nhấn Ctrl+V trong ô văn bản hoặc bấm nút "Dán ảnh". mLANDrop tự tạo ảnh PNG, hiển thị ảnh thu nhỏ xem trước và gửi đi ngay.',
           },
           {
             title: 'Gửi nhanh từ Clipboard bằng phím tắt toàn cục',
-            detail: `Bấm phím tắt hiện tại (${hotkeyLabel}) ở bất kỳ ứng dụng nào để bật LanDrop và điền sẵn nội dung Clipboard. Văn bản dài quá 10 MB sẽ tự chuyển thành tệp .txt.`,
+            detail: `Bấm phím tắt hiện tại (${hotkeyLabel}) ở bất kỳ ứng dụng nào để bật mLANDrop và điền sẵn nội dung Clipboard. Văn bản dài quá 10 MB sẽ tự chuyển thành tệp .txt.`,
           },
           {
             title: 'Tạm dừng / Tiếp tục (Pause/Resume) & Giới hạn tốc độ',
@@ -115,10 +115,10 @@ export function HelpView() {
           {
             title: 'Gửi trực tiếp từ menu chuột phải Windows Explorer',
             detail:
-              'Bật mục "Thêm Gửi qua LanDrop vào menu chuột phải Explorer" trong Cài đặt (không cần quyền Admin). Sau đó chuột phải bất kỳ tệp hoặc thư mục nào ngoài màn hình để gửi nhanh.',
+              'Bật mục "Thêm Gửi qua mLANDrop vào menu chuột phải Explorer" trong Cài đặt (không cần quyền Admin). Sau đó chuột phải bất kỳ tệp hoặc thư mục nào ngoài màn hình để gửi nhanh.',
           },
         ],
-        tip: `Tệp nhận được lưu mặc định tại "${downloadDir}". Nếu trùng tên, LanDrop tự đổi thành "tên (1).ext" và không bao giờ ghi đè âm thầm.`,
+        tip: `Tệp nhận được lưu mặc định tại "${downloadDir}". Nếu trùng tên, mLANDrop tự đổi thành "tên (1).ext" và không bao giờ ghi đè âm thầm.`,
         actionTab: 'send',
         actionLabel: 'Thử gửi ngay',
       },
@@ -180,7 +180,7 @@ export function HelpView() {
           {
             title: 'Hiểu về cảnh báo đỏ "Khóa thiết bị thay đổi"',
             detail:
-              'Nếu một máy dùng cùng mã thiết bị với PC tin cậy nhưng khóa Ed25519 khác đi, LanDrop sẽ chặn cứng và hiện cảnh báo đỏ để ngăn giả mạo. Chỉ gỡ tin cậy và kết nối lại nếu bạn chắc chắn máy kia vừa cài lại hệ điều hành.',
+              'Nếu một máy dùng cùng mã thiết bị với PC tin cậy nhưng khóa Ed25519 khác đi, mLANDrop sẽ chặn cứng và hiện cảnh báo đỏ để ngăn giả mạo. Chỉ gỡ tin cậy và kết nối lại nếu bạn chắc chắn máy kia vừa cài lại hệ điều hành.',
           },
           {
             title: 'Bật mã PIN bảo vệ (scrypt + muối ngẫu nhiên)',
@@ -195,7 +195,7 @@ export function HelpView() {
         id: 'automation',
         badge: 'Tự động hóa',
         title: 'Đồng bộ Clipboard 2 chiều, Phân loại thư mục & Chạy nền',
-        summary: 'Thiết lập một lần để LanDrop phục vụ mượt mà suốt ngày làm việc.',
+        summary: 'Thiết lập một lần để mLANDrop phục vụ mượt mà suốt ngày làm việc.',
         keywords: [
           'clipboard',
           'dong bo',
@@ -211,7 +211,7 @@ export function HelpView() {
           {
             title: 'Đồng bộ Clipboard 2 chiều cho máy tin cậy',
             detail:
-              'Bật trong Cài đặt hoặc bật/tắt nhanh từ biểu tượng LanDrop dưới khay hệ thống (System Tray). Khi bạn sao chép văn bản ở máy A, các máy tin cậy trực tuyến sẽ tự nhận và chép sẵn vào Clipboard (tự chặn vòng lặp và tự bỏ qua khóa riêng tư / nội dung ẩn của trình quản lý mật khẩu).',
+              'Bật trong Cài đặt hoặc bật/tắt nhanh từ biểu tượng mLANDrop dưới khay hệ thống (System Tray). Khi bạn sao chép văn bản ở máy A, các máy tin cậy trực tuyến sẽ tự nhận và chép sẵn vào Clipboard (tự chặn vòng lặp và tự bỏ qua khóa riêng tư / nội dung ẩn của trình quản lý mật khẩu).',
           },
           {
             title: 'Tự động phân loại thư mục nhận & Âm báo',
@@ -221,7 +221,7 @@ export function HelpView() {
           {
             title: 'Chạy ẩn dưới System Tray & Khởi động cùng Windows',
             detail:
-              'Bật "Khởi động cùng Windows" để LanDrop tự mở ẩn dưới khay hệ thống khi bật máy. Với bản Portable, chỉ cần đặt tệp rỗng "portable.flag" cùng thư mục file .exe để lưu toàn bộ dữ liệu tại thư mục "data" cạnh file chạy.',
+              'Bật "Khởi động cùng Windows" để mLANDrop tự mở ẩn dưới khay hệ thống khi bật máy. Với bản Portable, chỉ cần đặt tệp rỗng "portable.flag" cùng thư mục file .exe để lưu toàn bộ dữ liệu tại thư mục "data" cạnh file chạy.',
           },
         ],
         actionTab: 'settings',
@@ -258,7 +258,7 @@ export function HelpView() {
           {
             title: 'Mất mạng giữa chừng khi đang gửi tệp lớn?',
             detail:
-              'LanDrop tự thử kết nối lại trong 30 giây đầu; nếu mạng vẫn đứt, phiên truyền sẽ nằm ở thanh dưới cùng trong 24 giờ. Khi có mạng lại, bấm "Tiếp tục" để nối từ khối 4 MB kế tiếp. Nếu tệp nguồn bị chỉnh sửa trước khi tiếp tục, app tự gửi lại từ đầu để bảo đảm toàn vẹn.',
+              'mLANDrop tự thử kết nối lại trong 30 giây đầu; nếu mạng vẫn đứt, phiên truyền sẽ nằm ở thanh dưới cùng trong 24 giờ. Khi có mạng lại, bấm "Tiếp tục" để nối từ khối 4 MB kế tiếp. Nếu tệp nguồn bị chỉnh sửa trước khi tiếp tục, app tự gửi lại từ đầu để bảo đảm toàn vẹn.',
           },
         ],
         actionTab: 'settings',
@@ -294,7 +294,7 @@ export function HelpView() {
       <section className="section-card">
         <div className="section-header">
           <div>
-            <h2 className="section-title">Hướng dẫn sử dụng LanDrop chi tiết</h2>
+            <h2 className="section-title">Hướng dẫn sử dụng mLANDrop chi tiết</h2>
             <p className="section-desc">
               Tra cứu nhanh cách kết nối LAN, gửi tệp lớn, chia sẻ Web &amp; QR, bảo mật PIN và xử lý
               sự cố

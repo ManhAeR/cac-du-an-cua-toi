@@ -26,7 +26,7 @@ export type TrustCheckResult =
     };
 
 /**
- * Atomic JSON-backed local store for LanDrop settings, trusted peers,
+ * Atomic JSON-backed local store for mLANDrop settings, trusted peers,
  * transfer history, and interrupted resume sessions.
  */
 export class AppStore {
@@ -36,7 +36,7 @@ export class AppStore {
   constructor(dataDir: string, defaultDownloadDir?: string) {
     this.dataDir = dataDir;
     this.defaultDownloadDir =
-      defaultDownloadDir ?? path.join(os.homedir(), 'Downloads', 'LanDrop');
+      defaultDownloadDir ?? path.join(os.homedir(), 'Downloads', 'mLANDrop');
     fs.mkdirSync(this.dataDir, { recursive: true });
   }
 

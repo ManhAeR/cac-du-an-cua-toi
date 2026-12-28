@@ -54,7 +54,7 @@ async function createFullStack(
   displayName: string,
   options: { receiveMode?: ReceiveMode; autoCopyTrustedText?: boolean } = {},
 ): Promise<FullStack> {
-  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'landrop-e2e-'));
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mlandrop-e2e-'));
   tempDirs.push(rootDir);
   const dataDir = path.join(rootDir, 'data');
   const downloadDir = path.join(rootDir, 'downloads');
@@ -97,7 +97,7 @@ async function createFullStack(
     discovery,
     server,
     client,
-    exePath: path.join(rootDir, 'LanDrop.exe'),
+    exePath: path.join(rootDir, 'mLANDrop.exe'),
     emitEvent: (channel, payload) => {
       emitted.push({ channel, payload });
       events.emit(channel, payload);
@@ -272,7 +272,7 @@ afterEach(async () => {
   }
 });
 
-describe('LanDrop E2E loopback & Windows packaging', () => {
+describe('mLANDrop E2E loopback & Windows packaging', () => {
   it(
     'completes untrusted Vietnamese UTF-8 text transfer with matching 6-digit code, trust, and clipboard copy',
     async () => {
@@ -281,7 +281,7 @@ describe('LanDrop E2E loopback & Windows packaging', () => {
         receiveMode: 'auto_accept_trusted',
       });
 
-      const message = 'Xin chào từ LanDrop! Báo cáo dự án năm 2026 — tiếng Việt có dấu.';
+      const message = 'Xin chào từ mLANDrop! Báo cáo dự án năm 2026 — tiếng Việt có dấu.';
       const { senderCode, receiverPrompt } = await establishTrustViaText(
         sender,
         receiver,
@@ -460,7 +460,7 @@ describe('LanDrop E2E loopback & Windows packaging', () => {
         ),
       ).toBe(true);
 
-      const tmpDir = path.join(receiver.downloadDir, '.landrop-tmp');
+      const tmpDir = path.join(receiver.downloadDir, '.mlandrop-tmp');
       expect(listAllFilesRecursive(tmpDir)).toHaveLength(0);
     },
     45_000,
@@ -479,9 +479,9 @@ describe('LanDrop E2E loopback & Windows packaging', () => {
     expect(nshContent).toContain('customInstall');
     expect(nshContent).toContain('customUnInstall');
     const deleteRuleCmd =
-      'netsh advfirewall firewall delete rule name="LanDrop" program="$INSTDIR\\LanDrop.exe"';
+      'netsh advfirewall firewall delete rule name="mLANDrop" program="$INSTDIR\\mLANDrop.exe"';
     const addRuleCmd =
-      'netsh advfirewall firewall add rule name="LanDrop" dir=in action=allow program="$INSTDIR\\LanDrop.exe" enable=yes profile=private,domain';
+      'netsh advfirewall firewall add rule name="mLANDrop" dir=in action=allow program="$INSTDIR\\mLANDrop.exe" enable=yes profile=private,domain';
     const installSection = nshContent.split('!macro customUnInstall')[0];
     expect(installSection.indexOf(deleteRuleCmd)).toBeGreaterThan(-1);
     expect(installSection.indexOf(addRuleCmd)).toBeGreaterThan(
@@ -491,8 +491,8 @@ describe('LanDrop E2E loopback & Windows packaging', () => {
     expect(nshContent.toLowerCase()).not.toContain('public');
 
     const builderConfig = fs.readFileSync(builderConfigPath, 'utf8');
-    expect(builderConfig).toContain('appId: dev.landrop.app');
-    expect(builderConfig).toContain('productName: LanDrop');
+    expect(builderConfig).toContain('appId: dev.mlandrop.app');
+    expect(builderConfig).toContain('productName: mLANDrop');
     expect(builderConfig).toContain('requestedExecutionLevel: asInvoker');
     expect(builderConfig).toContain('perMachine: true');
     expect(builderConfig).toContain('dist/**');
@@ -508,6 +508,6 @@ describe('LanDrop E2E loopback & Windows packaging', () => {
     expect(portableScript).toContain('npm.cmd run build:main');
     expect(portableScript).toContain('npx.cmd electron-builder --win portable --x64');
     expect(portableScript).toContain('portable.flag');
-    expect(portableScript).toContain('LanDrop-portable.zip');
+    expect(portableScript).toContain('mLANDrop-portable.zip');
   });
 });

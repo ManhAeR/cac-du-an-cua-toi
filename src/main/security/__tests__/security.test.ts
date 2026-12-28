@@ -39,19 +39,19 @@ afterEach(() => {
 
 describe('identity', () => {
   it('resolves portable data dir when portable.flag exists', () => {
-    const exeDir = makeTempDir('landrop-exe-portable-');
-    const appDataDir = makeTempDir('landrop-appdata-');
+    const exeDir = makeTempDir('mlandrop-exe-portable-');
+    const appDataDir = makeTempDir('mlandrop-appdata-');
     fs.writeFileSync(path.join(exeDir, 'portable.flag'), '');
 
     expect(resolveDataDir(exeDir, appDataDir)).toBe(path.join(exeDir, 'data'));
   });
 
   it('resolves standard app data dir when portable.flag is absent', () => {
-    const exeDir = makeTempDir('landrop-exe-std-');
-    const appDataDir = makeTempDir('landrop-appdata-');
+    const exeDir = makeTempDir('mlandrop-exe-std-');
+    const appDataDir = makeTempDir('mlandrop-appdata-');
 
     expect(resolveDataDir(exeDir, appDataDir)).toBe(
-      path.join(appDataDir, 'LanDrop'),
+      path.join(appDataDir, 'mLANDrop'),
     );
   });
 
@@ -59,7 +59,7 @@ describe('identity', () => {
     'creates, persists atomically, and reloads identical device identity',
     { timeout: 20_000 },
     async () => {
-      const dataDir = path.join(makeTempDir('landrop-id-'), 'nested');
+      const dataDir = path.join(makeTempDir('mlandrop-id-'), 'nested');
 
       const first = await loadOrCreateIdentity(dataDir);
       const files = fs.readdirSync(dataDir);
@@ -95,7 +95,7 @@ describe('auth', () => {
     'verifies valid Ed25519 signatures and rejects spoofed deviceId, tampered payload, and malformed input',
     { timeout: 20_000 },
     async () => {
-      const identity = await loadOrCreateIdentity(makeTempDir('landrop-sig-'));
+      const identity = await loadOrCreateIdentity(makeTempDir('mlandrop-sig-'));
       const payload = buildSigningPayload(
         'nonce-123',
         identity.tlsCertFingerprint,
@@ -205,7 +205,7 @@ describe('auth', () => {
     const pin = '482910';
     const secret = derivePinSecret(pin);
     expect(secret).toBe(
-      crypto.createHash('sha256').update(`landrop-pin-v1:${pin}`).digest('hex'),
+      crypto.createHash('sha256').update(`mlandrop-pin-v1:${pin}`).digest('hex'),
     );
 
     const nonce = 'nonce-xyz';
@@ -229,7 +229,7 @@ describe('tls', () => {
     'builds TLS 1.3 options without mTLS and extracts matching peer cert fingerprint over loopback',
     { timeout: 20_000 },
     async () => {
-      const identity = await loadOrCreateIdentity(makeTempDir('landrop-tls-'));
+      const identity = await loadOrCreateIdentity(makeTempDir('mlandrop-tls-'));
       const options = buildTlsServerOptions(identity);
 
       expect(options.minVersion).toBe('TLSv1.3');

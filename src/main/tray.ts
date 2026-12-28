@@ -57,11 +57,11 @@ function loadTrayIcon(iconPath?: string): NativeImage {
 
 /**
  * Creates the Windows System Tray menu, configurable global clipboard hotkey,
- * and native toast notifications for LanDrop.
+ * and native toast notifications for mLANDrop.
  */
 export function createTrayManager(options: TrayManagerOptions): TrayManager {
   const tray = new Tray(loadTrayIcon(options.iconPath));
-  tray.setToolTip('LanDrop');
+  tray.setToolTip('mLANDrop');
   tray.on('click', () => options.showWindow());
   tray.on('double-click', () => options.showWindow());
 
@@ -146,7 +146,7 @@ export function createTrayManager(options: TrayManagerOptions): TrayManager {
       prompt.kind === 'text'
         ? `Văn bản từ ${prompt.sender.display_name}: ${prompt.text_preview ?? ''}`
         : `${prompt.files.length} tệp từ ${prompt.sender.display_name}`;
-    showToast('LanDrop — Yêu cầu nhận mới', body);
+    showToast('mLANDrop — Yêu cầu nhận mới', body);
   };
 
   const showCompletedNotification = (
@@ -162,7 +162,7 @@ export function createTrayManager(options: TrayManagerOptions): TrayManager {
           ? `Đã nhận văn bản từ ${senderName} (đã sao chép Clipboard)`
           : `Đã nhận văn bản từ ${senderName}`
         : `Đã nhận ${event.savedPaths?.length ?? 0} tệp từ ${senderName}`;
-    showToast('LanDrop — Nhận hoàn tất', body);
+    showToast('mLANDrop — Nhận hoàn tất', body);
   };
 
   const dispose = (): void => {

@@ -53,7 +53,7 @@ describe('v1.1 & v2.0 backend features', () => {
   });
 
   it('renames trusted peers, clears/deletes history, and persists new v1.1/v2 settings', () => {
-    const dir = makeTempDir('landrop-v2-db-');
+    const dir = makeTempDir('mlandrop-v2-db-');
     const store = new AppStore(dir);
     store.trustPeer({
       device_id: 'dev-1',
@@ -120,12 +120,12 @@ describe('v1.1 & v2.0 backend features', () => {
   });
 
   it('extracts launch file paths cleanly and writes per-user HKCU Explorer context menu keys', async () => {
-    const dir = makeTempDir('landrop-ctx-');
+    const dir = makeTempDir('mlandrop-ctx-');
     const fileA = path.join(dir, 'doc.pdf');
     fs.writeFileSync(fileA, 'hello');
 
     const extracted = extractLaunchFilePaths([
-      'C:\\Apps\\LanDrop.exe',
+      'C:\\Apps\\mLANDrop.exe',
       '--hidden',
       '.',
       'C:\\repo\\dist-main\\main\\index.js',
@@ -141,12 +141,12 @@ describe('v1.1 & v2.0 backend features', () => {
       return { code: 0, stdout: '' };
     });
 
-    expect(await setExplorerContextMenu(true, 'C:\\Apps\\LanDrop.exe', runner)).toBe(true);
+    expect(await setExplorerContextMenu(true, 'C:\\Apps\\mLANDrop.exe', runner)).toBe(true);
     expect(calls.every((args) => args[1].startsWith('HKCU\\Software\\Classes\\'))).toBe(true);
-    expect(calls.some((args) => args.includes('Gửi qua LanDrop'))).toBe(true);
+    expect(calls.some((args) => args.includes('Gửi qua mLANDrop'))).toBe(true);
 
     calls.length = 0;
-    expect(await setExplorerContextMenu(false, 'C:\\Apps\\LanDrop.exe', runner)).toBe(true);
+    expect(await setExplorerContextMenu(false, 'C:\\Apps\\mLANDrop.exe', runner)).toBe(true);
     expect(calls.every((args) => args[0] === 'delete')).toBe(true);
   });
 
@@ -210,7 +210,7 @@ describe('v1.1 & v2.0 backend features', () => {
   });
 
   it('hosts Quick Web Drop with PIN protection, text/file upload and shared file download', async () => {
-    const dir = makeTempDir('landrop-webdrop-');
+    const dir = makeTempDir('mlandrop-webdrop-');
     const store = new AppStore(dir, path.join(dir, 'downloads'));
     const sharedFile = path.join(dir, 'share.txt');
     fs.writeFileSync(sharedFile, 'Noi dung chia se tu PC');
@@ -238,7 +238,7 @@ describe('v1.1 & v2.0 backend features', () => {
       // HTML page loads without PIN
       const htmlRes = await req(status.url!, { method: 'GET' });
       expect(htmlRes.status).toBe(200);
-      expect(htmlRes.body.toString('utf8')).toContain('LanDrop Web');
+      expect(htmlRes.body.toString('utf8')).toContain('mLANDrop Web');
 
       // Wrong PIN rejected (including multi-byte UTF-8 without crashing with 500)
       const badRes = await req(`${status.url!}/files`, {
@@ -289,8 +289,8 @@ describe('v1.1 & v2.0 backend features', () => {
   });
 
   it('organizes received files by sender, emits rich server progress, supports pause/resume, and stages clipboard images', async () => {
-    const dirRx = makeTempDir('landrop-v2-rx-');
-    const dirTx = makeTempDir('landrop-v2-tx-');
+    const dirRx = makeTempDir('mlandrop-v2-rx-');
+    const dirTx = makeTempDir('mlandrop-v2-tx-');
     const idRx = await loadOrCreateIdentity(dirRx);
     const idTx = await loadOrCreateIdentity(dirTx);
     const storeRx = new AppStore(dirRx, path.join(dirRx, 'downloads'));
@@ -333,7 +333,7 @@ describe('v1.1 & v2.0 backend features', () => {
         discovery: disc,
         server,
         client,
-        exePath: 'C:\\LanDrop.exe',
+        exePath: 'C:\\mLANDrop.exe',
         emitEvent: () => {},
         readClipboardImagePng: () => fakePng,
       });

@@ -1,4 +1,5 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { APP_COPYRIGHT, APP_VERSION, formatAppVersion } from '../../shared/appMeta';
 import type { UpdateSettingsInput } from '../../shared/ipc-api';
 import type {
   AccentTheme,
@@ -69,7 +70,7 @@ export function SettingsView() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `mlandrop-config-v${(localInfo?.app_version ?? '2.5.0').split('.').slice(0, 2).join('.')}.json`;
+      a.download = `mlandrop-config-${formatAppVersion(localInfo?.app_version)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('success', 'Đã xuất cấu hình JSON (không bao gồm khóa riêng tư và mã PIN).');
@@ -182,12 +183,13 @@ export function SettingsView() {
         <div className="version-info-card">
           <div>
             <strong>
-              mLANDrop v{(localInfo?.app_version ?? '2.5.0').split('.').slice(0, 2).join('.')}
+              mLANDrop {formatAppVersion(localInfo?.app_version)}
             </strong>{' '}
-            <span className="muted-cell">({localInfo?.app_version ?? '2.5.0'})</span>
+            <span className="muted-cell">· {APP_COPYRIGHT}</span>
             <div className="toggle-sub">
               Mã hóa TLS 1.3 · Định danh Ed25519
               {localInfo ? ` · Khóa công khai: ${localInfo.pubkey_short}` : ''}
+              {` · Bản dựng ${localInfo?.app_version ?? APP_VERSION}`}
             </div>
           </div>
           <div className="button-row">

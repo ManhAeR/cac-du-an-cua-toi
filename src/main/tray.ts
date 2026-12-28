@@ -7,6 +7,7 @@ import {
   nativeImage,
   type NativeImage,
 } from 'electron';
+import { APP_NAME, formatAppVersion } from '../shared/appMeta';
 import type {
   AppSettings,
   IncomingPrompt,
@@ -63,8 +64,7 @@ function loadTrayIcon(iconPath?: string): NativeImage {
  */
 export function createTrayManager(options: TrayManagerOptions): TrayManager {
   const tray = new Tray(loadTrayIcon(options.iconPath));
-  const versionShort = (options.appVersion ?? '2.5.0').split('.').slice(0, 2).join('.');
-  tray.setToolTip(`mLANDrop v${versionShort}`);
+  tray.setToolTip(`${APP_NAME} ${formatAppVersion(options.appVersion)}`);
   tray.on('click', () => options.showWindow());
   tray.on('double-click', () => options.showWindow());
 

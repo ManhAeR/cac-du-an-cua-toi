@@ -2556,3 +2556,19 @@ code,
   border: 1px solid var(--accent-border);
   margin-bottom: 14px;
 }
+
+/* Copyright Labels */
+.sidebar-copyright {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 2px 4px 0;
+  line-height: 1.35;
+}
+
+.help-copyright-footer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 0 8px;
+}

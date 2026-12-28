@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BrowserWindow, app, clipboard, ipcMain, shell } from 'electron';
+import { APP_NAME, APP_VERSION, formatAppVersion } from '../shared/appMeta';
 import { PROTOCOL_VERSION, type IncomingPrompt } from '../shared/protocol';
 import {
   IPC_EVENTS,
@@ -144,7 +145,7 @@ function createMainWindow(): BrowserWindow {
     minHeight: 560,
     titleBarStyle: 'hidden',
     backgroundColor: '#0F172A',
-    title: 'mLANDrop v2.5 — Chuyển văn bản & tệp mạng LAN',
+    title: `${APP_NAME} ${formatAppVersion(app.getVersion() || APP_VERSION)} — Chuyển văn bản & tệp mạng LAN`,
     icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
     show: false,
     webPreferences: {
@@ -291,7 +292,7 @@ async function bootstrap(): Promise<void> {
   let currentAutoStart = Boolean(initialSettings.autoStart);
   let currentContextMenu = Boolean(initialSettings.explorerContextMenu);
 
-  const appVersion = app.getVersion() || '2.5.0';
+  const appVersion = app.getVersion() || APP_VERSION;
 
   controller = new AppController({
     identity,

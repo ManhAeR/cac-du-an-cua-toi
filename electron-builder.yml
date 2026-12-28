@@ -1,5 +1,6 @@
 appId: dev.mlandrop.app
 productName: mLANDrop
+copyright: "© 2026 mLANDrop — Phần mềm nội bộ LAN"
 directories:
   output: release
   buildResources: build

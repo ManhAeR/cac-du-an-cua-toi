@@ -1,0 +1,32 @@
+#!/bin/sh
+# Auto-increment patch version on every normal commit (2.5.0 -> 2.5.1 -> 2.5.2)
+# Set MLANDROP_SKIP_BUMP=1 to bypass for a specific commit.
+
+if [ "$MLANDROP_SKIP_BUMP" = "1" ]; then
+  exit 0
+fi
+
+GIT_DIR=$(git rev-parse --git-dir 2>/dev/null)
+if [ -f "$GIT_DIR/MERGE_HEAD" ] || [ -d "$GIT_DIR/rebase-merge" ] || [ -d "$GIT_DIR/rebase-apply" ]; then
+  exit 0
+fi
+
+# Skip if there are no staged changes at all
+if git diff --cached --quiet; then
+  exit 0
+fi
+
+# Skip if package.json version was already manually changed in this staged commit
+if git diff --cached -U0 -- package.json | grep -q '^[+-][[:space:]]*"version"'; then
+  exit 0
+fi
+
+NEXT_VER=$(node scripts/bump-version.mjs)
+if [ $? -ne 0 ] || [ -z "$NEXT_VER" ]; then
+  echo "[mLANDrop] Auto version bump failed." >&2
+  exit 1
+fi
+
+git add package.json package-lock.json src/shared/appMeta.ts
+echo "[mLANDrop] Auto-bumped version to v$NEXT_VER"
+exit 0

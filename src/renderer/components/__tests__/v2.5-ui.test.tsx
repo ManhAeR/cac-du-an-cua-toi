@@ -101,7 +101,8 @@ describe('mLANDrop v2.5 Studio UI & features', () => {
       </AppStoreProvider>,
     );
 
-    expect(await screen.findByText('v2.5')).toBeInTheDocument();
+    expect(await screen.findByText('v2.5.0')).toBeInTheDocument();
+    expect(await screen.findByText('© 2026 mLANDrop — Phần mềm nội bộ LAN')).toBeInTheDocument();
     expect(await screen.findByText('3 lượt')).toBeInTheDocument();
 
     // Open Command Palette via Ctrl+K

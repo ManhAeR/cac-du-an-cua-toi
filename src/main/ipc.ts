@@ -4,6 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import type Electron from 'electron';
 import {
+  APP_VERSION,
+} from '../shared/appMeta';
+import {
   PROTOCOL_VERSION,
   type AppSettings,
   type ExportedConfigBundle,
@@ -201,7 +204,7 @@ export class AppController {
     this.firewallRunner = deps.firewallRunner;
     this.webDrop = deps.webDrop ?? new WebDropServer(deps.store);
     this.clipboardSync = deps.clipboardSync;
-    this.appVersion = deps.appVersion ?? '2.5.0';
+    this.appVersion = deps.appVersion ?? APP_VERSION;
 
     this.attachListeners();
   }

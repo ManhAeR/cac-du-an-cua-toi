@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { APP_COPYRIGHT, APP_VERSION, formatAppVersion } from '../../shared/appMeta';
 import type { AccentTheme, ReceiveMode, ThemePreference } from '../../shared/protocol';
 import { formatBytes, getDroppedFilePaths } from '../lib/ipc';
 import { type NavTab, useAppStore } from '../store/appStore';
@@ -86,10 +87,8 @@ const RECEIVE_MODE_OPTIONS: Array<{ value: ReceiveMode; label: string }> = [
   { value: 'disabled', label: 'Tắt nhận' },
 ];
 
-function formatShortVersion(version?: string): string {
-  if (!version) return 'v2.5';
-  const parts = version.replace(/^v/i, '').split('.');
-  return `v${parts.slice(0, 2).join('.')}`;
+function formatDisplayVersion(version?: string): string {
+  return formatAppVersion(version ?? APP_VERSION);
 }
 
 export function AppShell({
@@ -178,7 +177,7 @@ export function AppShell({
 
   const currentMode: ReceiveMode = settings?.receiveMode ?? localInfo?.receive_mode ?? 'ask_always';
   const isDisabled = currentMode === 'disabled';
-  const versionBadge = formatShortVersion(localInfo?.app_version);
+  const versionBadge = formatDisplayVersion(localInfo?.app_version);
 
   const handleModeChange = async (mode: ReceiveMode) => {
     try {
@@ -249,7 +248,7 @@ export function AppShell({
           </div>
           <div className="brand-title-row">
             <h1 className="brand-title">mLANDrop</h1>
-            <span className="version-badge" title={`Phiên bản ${localInfo?.app_version ?? '2.5.0'}`}>
+            <span className="version-badge" title={`Phiên bản ${localInfo?.app_version ?? APP_VERSION}`}>
               {versionBadge}
             </span>
           </div>
@@ -444,6 +443,9 @@ export function AppShell({
                 ))}
               </div>
             </section>
+            <div className="sidebar-copyright" title={APP_COPYRIGHT}>
+              {APP_COPYRIGHT}
+            </div>
           </div>
         </aside>
 

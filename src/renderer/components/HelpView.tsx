@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { APP_COPYRIGHT, formatAppVersion } from '../../shared/appMeta';
 import { type NavTab, useAppStore } from '../store/appStore';
 
 type HelpCategoryId =
@@ -307,7 +308,7 @@ export function HelpView() {
             <div className="brand-title-row">
               <h2 className="section-title">Hướng dẫn sử dụng mLANDrop chi tiết</h2>
               <span className="version-badge">
-                v{(localInfo?.app_version ?? '2.5.0').split('.').slice(0, 2).join('.')}
+                {formatAppVersion(localInfo?.app_version)}
               </span>
             </div>
             <p className="section-desc">
@@ -425,6 +426,8 @@ export function HelpView() {
           ))}
         </div>
       )}
+
+      <div className="help-copyright-footer">{APP_COPYRIGHT}</div>
     </div>
   );
 }

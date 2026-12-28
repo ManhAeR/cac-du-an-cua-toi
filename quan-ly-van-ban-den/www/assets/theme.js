@@ -66,19 +66,20 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
   ];
   // Số phiên bản: khung ngoài hỏi máy chủ rồi ghi nhớ trên máy (khung/index.html); trang Công cụ hỗ trợ không gọi máy chủ nên dùng số đã nhớ
   let pbNho = ''; try { pbNho = localStorage.getItem('vbd_phien_ban') || ''; } catch (e) {}
-  const BAN_QUYEN = `<span class="footer-copy">QLVB<span data-phien-ban>${/^[\d.]+$/.test(pbNho) ? ' v' + pbNho : ''}</span> &middot; &copy; 2026 MạnhNT<span class="bq-dai"> &middot; Bản quyền thuộc tác giả</span></span>`;
-  const FOOTER = `
+  // Nhóm trái chân trang: nút Mời cà phê (moi = các thuộc tính của liên kết; trống = không có nút) rồi dòng tên, phiên bản, bản quyền
+  const chanTrai = moi => `<div class="footer-trai">${moi && `<a class="footer-cf" ${moi}>${iconHtml('coffee', 'currentColor')}Mời cà phê</a>`}`
+    + `<span class="footer-copy">Quản lý văn bản<span data-phien-ban>${/^[\d.]+$/.test(pbNho) ? ` v<b>${pbNho}</b>` : ''}</span> &middot; &copy; 2026 <b>MạnhNT</b>.</span></div>`;
+  const FOOTER = () => `
     <div class="footer-inner">
-      ${BAN_QUYEN}
+      ${chanTrai('href="/moi-ca-phe/"')}
       <div class="footer-clock">
         <div class="clock-now" data-clock>Bây giờ là: …</div>
-        <div class="clock-note">(Lưu ý: Thời gian hiển thị trên phần mềm được điều chỉnh tự động theo cài đặt trên thiết bị của bạn)</div>
       </div>
       <div class="footer-links">
         <a href="/gioi-thieu/"><img class="ico" src="/assets/icons/info-circle.svg" alt="">Giới thiệu</a>
         <a href="/lien-he/"><img class="ico" src="/assets/icons/phone-call.svg" alt="">Liên hệ</a>
         <button type="button" data-theme-open><img class="ico" src="/assets/icons/palette.svg" alt="">Giao diện</button>
-        <a href="/moi-ca-phe/"><img class="ico" src="/assets/icons/coffee.svg" alt="">Mời cà phê</a>
+        <button type="button" id="btnLenDau"><img class="ico" src="/assets/icons/chevron-up.svg" alt="">Lên đầu trang</button>
       </div>
     </div>`;
 
@@ -87,9 +88,8 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     const m = CONG_CU.find(m => m[0] === location.pathname.split('/')[2]), [, ten, bieuTuong, mau] = m || ['', 'Mời cà phê', 'coffee'];
     document.body.insertAdjacentHTML('afterbegin', `<header class="site-header" id="top"><h1 class="brand"><span class="cc-ten">${iconHtml(bieuTuong, mau)}${ten}</span></h1>`
       + (m ? `<span class="cc-nhac">${iconHtml('shield-check')}Tệp không rời khỏi máy này</span>` : '') + '</header>');
-    document.body.insertAdjacentHTML('beforeend', `<footer id="siteFooter" class="site-footer"><div class="footer-inner cc-chan">${BAN_QUYEN}<div class="footer-links">`
+    document.body.insertAdjacentHTML('beforeend', `<footer id="siteFooter" class="site-footer"><div class="footer-inner cc-chan">${chanTrai(m ? 'href="/moi-ca-phe/?cong-cu" target="_blank" rel="noopener"' : '')}<div class="footer-links">`
       + `<a href="https://manh.info.vn" target="_blank" rel="noopener">${iconHtml('app-window')}manh.info.vn</a>`
-      + (m ? `<a href="/moi-ca-phe/?cong-cu" target="_blank" rel="noopener">${iconHtml('coffee')}Mời cà phê</a>` : '')
       + `<a href="#top">${iconHtml('chevron-up')}Lên đầu trang</a></div></div></footer>`);
     measureFooter();
   }
@@ -525,7 +525,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
       n.innerHTML = NAV.map(([h, t, ic]) => `<a href="${h}" title="${t}"${h === act ? ' class="active" aria-current="page"' : ''}>${ic ? iconHtml(ic) : ''}${t}</a>`).join('');
     });
     const f = document.getElementById('siteFooter');
-    if (f) { f.classList.add('site-footer'); f.innerHTML = FOOTER; tick(); setInterval(tick, 1000); }
+    if (f) { f.classList.add('site-footer'); f.innerHTML = FOOTER(); tick(); setInterval(tick, 1000); }
     buildDialog();
     measureFooter();
     window.addEventListener('resize', measureFooter);

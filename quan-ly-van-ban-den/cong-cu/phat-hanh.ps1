@@ -62,4 +62,6 @@ gh release upload qlvb-moi-nhat "$ra\phien-ban.json" --clobber; if ($LASTEXITCOD
 $url = 'https://github.com/ManhAeR/cac-du-an-cua-toi/releases/download/qlvb-moi-nhat/quan-ly-van-ban-den-moi-nhat.zip'
 $tai = "$ra\tai-thu.zip"; curl.exe -sfL -m 120 -o $tai $url
 if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $tai).Hash -ne (Get-FileHash -LiteralPath $zip).Hash) { Write-Host "CHÚ Ý: $url chưa tải về đúng bản này" -ForegroundColor Yellow }
+# máy chủ chạy từ chính thư mục này: trang Giới thiệu đọc được lần cập nhật gần nhất, máy trạm lấy được exe mới
+Copy-Item -LiteralPath "$ra\phien-ban.json" $goc
 Write-Host "`nĐã phát hành $pb." -ForegroundColor Green

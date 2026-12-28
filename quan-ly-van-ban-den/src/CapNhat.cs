@@ -187,7 +187,7 @@ static class CapNhat
     }
 
     // Trang Giới thiệu (ai cũng xem được): phiên bản đang chạy, ngày và nội dung lần cập nhật gần nhất. Giải nén cài mới: ngày phát hành;
-    // không cài từ gói phát hành (chạy từ thư mục mã nguồn): không có ngày, ghi chú
+    // không cài từ gói phát hành (tự dựng exe): không có ngày, ghi chú
     public static Dictionary<string, object> GanNhat()
     {
         string tt = ThongTinChoTram();

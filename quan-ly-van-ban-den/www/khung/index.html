@@ -104,6 +104,15 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     diToi(a.pathname + a.search);
   });
 
+  // Nút Lên đầu trang (chân trang): cuộn trang trong khung giữa; đang mở hộp thoại thì cuộn hộp thoại đó.
+  // Chân trang dựng ở DOMContentLoaded nên bắt ở document
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#btnLenDau')) return;
+    const d = fr.contentDocument, mo = d.querySelector('dialog[open]');
+    (mo ? d.querySelectorAll('dialog[open] .dlg-b') : [d.scrollingElement]).forEach(o =>
+      o.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }));
+  });
+
   // Menu Khác: dựng theo tài khoản đang đăng nhập
   // Mỗi nhóm một hàng: cột trái tên nhóm (nhãn, không bấm được), cột phải các mục; nhóm không còn mục nào (theo vai trò) thì bỏ
   function nhomMenu(ds) {
@@ -117,7 +126,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
     try {
       const me = await (await fetch('/api/me')).json(); user = me.user || null;
       if (me.phienBan) {
-        document.querySelector('[data-phien-ban]').textContent = ' v' + me.phienBan;
+        const o = document.querySelector('[data-phien-ban]'); o.innerHTML = ' v<b></b>'; o.lastChild.textContent = me.phienBan;
         try { localStorage.setItem('vbd_phien_ban', me.phienBan); } catch (e) {}   // cho chân trang của trang Công cụ hỗ trợ
       }
     } catch (e) { user = null; }

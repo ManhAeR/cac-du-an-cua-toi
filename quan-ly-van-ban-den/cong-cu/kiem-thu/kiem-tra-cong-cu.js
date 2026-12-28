@@ -239,11 +239,11 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
       try {
         goiApi.length = 0; await mo(t);
         const k = await js(`({ten:document.title,dau:document.querySelector('.cc-ten').textContent,bt:document.querySelector('.cc-ten .ico').outerHTML.match(/icons.([a-z-]+).svg/)[1],chan:document.querySelector('#siteFooter').innerText.replace(/\\s+/g,' ').trim(),lk:[...document.links].every(a=>/^https:\\/\\/manh\\.info\\.vn\\/$|\\/moi-ca-phe\\/\\?cong-cu$|#top$/.test(a.href)),bento:document.documentElement.hasAttribute('data-bento'),anh:[...document.images].every(a=>a.naturalWidth)})`);
-        kt('đầu trang, chân trang rút gọn, kiểu Bento', k.ten === ten + ' – Công cụ hỗ trợ' && k.dau === ten && k.bt === bt && k.lk && k.bento && k.anh && k.chan === 'QLVB' + (pbDaNho ? ' v9.8.7' : '') + ' · © 2026 MạnhNT · Bản quyền thuộc tác giả manh.info.vn Mời cà phê Lên đầu trang', k);
+        kt('đầu trang, chân trang rút gọn, kiểu Bento', k.ten === ten + ' – Công cụ hỗ trợ' && k.dau === ten && k.bt === bt && k.lk && k.bento && k.anh && k.chan === 'Mời cà phê Quản lý văn bản' + (pbDaNho ? ' v9.8.7' : '') + ' · © 2026 MạnhNT. manh.info.vn Lên đầu trang', k);
         await js("localStorage.setItem('vbd_phien_ban','9.8.7')"); pbDaNho = true;   // trang đầu chưa có số phiên bản đã nhớ, các trang sau có
         await MUC[t]();
         kt('không có lỗi trong trang', !loiTrang.length, loiTrang); kt('không gọi máy chủ phần mềm, không ra ngoài', !goiApi.length && !ngoai.length, [goiApi, ngoai]);
-        await g('Emulation.setDeviceMetricsOverride', { width: 420, height: 800, deviceScaleFactor: 1, mobile: false }); const h = await js('[document.documentElement.scrollWidth, innerWidth]'), bq = await js("document.querySelector('.footer-copy').innerText"); await g('Emulation.clearDeviceMetricsOverride'); kt('cửa sổ hẹp không tràn ngang, dòng bản quyền rút gọn', h[0] <= h[1] && /^QLVB( v9\.8\.7)? · © 2026 MạnhNT$/.test(bq), [h, bq]);
+        await g('Emulation.setDeviceMetricsOverride', { width: 420, height: 800, deviceScaleFactor: 1, mobile: false }); const h = await js('[document.documentElement.scrollWidth, innerWidth]'), bq = await js("document.querySelector('.footer-copy').innerText"); await g('Emulation.clearDeviceMetricsOverride'); kt('cửa sổ hẹp không tràn ngang, dòng bản quyền còn đủ', h[0] <= h[1] && /^Quản lý văn bản( v9\.8\.7)? · © 2026 MạnhNT\.$/.test(bq), [h, bq]);
         if (process.env.QLVB_ANH) fs.writeFileSync(path.join(process.env.QLVB_ANH, t + '.png'), Buffer.from((await g('Page.captureScreenshot')).result.data, 'base64'));
       } catch (e) { kt(e.message.slice(0, 500), false, loiTrang); }
       fs.readdirSync(RA).forEach(x => fs.rmSync(path.join(RA, x), { force: true }));
@@ -256,8 +256,13 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
       const bam = async s => { const [x, y] = await giua(s); await chuot(x, y); await g('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 }); await g('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }); };
       const vao = async () => { await g('Page.navigate', { url: GOC + '/khung/?p=/gioi-thieu/' }); await den('document.readyState==="complete" && !!document.querySelector("#khungMenu > *")'); await ngu(300); };
       try {
-        await js('sessionStorage.setItem("vbd_hieu_ung","bat")');   // máy đang bận: phần mềm báo 'máy yếu', hộp báo che mất menu
+        await js('localStorage.setItem("vbd_phien_ban","9.8.7"); sessionStorage.setItem("vbd_hieu_ung","bat")');   // máy đang bận: phần mềm báo 'máy yếu', hộp báo che mất menu
         await vao(); kt('chưa đăng nhập: không có nút', !(await js('!!document.getElementById("btnCongCu")')));
+        const chan = await js('({chu:siteFooter.innerText.replace(/\\s+/g," ").replace(/Hôm nay .*GMT\\+7\\)/,"<giờ>").trim(),dam:[...document.querySelectorAll(".footer-copy b")].map(b=>b.textContent).join("|")})');
+        kt('chân trang: Mời cà phê đứng trước, số phiên bản và tên in đậm, không còn dòng lưu ý giờ', chan.chu === 'Mời cà phê Quản lý văn bản v9.8.7 · © 2026 MạnhNT. <giờ> Giới thiệu Liên hệ Giao diện Lên đầu trang' && chan.dam === '9.8.7|MạnhNT', chan);
+        await js('var w=khung.contentWindow,tr=w.document.scrollingElement,cuon=async(e,y)=>{e.scrollTo({top:y,behavior:"instant"});return e.scrollTop},veDau=async e=>{for(let i=0;i<40&&e.scrollTop;i++)await new Promise(r=>setTimeout(r,50));return e.scrollTop};0');
+        const c1 = await js('(async()=>{const a=await cuon(tr,600);btnLenDau.click();return [a,await veDau(tr)]})()'); kt('Lên đầu trang: cuộn trang đang mở trong khung', c1[0] > 300 && c1[1] === 0, c1);
+        const c2 = await js('(async()=>{const n=w.document.createElement("dialog");n.innerHTML="<div class=dlg-b style=height:200px><p style=height:3000px>x</p></div>";w.document.body.append(n);n.showModal();const b=n.firstChild,a=await cuon(b,500);await cuon(tr,600);btnLenDau.click();const s=await veDau(b);const t=tr.scrollTop;n.remove();return [a,s,t]})()'); kt('đang mở hộp thoại: cuộn hộp thoại, trang phía sau giữ nguyên chỗ', c2[0] > 300 && c2[1] === 0 && c2[2] > 300, c2);
         nguoi = { username: 'thu', name: 'Thử', role: 'canbo' }; await vao();
         kt('có nút Công cụ hỗ trợ, danh sách đang đóng', await js('btnCongCu.textContent.trim()==="Công cụ hỗ trợ" && congCuList.hidden'));
         const cum = () => js('[...document.querySelectorAll(".site-nav > *")].map(e=>(e.querySelector("a")||e).textContent.trim()).join("|")'); kt('nút nằm cạnh Giới thiệu, chỉ có một', await cum() === 'Trang chính|Giới thiệu|Công cụ hỗ trợ|Liên hệ', await cum());

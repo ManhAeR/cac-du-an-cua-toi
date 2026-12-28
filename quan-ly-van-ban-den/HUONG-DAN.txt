@@ -23,8 +23,9 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      (có internet) rồi chép sang bằng USB và làm theo hướng dẫn.
    - Phiên bản thành phần đang dùng: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký
      (dòng "Thành phần").
-   - Phiên bản phần mềm: xem ở đầu trang Giới thiệu (kèm ngày và nội dung lần cập nhật gần nhất), tiêu đề cửa sổ
-     (khi đã đăng nhập) hoặc góc trái chân trang (dòng "QLVB v<số>"), cũng ở cửa sổ trên (dòng "Phiên bản phần mềm"), hoặc chuột phải tệp exe > Properties > Details.
+   - Phiên bản phần mềm: xem ở đầu trang Giới thiệu (kèm ngày và nội dung lần cập nhật gần nhất), chân trang (dòng
+     "Quản lý văn bản v<số>") hoặc tiêu đề cửa sổ (khi đã đăng nhập). Trên máy chủ còn xem được ở "Thông tin máy chủ và
+     nhật ký" (dòng "Phiên bản phần mềm"), hoặc chuột phải tệp exe > Properties > Details.
 
 1. KHỞI ĐỘNG MÁY CHỦ (trên 1 máy để làm máy chủ)
    - Lần đầu nhấp đúp "Quản lý văn bản đến.exe": phần mềm hỏi máy này là Máy chủ hay Máy trạm – chọn "Máy chủ"
@@ -83,10 +84,11 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Nếu cổng bị phần mềm khác chiếm, chương trình hiện thông báo lỗi.
    - Mỗi thư mục dữ liệu chỉ một máy chủ được dùng: chạy thêm máy chủ thứ hai (cổng khác) trên cùng thư mục
      phần mềm thì chương trình báo và dừng, tránh hai máy chủ cùng ghi vào một cơ sở dữ liệu.
-   - Thay bản mới: tắt máy chủ (khay hệ thống > Tắt máy chủ), chép đè tệp "Quản lý văn bản đến.exe"
-     và thư mục www\ rồi chạy lại phần mềm. Chỉ thay tệp trong thư mục www\ thì chỉ cần nhấn F5 trên phần mềm.
+   - Thay bản mới: tắt máy chủ (khay hệ thống > Tắt máy chủ), chép đè tệp "Quản lý văn bản đến.exe",
+     phien-ban.json và thư mục www\ rồi chạy lại phần mềm (thiếu phien-ban.json thì trang Giới thiệu không hiện lần cập
+     nhật gần nhất, máy trạm không tự lấy được bản mới). Chỉ thay tệp trong thư mục www\ thì chỉ cần nhấn F5 trên phần mềm.
    - NÂNG CẤP TỪ BẢN CŨ CÓ TỆP TÊN VanBanDen.exe (nay đổi tên thành "Quản lý văn bản đến.exe"):
-     tắt máy chủ, chép tệp mới và www\ vào thư mục phần mềm, XÓA tệp VanBanDen.exe cũ (để không ai mở nhầm
+     tắt máy chủ, chép tệp mới, phien-ban.json và www\ vào thư mục phần mềm, XÓA tệp VanBanDen.exe cũ (để không ai mở nhầm
      bản cũ), rồi chạy tệp mới một lần. Dữ liệu giữ nguyên; biểu tượng ngoài màn hình, menu Start và "Tự chạy
      máy chủ khi bật máy" tự trỏ sang tệp mới. Phần mềm có thể hỏi lại tường lửa một lần: bấm "Có".
      Đã ghim lên thanh tác vụ thì bỏ ghim rồi ghim lại. Máy trạm đang dùng VanBanDen.exe vẫn chạy bình thường;
@@ -527,7 +529,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        Mở đường dẫn   : trên máy chủ mở thư mục data\files (chọn sẵn tệp); trên máy trạm hiện
                         đường dẫn nơi lưu tệp trên máy chủ, có nút "Chép đường dẫn". Chỉ mở để xem hoặc
                         chép ra nơi khác: đừng sửa tệp ngay trong thư mục này.
-   - MỜI CÀ PHÊ: nút "Mời cà phê" ở chân trang (góc dưới bên phải, cạnh nút Giao diện) mở trang
+   - MỜI CÀ PHÊ: nút "Mời cà phê" nền vàng ở đầu chân trang (góc dưới bên trái) mở trang
      mời tác giả MạnhNT một ly cà phê (tự nguyện): chọn mức 1 / 2 / 4 ly hoặc gõ số ly, số tiền; nhập
      tên, lời nhắn. Phần mềm tự tạo mã VietQR (chuẩn NAPAS 247) chuyển khoản vào MB Bank, số tài khoản
      0973032890 (NGUYEN TIEN MANH): số tiền và nội dung chuyển khoản ("CAFE <TÊN> <SỐ TIỀN>", không
@@ -590,7 +592,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
        + Nén PDF: mức "Vừa", "Mạnh" chỉ giảm ảnh trong tệp, chữ giữ nguyên; mức "Mạnh nhất" biến trang thành ảnh.
        + Excel chỉ nhận .xlsx, .xlsm (và .csv khi gộp). Tệp .xls cũ: mở bằng Excel rồi lưu lại thành .xlsx.
        + Tách sheet Excel: công thức lấy số từ trang tính khác được thay bằng kết quả; PivotTable và macro bị bỏ.
-     Trang công cụ luôn theo kiểu Bento kính; sáng / tối và cỡ chữ theo lựa chọn đã lưu trên máy.
+     Trang công cụ luôn theo kiểu Bento kính; sáng / tối và cỡ chữ theo lựa chọn đã lưu trên máy. Chân trang có nút Mời cà phê,
+     tên và phiên bản phần mềm, liên kết manh.info.vn, Lên đầu trang.
    - GIAO DIỆN "CỬA SỔ TRONG CỬA SỔ": thanh tiêu đề (logo, Trang chính, Giới thiệu, Công cụ hỗ trợ, Liên hệ,
      chuông, Khác) luôn ở trên cùng, chân trang luôn ở dưới cùng và không tải lại; bấm nút nào thì nội dung hiện ở khoảng giữa.
        + Đăng nhập: hiện thành cửa sổ nổi giữa màn hình (dưới nút Đăng nhập có liên kết Giới thiệu · Liên
@@ -602,7 +605,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
          (trừ Sửa giao diện) phủ kín khoảng giữa.
        + Các trang của menu Khác không có nút X góc trên; bấm "Đóng" / "Hủy" (hoặc Esc) là về Trang chính.
        + Địa chỉ: /khung/ (mở / , /gioi-thieu/ ... trực tiếp thì tự chuyển tới); F5 giữ nguyên trang đang xem.
-       + Trang Giới thiệu: khung tiêu đề gọn giống trang Liên hệ, không còn nút "Bắt đầu sử dụng".
+       + Trang Giới thiệu: khung trên cùng có tên phần mềm, phiên bản đang dùng, ngày và nội dung lần cập nhật gần nhất
+         (ai cũng xem được, kể cả khi chưa đăng nhập).
      Khi đã đăng nhập, giao diện tự chọn được lưu vào TÀI KHOẢN của từng người trên máy chủ:
      giữ nguyên khi đăng xuất rồi đăng nhập lại, khi xóa cookie / lịch sử trình duyệt, hay khi
      đăng nhập ở máy khác – cho tới khi người đó tự đổi giao diện khác. Mỗi tài khoản một giao diện riêng.
@@ -632,10 +636,13 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      1 phút). "Hủy" thì không đổi gì; "Giao diện gốc của phần mềm" đưa về giao diện ban đầu.
      Sau đó Lãnh đạo, Văn thư, Cán bộ xử lý vẫn tự chỉnh lại được cho tài khoản của mình bằng nút "Giao diện" ở chân trang
      (cho tới lần Quản trị viên sửa giao diện mặc định tiếp theo).
-   - Giữa chân trang có đồng hồ, cập nhật từng giây, dạng:
+   - CHÂN TRANG, từ trái sang phải:
+       + Nút "Mời cà phê", rồi dòng "Quản lý văn bản v<số phiên bản> · © 2026 MạnhNT.".
+       + Đồng hồ, cập nhật từng giây theo giờ của máy đang dùng, dạng:
          Hôm nay là Chủ Nhật, ngày 06/12/2026 - Bây giờ là: 00:24:10 (GMT+7)
-     (Lưu ý: thời gian hiển thị theo đồng hồ trên thiết bị của người dùng.)
-   - Phiên bản phần mềm, họ tên và vai trò người đang đăng nhập hiện ở tiêu đề cửa sổ (thanh tiêu đề trang không còn lời chào).
+       + Giới thiệu, Liên hệ, Giao diện và "Lên đầu trang" (đưa trang hoặc cửa sổ chức năng đang xem về đầu).
+     Cửa sổ không đủ rộng thì đồng hồ lên hàng trên; ở "Hẹp" thì xếp thành ba hàng nằm giữa.
+   - Họ tên và vai trò người đang đăng nhập hiện ở tiêu đề cửa sổ (thanh tiêu đề trang không còn lời chào).
    - Các trang:  /  (Trang chính),  /gioi-thieu/,  /lien-he/,  /huong-dan/,  /moi-ca-phe/   – nằm trong thư mục www\
      Khung ngoài (thanh tiêu đề, chân trang, cửa sổ đăng nhập): www\khung\index.html
    - Giao diện dùng chung:  www\assets\theme.css  (màu, bố cục)

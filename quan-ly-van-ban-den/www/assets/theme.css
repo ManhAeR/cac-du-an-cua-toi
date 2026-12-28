@@ -168,15 +168,17 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
 /* ---------- Chân trang ---------- */
 .site-footer{margin-top:auto;background:linear-gradient(180deg,var(--pri) 0%,var(--pri2) 100%);color:#fff;border-top:3px solid var(--accent)}
-/* 3 phần: bản quyền (trái) · đồng hồ (giữa) · liên kết (phải) */
+/* 3 phần: Mời cà phê, bản quyền (trái) · đồng hồ (giữa) · liên kết (phải) */
 .footer-inner{max-width:var(--maxw);margin:0 auto;padding:8px 20px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 16px;font-size:.95em}
-.footer-copy{justify-self:start}
+.footer-trai{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;justify-self:start}
+.footer-cf{display:inline-flex;align-items:center;background:var(--accent);color:var(--accent-ink);font-weight:700;border-radius:999px;padding:4px 14px 4px 10px;text-decoration:none;white-space:nowrap}
+.footer-cf:hover{filter:brightness(1.1)}
 .footer-clock{text-align:center;line-height:1.35}
 .clock-now{font-size:calc(var(--fs,15px)*1.071);font-weight:700;font-variant-numeric:tabular-nums}
-.clock-note{font-size:calc(var(--fs,15px)*0.929);font-style:italic;opacity:.85}
 .footer-links{display:flex;gap:20px;flex-wrap:wrap;justify-self:end}
-@media(max-width:1000px){.footer-inner{grid-template-columns:1fr;justify-items:center;text-align:center}.footer-copy,.footer-links{justify-self:center}.footer-clock{order:-1}.bq-dai{display:none}}
-:root[data-width=half] .bq-dai{display:none}   /* màn hình lớn: cửa sổ "Hẹp" vẫn có thể rộng hơn 1000px */
+/* không đủ chỗ cho một hàng: đồng hồ lên hàng trên; cửa sổ "Hẹp": ba hàng giữa trang */
+@media(max-width:1320px){.footer-inner{grid-template-columns:auto auto;justify-content:space-between}.footer-clock{order:-1;grid-column:1/-1}}
+@media(max-width:860px){.footer-inner{grid-template-columns:1fr;justify-items:center;text-align:center}.footer-trai,.footer-links{justify-self:center;justify-content:center}}
 .footer-links a,.footer-links button{color:#fde7b0;text-decoration:none;background:none;border:none;padding:0;font:inherit;cursor:pointer}
 .footer-links a:hover,.footer-links button:hover{color:#fff;background:none}
 /* "Nền tiêu đề và chân trang" = Nền sáng: chân trang nền sáng giống thanh tiêu đề (viền trên màu chủ đạo) */
@@ -255,7 +257,7 @@ button .ico, .btn .ico, button img{pointer-events:none}
 /* Icon Material một màu: trên nền màu (nút chính, nút xóa, thanh tiêu đề màu, thông báo nổi...) đổi sang trắng */
 .pri .ico, #bkRestore .ico, #toast .ico, .fv-bar .ico, .seg button.on .ico, :root:not([data-header=light]) .site-footer .ico,
 :root:not([data-header=light]) .site-header .ico, :root[data-header=light] .site-header .light .ico{filter:brightness(0) invert(1)}
-:root:not([data-header=light]) .site-header .light .ico{filter:none}
+:root:not([data-header=light]) :is(.site-header .light,.site-footer .footer-cf) .ico{filter:none}
 /* menu "Khác" thả xuống nền sáng (nằm trong thanh tiêu đề): giữ màu gốc của icon */
 :root:not([data-header=light]) .site-header .menu-list .ico{filter:none}
 .steps{display:flex;flex-wrap:wrap;gap:12px;counter-reset:step;padding:0;margin:0;list-style:none}

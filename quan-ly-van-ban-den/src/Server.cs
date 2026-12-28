@@ -1482,7 +1482,7 @@ static class App
         string f = Path.Combine(www, "404.html");
         var res = new Resp { Status = 404, Type = "text/html; charset=utf-8" };
         res.Body = File.Exists(f) ? File.ReadAllBytes(f)
-            : Encoding.UTF8.GetBytes("<!DOCTYPE html><meta charset=utf-8><p>Không tìm thấy trang. <a href=\"/\">Về trang chủ</a></p>");
+            : Encoding.UTF8.GetBytes("<!DOCTYPE html><meta charset=utf-8><p>Không tìm thấy trang. <a href=\"/\">Về Trang chính</a></p>");
         return res;
     }
 

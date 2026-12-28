@@ -140,7 +140,7 @@ Nền trắng ngà ánh lạnh, một dải sáng trời – chàm cho hành đ�
 - **Trời sáng** (#38bdf8): viền và vòng sáng của ô nhập đang chọn, quầng sáng theo con trỏ, viền ô thống kê khi rê chuột.
 
 ### Secondary
-- **Hổ phách** (#fbb040) với chữ **mận chín** (#5c0718): riêng cho nút "Vào sổ văn bản".
+- **Hổ phách** (#fbb040) với chữ **mận chín** (#5c0718): riêng cho nút "Vào sổ văn bản" và nút "Mời cà phê" ở chân trang.
 - **Màu chủ đạo của tài khoản** (#15803d mặc định, `--pri`): khung ghi chú, liên kết, ngày đang chọn, lựa chọn đang bật trong bảng Giao diện. Người dùng đổi được nên không gắn ý nghĩa cố định cho nó.
 
 ### Tertiary

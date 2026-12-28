@@ -8,6 +8,9 @@ data/
 # Tệp chương trình: tạo lại bằng src\build.bat
 *.exe
 
+# Thông tin bản đang chạy (có chữ ký): cong-cu\phat-hanh.ps1 tự chép vào
+/phien-ban.json
+
 # Lựa chọn máy chủ / máy trạm và địa chỉ máy chủ của từng máy (tự tạo khi chạy phần mềm)
 che-do.txt
 dia-chi-may-chu.txt

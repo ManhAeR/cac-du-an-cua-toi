@@ -1,11 +1,13 @@
 import dgram from 'node:dgram';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PORT,
+  MULTICAST_ADDR,
   PEER_TIMEOUT_MS,
   PROTOCOL_VERSION,
   type DeviceInfo,
@@ -41,6 +43,7 @@ afterEach(async () => {
       await fn();
     }
   }
+  vi.restoreAllMocks();
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop();
     if (dir && fs.existsSync(dir)) {
@@ -406,5 +409,201 @@ describe('DiscoveryService', () => {
       });
     });
     expect(service.listPeers()).toEqual([]);
+  });
+
+  it('sets multicast interface per selected NIC and falls back to default send when all fail', async () => {
+    vi.spyOn(os, 'networkInterfaces').mockReturnValue({
+      Ethernet: [
+        {
+          address: '192.168.1.24',
+          netmask: '255.255.255.0',
+          family: 'IPv4',
+          mac: '00:11:22:33:44:55',
+          internal: false,
+          cidr: '192.168.1.24/24',
+        },
+      ],
+      'Wi-Fi': [
+        {
+          address: '192.168.2.50',
+          netmask: '255.255.255.0',
+          family: 'IPv4',
+          mac: '00:11:22:33:44:66',
+          internal: false,
+          cidr: '192.168.2.50/24',
+        },
+      ],
+      'vEthernet (WSL)': [
+        {
+          address: '172.24.80.1',
+          netmask: '255.255.240.0',
+          family: 'IPv4',
+          mac: '00:15:5d:00:00:01',
+          internal: false,
+          cidr: '172.24.80.1/20',
+        },
+      ],
+    });
+
+    const events: string[] = [];
+    const mockSocket = Object.assign(new EventEmitter(), {
+      bind: vi.fn((_port: number, cb?: () => void) => {
+        mockSocket.emit('listening');
+        cb?.();
+      }),
+      setBroadcast: vi.fn(),
+      setMulticastTTL: vi.fn(),
+      addMembership: vi.fn(),
+      dropMembership: vi.fn(),
+      setMulticastInterface: vi.fn((addr: string) => {
+        events.push(`iface:${addr}`);
+      }),
+      send: vi.fn(
+        (
+          _buf: Buffer,
+          _port: number,
+          target: string,
+          cb?: (err: Error | null) => void,
+        ) => {
+          events.push(`send:${target}`);
+          cb?.(null);
+        },
+      ),
+      address: vi.fn(() => ({ address: '0.0.0.0', family: 'IPv4', port: 53317 })),
+      close: vi.fn((cb?: () => void) => cb?.()),
+    });
+
+    vi.spyOn(dgram, 'createSocket').mockReturnValue(
+      mockSocket as unknown as dgram.Socket,
+    );
+
+    const service = new DiscoveryService(makeBeacon(), {
+      intervalMs: 60_000,
+      timeoutMs: 10_000,
+    });
+    await service.start();
+    cleanups.push(() => service.shutdown());
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(events).toEqual([
+      'iface:192.168.1.24',
+      `send:${MULTICAST_ADDR}`,
+      'iface:192.168.2.50',
+      `send:${MULTICAST_ADDR}`,
+      'send:192.168.1.255',
+      'send:192.168.2.255',
+    ]);
+
+    events.length = 0;
+    mockSocket.setMulticastInterface.mockImplementation(() => {
+      throw new Error('ENODEV');
+    });
+
+    service.refreshNow();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(events).toEqual([
+      `send:${MULTICAST_ADDR}`,
+      'send:192.168.1.255',
+      'send:192.168.2.255',
+    ]);
+  });
+
+  it('drops stale multicast memberships and joins new ones on setPreferredNic', async () => {
+    vi.spyOn(os, 'networkInterfaces').mockReturnValue({
+      Ethernet: [
+        {
+          address: '192.168.1.24',
+          netmask: '255.255.255.0',
+          family: 'IPv4',
+          mac: '00:11:22:33:44:55',
+          internal: false,
+          cidr: '192.168.1.24/24',
+        },
+      ],
+      'Wi-Fi': [
+        {
+          address: '192.168.2.50',
+          netmask: '255.255.255.0',
+          family: 'IPv4',
+          mac: '00:11:22:33:44:66',
+          internal: false,
+          cidr: '192.168.2.50/24',
+        },
+      ],
+      'vEthernet (WSL)': [
+        {
+          address: '172.24.80.1',
+          netmask: '255.255.240.0',
+          family: 'IPv4',
+          mac: '00:15:5d:00:00:01',
+          internal: false,
+          cidr: '172.24.80.1/20',
+        },
+      ],
+    });
+
+    const mockSocket = Object.assign(new EventEmitter(), {
+      bind: vi.fn((_port: number, cb?: () => void) => {
+        mockSocket.emit('listening');
+        cb?.();
+      }),
+      setBroadcast: vi.fn(),
+      setMulticastTTL: vi.fn(),
+      addMembership: vi.fn(),
+      dropMembership: vi.fn(),
+      setMulticastInterface: vi.fn(),
+      send: vi.fn(
+        (
+          _buf: Buffer,
+          _port: number,
+          _target: string,
+          cb?: (err: Error | null) => void,
+        ) => cb?.(null),
+      ),
+      address: vi.fn(() => ({ address: '0.0.0.0', family: 'IPv4', port: 53317 })),
+      close: vi.fn((cb?: () => void) => cb?.()),
+    });
+
+    vi.spyOn(dgram, 'createSocket').mockReturnValue(
+      mockSocket as unknown as dgram.Socket,
+    );
+
+    const service = new DiscoveryService(makeBeacon(), {
+      intervalMs: 60_000,
+      timeoutMs: 10_000,
+    });
+    await service.start();
+    cleanups.push(() => service.shutdown());
+
+    expect(mockSocket.addMembership.mock.calls).toEqual([
+      [MULTICAST_ADDR, '192.168.1.24'],
+      [MULTICAST_ADDR, '192.168.2.50'],
+    ]);
+    expect(mockSocket.dropMembership).not.toHaveBeenCalled();
+
+    mockSocket.addMembership.mockClear();
+    mockSocket.dropMembership.mockClear();
+
+    service.setPreferredNic('vEthernet (WSL)');
+    expect(mockSocket.dropMembership.mock.calls).toEqual([
+      [MULTICAST_ADDR, '192.168.1.24'],
+      [MULTICAST_ADDR, '192.168.2.50'],
+    ]);
+    expect(mockSocket.addMembership.mock.calls).toEqual([
+      [MULTICAST_ADDR, '172.24.80.1'],
+    ]);
+
+    mockSocket.addMembership.mockClear();
+    mockSocket.dropMembership.mockClear();
+
+    service.setPreferredNic(null);
+    expect(mockSocket.dropMembership.mock.calls).toEqual([
+      [MULTICAST_ADDR, '172.24.80.1'],
+    ]);
+    expect(mockSocket.addMembership.mock.calls).toEqual([
+      [MULTICAST_ADDR, '192.168.1.24'],
+      [MULTICAST_ADDR, '192.168.2.50'],
+    ]);
   });
 });

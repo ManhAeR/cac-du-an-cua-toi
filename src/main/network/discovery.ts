@@ -452,11 +452,27 @@ export class DiscoveryService extends EventEmitter {
     return this.udpPort;
   }
 
-  private joinMulticastMemberships(): void {
+  private syncMulticastMemberships(): void {
     if (!this.socket) {
       return;
     }
-    for (const iface of this.getSelectedInterfaces()) {
+
+    const selected = this.getSelectedInterfaces();
+    const selectedAddresses = new Set(selected.map((iface) => iface.address));
+
+    for (const addr of Array.from(this.joinedInterfaces)) {
+      if (selectedAddresses.has(addr)) {
+        continue;
+      }
+      try {
+        this.socket.dropMembership(this.multicastAddr, addr);
+      } catch {
+        // Gracefully ignore multicast drop errors on stale/removed NICs.
+      }
+      this.joinedInterfaces.delete(addr);
+    }
+
+    for (const iface of selected) {
       if (this.joinedInterfaces.has(iface.address)) {
         continue;
       }
@@ -469,39 +485,60 @@ export class DiscoveryService extends EventEmitter {
     }
   }
 
-  private sendBeaconDatagrams(type: 'announce' | 'goodbye'): Promise<void[]> {
+  private sendDatagram(
+    socket: dgram.Socket,
+    buffer: Buffer,
+    port: number,
+    target: string,
+  ): Promise<void> {
+    return new Promise<void>((resolve) => {
+      try {
+        socket.send(buffer, port, target, () => resolve());
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  private async sendBeaconDatagrams(type: 'announce' | 'goodbye'): Promise<void> {
     const socket = this.socket;
     if (!socket) {
-      return Promise.resolve([]);
+      return;
     }
 
     const payload: DiscoveryBeacon = { ...this.beacon, type };
     const buffer = Buffer.from(JSON.stringify(payload), 'utf8');
     const port = this.getTargetPort();
-    const targets = new Set<string>([this.multicastAddr]);
+    const selectedIfaces = this.getSelectedInterfaces();
+    const broadcastTargets = new Set<string>();
 
-    for (const iface of this.getSelectedInterfaces()) {
+    let multicastSentOnSelectedNic = false;
+    for (const iface of selectedIfaces) {
       try {
-        targets.add(computeBroadcastAddress(iface.address, iface.netmask));
+        socket.setMulticastInterface(iface.address);
+        await this.sendDatagram(socket, buffer, port, this.multicastAddr);
+        multicastSentOnSelectedNic = true;
+      } catch {
+        // Gracefully ignore multicast interface/send errors on individual NICs.
+      }
+
+      try {
+        broadcastTargets.add(computeBroadcastAddress(iface.address, iface.netmask));
       } catch {
         // Ignore invalid interface address/netmask combinations.
       }
     }
 
-    const sends: Array<Promise<void>> = [];
-    for (const target of targets) {
-      sends.push(
-        new Promise<void>((resolve) => {
-          try {
-            socket.send(buffer, port, target, () => resolve());
-          } catch {
-            resolve();
-          }
-        }),
-      );
+    if (!multicastSentOnSelectedNic) {
+      await this.sendDatagram(socket, buffer, port, this.multicastAddr);
     }
 
-    return Promise.all(sends);
+    const broadcastSends: Array<Promise<void>> = [];
+    for (const target of broadcastTargets) {
+      broadcastSends.push(this.sendDatagram(socket, buffer, port, target));
+    }
+
+    await Promise.all(broadcastSends);
   }
 
   private handleMessage(msg: Buffer, rinfo: dgram.RemoteInfo): void {
@@ -581,7 +618,7 @@ export class DiscoveryService extends EventEmitter {
     }
 
     this.socket = socket;
-    this.joinMulticastMemberships();
+    this.syncMulticastMemberships();
     this.refreshNow();
 
     this.heartbeatTimer = setInterval(() => {
@@ -617,7 +654,7 @@ export class DiscoveryService extends EventEmitter {
 
   setPreferredNic(preferredNic?: string | null): void {
     this.preferredNic = preferredNic ?? null;
-    this.joinMulticastMemberships();
+    this.syncMulticastMemberships();
     this.refreshNow();
   }
 

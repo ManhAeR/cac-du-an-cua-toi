@@ -1,0 +1,656 @@
+import { type DragEvent, type FormEvent, useMemo, useState } from 'react';
+import type { PeerRecord } from '../../shared/protocol';
+import { getBaseName, getDroppedFilePaths } from '../lib/ipc';
+import { useAppStore } from '../store/appStore';
+
+function formatOsLabel(os: string): string {
+  const lower = os.toLowerCase();
+  if (lower.startsWith('win')) return 'Windows';
+  if (lower.includes('darwin') || lower.includes('mac')) return 'macOS';
+  if (lower.includes('linux')) return 'Linux';
+  return os;
+}
+
+export function SendView() {
+  const {
+    peers,
+    trustedPeers,
+    draftText,
+    setDraftText,
+    verificationCodes,
+    pinRequiredError,
+    interrupted,
+    dismissVerificationCode,
+    dismissPinRequiredError,
+    refreshPeers,
+    addManualPeer,
+    sendText,
+    sendPaths,
+    resumeTransfer,
+    pickFiles,
+    pickFolder,
+    readClipboardText,
+    showToast,
+  } = useAppStore();
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+
+  const [showAddIpModal, setShowAddIpModal] = useState(false);
+  const [manualIp, setManualIp] = useState('');
+  const [manualIpError, setManualIpError] = useState('');
+  const [isAddingIp, setIsAddingIp] = useState(false);
+
+  const [pinPromptPeers, setPinPromptPeers] = useState<PeerRecord[]>([]);
+  const [pinValues, setPinValues] = useState<Record<string, string>>({});
+  const [pinModalError, setPinModalError] = useState('');
+
+  const [retryPin, setRetryPin] = useState('');
+  const [isRetryingPin, setIsRetryingPin] = useState(false);
+
+  const trustedIdSet = useMemo(
+    () => new Set(trustedPeers.map((peer) => peer.device_id)),
+    [trustedPeers],
+  );
+
+  const peerById = useMemo(() => {
+    const map = new Map<string, PeerRecord>();
+    for (const peer of peers) {
+      map.set(peer.device_id, peer);
+    }
+    return map;
+  }, [peers]);
+
+  // Preserve selection order while ignoring peers that went offline.
+  const activeSelectedIds = useMemo(
+    () => selectedIds.filter((id) => peerById.has(id)),
+    [selectedIds, peerById],
+  );
+
+  const selectedPeers = useMemo(
+    () => activeSelectedIds.map((id) => peerById.get(id)!).filter(Boolean),
+    [activeSelectedIds, peerById],
+  );
+
+  const togglePeer = (deviceId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(deviceId) ? prev.filter((id) => id !== deviceId) : [...prev, deviceId],
+    );
+  };
+
+  const appendPaths = (incoming: string[]) => {
+    if (incoming.length === 0) return;
+    setSelectedPaths((prev) => {
+      const seen = new Set(prev);
+      const next = [...prev];
+      for (const p of incoming) {
+        if (p && !seen.has(p)) {
+          seen.add(p);
+          next.push(p);
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refreshPeers();
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const handlePasteClipboard = async () => {
+    try {
+      const text = await readClipboardText();
+      if (!text) {
+        showToast('info', 'Bộ nhớ tạm đang trống.');
+        return;
+      }
+      setDraftText(text);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast('error', `Không đọc được Clipboard: ${msg}`);
+    }
+  };
+
+  const handlePickFiles = async () => {
+    try {
+      const files = await pickFiles();
+      appendPaths(files);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast('error', `Không chọn được file: ${msg}`);
+    }
+  };
+
+  const handlePickFolder = async () => {
+    try {
+      const folder = await pickFolder();
+      if (folder) {
+        appendPaths([folder]);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast('error', `Không chọn được thư mục: ${msg}`);
+    }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragOver(false);
+    const dropped = getDroppedFilePaths(event.dataTransfer.files);
+    if (dropped.length === 0) {
+      showToast('error', 'Không đọc được đường dẫn file kéo thả. Hãy dùng nút Chọn File.');
+      return;
+    }
+    appendPaths(dropped);
+  };
+
+  const handleAddManualSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const target = manualIp.trim();
+    if (!target) {
+      setManualIpError('Vui lòng nhập địa chỉ IP hoặc IP:cổng.');
+      return;
+    }
+    setIsAddingIp(true);
+    setManualIpError('');
+    try {
+      const peer = await addManualPeer(target);
+      setSelectedIds((prev) =>
+        prev.includes(peer.device_id) ? prev : [...prev, peer.device_id],
+      );
+      setManualIp('');
+      setShowAddIpModal(false);
+    } catch (err) {
+      setManualIpError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setIsAddingIp(false);
+    }
+  };
+
+  const executeSend = async (pins?: Record<string, string>) => {
+    const trimmedText = draftText;
+    const hasText = trimmedText.trim().length > 0;
+    const hasPaths = selectedPaths.length > 0;
+    if (activeSelectedIds.length === 0 || (!hasText && !hasPaths)) {
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      if (hasText) {
+        await sendText(activeSelectedIds, trimmedText, pins);
+        setDraftText('');
+      }
+      if (hasPaths) {
+        await sendPaths(activeSelectedIds, selectedPaths, pins);
+        setSelectedPaths([]);
+      }
+      setPinPromptPeers([]);
+      setPinValues({});
+      setPinModalError('');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast('error', `Gửi thất bại: ${msg}`);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleSendClick = () => {
+    const hasText = draftText.trim().length > 0;
+    const hasPaths = selectedPaths.length > 0;
+    if (activeSelectedIds.length === 0 || (!hasText && !hasPaths)) {
+      return;
+    }
+
+    // Only untrusted peers that require PIN should prompt the user.
+    const peersNeedingPin = selectedPeers.filter(
+      (peer) => peer.pin_required && !trustedIdSet.has(peer.device_id),
+    );
+    if (peersNeedingPin.length > 0) {
+      const initialPins: Record<string, string> = {};
+      for (const peer of peersNeedingPin) {
+        initialPins[peer.device_id] = '';
+      }
+      setPinValues(initialPins);
+      setPinModalError('');
+      setPinPromptPeers(peersNeedingPin);
+      return;
+    }
+
+    void executeSend(undefined);
+  };
+
+  const handlePinSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const collectedPins: Record<string, string> = {};
+    for (const peer of pinPromptPeers) {
+      const pin = (pinValues[peer.device_id] ?? '').trim();
+      if (!pin) {
+        setPinModalError(`Vui lòng nhập mã PIN cho ${peer.display_name}.`);
+        return;
+      }
+      collectedPins[peer.device_id] = pin;
+    }
+    await executeSend(collectedPins);
+  };
+
+  const pinErrorPeerName = pinRequiredError
+    ? (peerById.get(pinRequiredError.peerDeviceId)?.display_name ??
+        pinRequiredError.peerDeviceId)
+    : '';
+  const canResumeInterruptedPinError = Boolean(
+    pinRequiredError &&
+      interrupted.some((session) => session.transfer_id === pinRequiredError.transferId),
+  );
+
+  const handleRetryInterruptedWithPin = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!pinRequiredError || !retryPin.trim()) return;
+    setIsRetryingPin(true);
+    try {
+      await resumeTransfer(pinRequiredError.transferId, retryPin.trim());
+      setRetryPin('');
+      dismissPinRequiredError();
+    } catch {
+      // Error toast is already surfaced by the store.
+    } finally {
+      setIsRetryingPin(false);
+    }
+  };
+
+  const canSend =
+    activeSelectedIds.length > 0 &&
+    (draftText.trim().length > 0 || selectedPaths.length > 0) &&
+    !isSending;
+
+  return (
+    <div className="view-container">
+      {verificationCodes.length > 0 && (
+        <div className="banner-stack">
+          {verificationCodes.map((entry) => {
+            const name = peerById.get(entry.peerDeviceId)?.display_name ?? entry.peerDeviceId;
+            return (
+              <div key={entry.transferId} className="verification-banner" role="status">
+                <div>
+                  <div className="verification-banner-title">
+                    Mã xác minh cho <strong>{name}</strong>
+                  </div>
+                  <div className="verification-banner-sub">
+                    Đối chiếu 6 số này trên máy nhận để chắc chắn kết nối an toàn.
+                  </div>
+                </div>
+                <div className="verification-banner-actions">
+                  <span className="verification-code-pill">{entry.code}</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => dismissVerificationCode(entry.transferId)}
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {pinRequiredError && (
+        <div className="pin-error-banner" role="alert">
+          <div className="pin-error-copy">
+            <strong>
+              {pinRequiredError.reason === 'invalid_pin'
+                ? 'Mã PIN không đúng'
+                : 'Cần nhập mã PIN'}
+            </strong>{' '}
+            khi gửi tới <strong>{pinErrorPeerName}</strong>.
+          </div>
+          {canResumeInterruptedPinError ? (
+            <form className="pin-retry-form" onSubmit={(e) => void handleRetryInterruptedWithPin(e)}>
+              <input
+                type="password"
+                className="input input-sm"
+                placeholder="Nhập lại PIN..."
+                aria-label={`Nhập lại PIN cho ${pinErrorPeerName}`}
+                value={retryPin}
+                onChange={(e) => setRetryPin(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={!retryPin.trim() || isRetryingPin}
+              >
+                Thử lại
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={dismissPinRequiredError}
+              >
+                Đóng
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={dismissPinRequiredError}
+            >
+              Đóng
+            </button>
+          )}
+        </div>
+      )}
+
+      <section className="section-card">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Thiết bị trong mạng LAN</h2>
+            <p className="section-desc">
+              Chọn một hoặc nhiều máy nhận ({activeSelectedIds.length} đã chọn)
+            </p>
+          </div>
+          <div className="button-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setManualIpError('');
+                setShowAddIpModal(true);
+              }}
+            >
+              + Nhập IP
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void handleRefresh()}
+              disabled={isRefreshing}
+            >
+              {isRefreshing ? 'Đang làm mới...' : 'Làm mới'}
+            </button>
+          </div>
+        </div>
+
+        {peers.length === 0 ? (
+          <div className="empty-state">
+            <p>Chưa tìm thấy thiết bị LanDrop nào khác trong mạng LAN.</p>
+            <p className="empty-hint">
+              Hãy mở LanDrop trên máy kia hoặc bấm <strong>+ Nhập IP</strong> để kết nối thủ công.
+            </p>
+          </div>
+        ) : (
+          <div className="peer-grid">
+            {peers.map((peer) => {
+              const isSelected = activeSelectedIds.includes(peer.device_id);
+              const isTrusted = trustedIdSet.has(peer.device_id);
+              return (
+                <label
+                  key={peer.device_id}
+                  className={`peer-card ${isSelected ? 'peer-card-selected' : ''}`}
+                >
+                  <input
+                    type="checkbox"
+                    className="peer-checkbox"
+                    checked={isSelected}
+                    onChange={() => togglePeer(peer.device_id)}
+                  />
+                  <div className="peer-card-body">
+                    <div className="peer-card-top">
+                      <span className="peer-name">{peer.display_name}</span>
+                      <span className="peer-os">{formatOsLabel(peer.os)}</span>
+                    </div>
+                    <div className="peer-ip">
+                      {peer.ip}:{peer.tcp_port}
+                    </div>
+                    <div className="badge-row">
+                      {isTrusted && <span className="badge badge-trust">★ Tin cậy</span>}
+                      {peer.pin_required && (
+                        <span
+                          className={`badge ${isTrusted ? 'badge-muted' : 'badge-pin'}`}
+                          title={
+                            isTrusted
+                              ? 'Thiết bị đã tin cậy nên được bỏ qua yêu cầu PIN'
+                              : 'Cần nhập mã PIN khi gửi'
+                          }
+                        >
+                          🔒 Cần PIN
+                        </span>
+                      )}
+                      {peer.is_manual && <span className="badge badge-neutral">Thủ công</span>}
+                    </div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="section-card composer-card">
+        <h2 className="section-title">Nội dung cần gửi</h2>
+        <div className="composer-grid">
+          <div className="composer-pane">
+            <div className="pane-header">
+              <label htmlFor="send-text-input" className="pane-label">
+                Văn bản nhanh
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary btn-xs"
+                onClick={() => void handlePasteClipboard()}
+              >
+                Dán từ Clipboard
+              </button>
+            </div>
+            <textarea
+              id="send-text-input"
+              className="composer-textarea"
+              placeholder="Nhập hoặc dán văn bản tại đây..."
+              value={draftText}
+              onChange={(e) => setDraftText(e.target.value)}
+            />
+          </div>
+
+          <div className="composer-pane">
+            <div className="pane-header">
+              <span className="pane-label">File &amp; Thư mục</span>
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => void handlePickFiles()}
+                >
+                  + Chọn File
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => void handlePickFolder()}
+                >
+                  + Chọn Thư mục
+                </button>
+              </div>
+            </div>
+            <div
+              className={`dropzone ${isDragOver ? 'dropzone-active' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragOver(true);
+              }}
+              onDragLeave={() => setIsDragOver(false)}
+              onDrop={handleDrop}
+            >
+              <p className="dropzone-title">Kéo thả file hoặc thư mục vào đây</p>
+              <p className="dropzone-sub">
+                Truyền trực tiếp qua TLS nội bộ, giữ nguyên cấu trúc thư mục.
+              </p>
+            </div>
+
+            {selectedPaths.length > 0 && (
+              <div className="selected-files-box">
+                <div className="selected-files-header">
+                  <span>Đã chọn {selectedPaths.length} mục</span>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setSelectedPaths([])}
+                  >
+                    Xóa tất cả
+                  </button>
+                </div>
+                <ul className="selected-files-list">
+                  {selectedPaths.map((filePath) => (
+                    <li key={filePath} className="selected-file-item" title={filePath}>
+                      <span className="selected-file-name">{getBaseName(filePath)}</span>
+                      <button
+                        type="button"
+                        className="icon-remove-btn"
+                        aria-label={`Bỏ chọn ${getBaseName(filePath)}`}
+                        onClick={() =>
+                          setSelectedPaths((prev) => prev.filter((item) => item !== filePath))
+                        }
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="composer-footer">
+          <div className="composer-summary">
+            {draftText.trim().length > 0 && (
+              <span className="badge badge-neutral">
+                Văn bản ({draftText.length} ký tự)
+              </span>
+            )}
+            {selectedPaths.length > 0 && (
+              <span className="badge badge-neutral">
+                {selectedPaths.length} file/thư mục
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-send"
+            disabled={!canSend}
+            onClick={handleSendClick}
+          >
+            {isSending ? 'Đang gửi...' : `Gửi tới ${activeSelectedIds.length} máy`}
+          </button>
+        </div>
+      </section>
+
+      {showAddIpModal && (
+        <div className="modal-backdrop">
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="add-ip-title">
+            <h3 id="add-ip-title" className="modal-title">
+              Thêm thiết bị qua IP
+            </h3>
+            <p className="modal-desc">
+              Nhập địa chỉ IPv4 (ví dụ <code>192.168.1.50</code>) hoặc kèm cổng (
+              <code>192.168.1.50:53317</code>).
+            </p>
+            <form onSubmit={(e) => void handleAddManualSubmit(e)}>
+              <div className="form-field">
+                <label htmlFor="manual-ip-input">Địa chỉ IP</label>
+                <input
+                  id="manual-ip-input"
+                  type="text"
+                  className="input"
+                  placeholder="192.168.1.50"
+                  value={manualIp}
+                  onChange={(e) => setManualIp(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              {manualIpError && <p className="field-error">{manualIpError}</p>}
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowAddIpModal(false)}
+                >
+                  Hủy
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={isAddingIp}>
+                  {isAddingIp ? 'Đang kiểm tra...' : 'Thêm thiết bị'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {pinPromptPeers.length > 0 && (
+        <div className="modal-backdrop">
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+            <h3 id="pin-modal-title" className="modal-title">
+              Nhập mã PIN cho thiết bị nhận
+            </h3>
+            <p className="modal-desc">
+              Chỉ các thiết bị chưa tin cậy có bật bảo vệ PIN mới cần nhập mã.
+            </p>
+            <form onSubmit={(e) => void handlePinSubmit(e)}>
+              <div className="pin-field-stack">
+                {pinPromptPeers.map((peer) => {
+                  const inputId = `pin-input-${peer.device_id}`;
+                  return (
+                    <div key={peer.device_id} className="form-field">
+                      <label htmlFor={inputId}>
+                        PIN cho {peer.display_name} ({peer.ip})
+                      </label>
+                      <input
+                        id={inputId}
+                        type="password"
+                        className="input"
+                        placeholder="Nhập mã PIN..."
+                        value={pinValues[peer.device_id] ?? ''}
+                        onChange={(e) =>
+                          setPinValues((prev) => ({
+                            ...prev,
+                            [peer.device_id]: e.target.value,
+                          }))
+                        }
+                        autoFocus={peer.device_id === pinPromptPeers[0].device_id}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              {pinModalError && <p className="field-error">{pinModalError}</p>}
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setPinPromptPeers([]);
+                    setPinModalError('');
+                  }}
+                >
+                  Hủy
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={isSending}>
+                  Xác nhận gửi
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

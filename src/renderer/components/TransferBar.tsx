@@ -1,0 +1,87 @@
+import { formatBytes, formatEta, formatSpeed } from '../lib/ipc';
+import { useAppStore } from '../store/appStore';
+
+export function TransferBar() {
+  const { activeTransfers, interrupted, cancelTransfer, resumeTransfer, dismissInterrupted } =
+    useAppStore();
+
+  const hasItems = activeTransfers.length > 0 || interrupted.length > 0;
+
+  return (
+    <footer className={`transfer-bar ${hasItems ? 'transfer-bar-active' : 'transfer-bar-idle'}`}>
+      {!hasItems ? (
+        <div className="transfer-idle-text">Không có phiên truyền nào đang chạy</div>
+      ) : (
+        <div className="transfer-list">
+          {activeTransfers.map((tx) => {
+            const pct =
+              tx.totalBytes > 0
+                ? Math.min(100, Math.round((tx.bytesTransferred / tx.totalBytes) * 100))
+                : 0;
+            return (
+              <div key={tx.transferId} className="transfer-row">
+                <div className="transfer-info">
+                  <span className="transfer-direction">
+                    {tx.direction === 'sent' ? '↑ Gửi' : '↓ Nhận'}
+                  </span>
+                  <span className="transfer-name" title={tx.fileName}>
+                    {tx.fileName}
+                  </span>
+                  <span className="transfer-peer">({tx.peerName})</span>
+                </div>
+
+                <div className="progress-track" aria-label={`Tiến độ ${pct}%`}>
+                  <div className="progress-fill" style={{ width: `${pct}%` }} />
+                </div>
+
+                <div className="transfer-metrics">
+                  <span>{pct}%</span>
+                  <span>{formatSpeed(tx.speedBps)}</span>
+                  <span>ETA: {formatEta(tx.etaSecs)}</span>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => void cancelTransfer(tx.transferId)}
+                >
+                  Hủy
+                </button>
+              </div>
+            );
+          })}
+
+          {interrupted.map((session) => (
+            <div key={session.transfer_id} className="transfer-row transfer-row-interrupted">
+              <div className="transfer-info">
+                <span className="badge badge-warn">Gián đoạn</span>
+                <span className="transfer-name">
+                  {session.peer_name} · {session.manifest.files.length} file
+                </span>
+                <span className="transfer-peer">
+                  ({formatBytes(session.manifest.total_size)})
+                </span>
+              </div>
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-xs"
+                  onClick={() => void resumeTransfer(session.transfer_id).catch(() => {})}
+                >
+                  Tiếp tục
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => void dismissInterrupted(session.transfer_id)}
+                >
+                  Xóa
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </footer>
+  );
+}

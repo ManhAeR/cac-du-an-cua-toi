@@ -6,6 +6,7 @@ directories:
 files:
   - dist/**
   - dist-main/**
+  - assets/**
   - package.json
 win:
   requestedExecutionLevel: asInvoker

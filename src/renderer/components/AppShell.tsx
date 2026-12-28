@@ -1,12 +1,40 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { ReceiveMode } from '../../shared/protocol';
 import { type NavTab, useAppStore } from '../store/appStore';
+import {
+  BrandMarkIcon,
+  HistoryNavIcon,
+  MoonIcon,
+  SendNavIcon,
+  SettingsNavIcon,
+  ShieldNavIcon,
+  SunIcon,
+} from './Icons';
 
-const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: string }> = [
-  { id: 'send', label: 'Gửi', icon: '↗' },
-  { id: 'history', label: 'Lịch sử', icon: '◷' },
-  { id: 'trusted', label: 'Tin cậy', icon: '★' },
-  { id: 'settings', label: 'Cài đặt', icon: '⚙' },
+type ThemeMode = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'landrop-theme';
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+  } catch {
+    // Fallback to light mode in restricted/test environments.
+  }
+  return 'light';
+}
+
+const NAV_ITEMS: Array<{ id: NavTab; label: string; renderIcon: () => ReactNode }> = [
+  { id: 'send', label: 'Gửi', renderIcon: () => <SendNavIcon /> },
+  { id: 'history', label: 'Lịch sử', renderIcon: () => <HistoryNavIcon /> },
+  { id: 'trusted', label: 'Tin cậy', renderIcon: () => <ShieldNavIcon /> },
+  { id: 'settings', label: 'Cài đặt', renderIcon: () => <SettingsNavIcon /> },
 ];
 
 const RECEIVE_MODE_OPTIONS: Array<{ value: ReceiveMode; label: string }> = [
@@ -38,6 +66,17 @@ export function AppShell({
     showToast,
   } = useAppStore();
 
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [theme]);
+
   const currentMode: ReceiveMode = settings?.receiveMode ?? localInfo?.receive_mode ?? 'ask_always';
   const isDisabled = currentMode === 'disabled';
 
@@ -55,7 +94,7 @@ export function AppShell({
       <header className="topbar">
         <div className="brand-group">
           <div className="brand-logo" aria-hidden="true">
-            LD
+            <BrandMarkIcon size={20} />
           </div>
           <div>
             <h1 className="brand-title">LanDrop</h1>
@@ -63,15 +102,27 @@ export function AppShell({
           </div>
         </div>
 
-        <div
-          className={`status-pill ${isDisabled ? 'status-pill-muted' : 'status-pill-ready'}`}
-          title={localInfo ? `Mã thiết bị: ${localInfo.device_id}` : undefined}
-        >
-          <span className="status-dot" aria-hidden="true" />
-          <span>
-            {isDisabled ? 'Tắt nhận' : 'Sẵn sàng'}
-            {localInfo ? ` - ${localInfo.display_name} (${localInfo.ip})` : ''}
-          </span>
+        <div className="topbar-actions">
+          <div
+            className={`status-pill ${isDisabled ? 'status-pill-muted' : 'status-pill-ready'}`}
+            title={localInfo ? `Mã thiết bị: ${localInfo.device_id}` : undefined}
+          >
+            <span className={`status-dot ${isDisabled ? '' : 'status-dot-pulse'}`} aria-hidden="true" />
+            <span>
+              {isDisabled ? 'Tắt nhận' : 'Sẵn sàng'}
+              {localInfo ? ` - ${localInfo.display_name} (${localInfo.ip})` : ''}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+          >
+            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+          </button>
         </div>
       </header>
 
@@ -116,7 +167,7 @@ export function AppShell({
                   onClick={() => setActiveTab(item.id)}
                 >
                   <span className="nav-icon" aria-hidden="true">
-                    {item.icon}
+                    {item.renderIcon()}
                   </span>
                   <span className="nav-label">{item.label}</span>
                   {badgeCount > 0 && (

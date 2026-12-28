@@ -2,6 +2,7 @@ import { type DragEvent, type FormEvent, useMemo, useState } from 'react';
 import type { PeerRecord } from '../../shared/protocol';
 import { getBaseName, getDroppedFilePaths } from '../lib/ipc';
 import { useAppStore } from '../store/appStore';
+import { MonitorIcon, UploadCloudIcon, WifiRadarIcon } from './Icons';
 
 function formatOsLabel(os: string): string {
   const lower = os.toLowerCase();
@@ -402,8 +403,11 @@ export function SendView() {
         </div>
 
         {peers.length === 0 ? (
-          <div className="empty-state">
-            <p>Chưa tìm thấy thiết bị LanDrop nào khác trong mạng LAN.</p>
+          <div className="empty-state empty-state-radar">
+            <div className="empty-icon-circle" aria-hidden="true">
+              <WifiRadarIcon size={26} />
+            </div>
+            <p className="empty-title">Chưa tìm thấy thiết bị LanDrop nào khác trong mạng LAN.</p>
             <p className="empty-hint">
               Hãy mở LanDrop trên máy kia hoặc bấm <strong>+ Nhập IP</strong> để kết nối thủ công.
             </p>
@@ -424,6 +428,9 @@ export function SendView() {
                     checked={isSelected}
                     onChange={() => togglePeer(peer.device_id)}
                   />
+                  <div className={`peer-avatar ${isSelected ? 'peer-avatar-selected' : ''}`} aria-hidden="true">
+                    <MonitorIcon size={17} />
+                  </div>
                   <div className="peer-card-body">
                     <div className="peer-card-top">
                       <span className="peer-name">{peer.display_name}</span>
@@ -507,9 +514,16 @@ export function SendView() {
                 e.preventDefault();
                 setIsDragOver(true);
               }}
-              onDragLeave={() => setIsDragOver(false)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setIsDragOver(false);
+                }
+              }}
               onDrop={handleDrop}
             >
+              <div className="dropzone-icon" aria-hidden="true">
+                <UploadCloudIcon size={28} />
+              </div>
               <p className="dropzone-title">Kéo thả file hoặc thư mục vào đây</p>
               <p className="dropzone-sub">
                 Truyền trực tiếp qua TLS nội bộ, giữ nguyên cấu trúc thư mục.

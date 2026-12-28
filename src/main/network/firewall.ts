@@ -87,7 +87,7 @@ export async function diagnoseFirewall(
     return {
       ok: false,
       bound_port: boundPort,
-      message: 'LanDrop server failed to bind a local TCP port.',
+      message: 'Máy chủ LanDrop không thể mở cổng TCP nội bộ.',
       fix_command: fixCommand,
     };
   }
@@ -112,11 +112,11 @@ export async function diagnoseFirewall(
       ok: false,
       bound_port: boundPort,
       message:
-        'No active Windows Firewall allow rule for LanDrop was detected on Private/Domain profiles.',
+        'Chưa phát hiện luật cho phép LanDrop qua Windows Firewall trên mạng Private/Domain.',
       fix_command: fixCommand,
     };
   } catch (err) {
-    const detail = err instanceof Error ? err.message : 'Unable to query firewall status.';
+    const detail = err instanceof Error ? err.message : 'Không thể kiểm tra trạng thái tường lửa Windows.';
     return {
       ok: false,
       bound_port: boundPort,

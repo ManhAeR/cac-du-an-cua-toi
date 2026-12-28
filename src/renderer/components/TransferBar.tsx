@@ -37,7 +37,7 @@ export function TransferBar() {
                 <div className="transfer-metrics">
                   <span>{pct}%</span>
                   <span>{formatSpeed(tx.speedBps)}</span>
-                  <span>ETA: {formatEta(tx.etaSecs)}</span>
+                  <span>Còn lại: {formatEta(tx.etaSecs)}</span>
                 </div>
 
                 <button

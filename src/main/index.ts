@@ -50,12 +50,14 @@ function sendToRenderer(channel: string, payload: unknown): void {
 }
 
 function createMainWindow(): BrowserWindow {
+  const windowIconPath = path.join(__dirname, '../../assets/icon.png');
   const win = new BrowserWindow({
-    width: 960,
-    height: 680,
+    width: 1040,
+    height: 700,
     minWidth: 780,
     minHeight: 540,
-    title: 'LanDrop',
+    title: 'LanDrop — Chuyển văn bản & tệp mạng LAN',
+    icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

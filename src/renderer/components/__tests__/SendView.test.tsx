@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -280,8 +281,8 @@ describe('SendView', () => {
       }
     });
 
-    expect(await screen.findByText('ETA: --')).toBeInTheDocument();
-    expect(screen.queryByText('ETA: 0 giây')).not.toBeInTheDocument();
+    expect(await screen.findByText('Còn lại: --')).toBeInTheDocument();
+    expect(screen.queryByText('Còn lại: 0 giây')).not.toBeInTheDocument();
   });
 
   it('retries pin_required using authoritative peerDeviceId even when backend returns fewer transferIds', async () => {

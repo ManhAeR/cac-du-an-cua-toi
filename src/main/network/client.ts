@@ -1094,8 +1094,6 @@ export class TransferClient extends EventEmitter {
           return;
         }
 
-        failureStartMs = undefined;
-        attempt = 0;
         active.sessionToken = prepareResp.session_token!;
         this.saveInterrupted(active, manifest, localPaths);
 
@@ -1228,10 +1226,11 @@ export class TransferClient extends EventEmitter {
             return;
           }
 
-          const delay =
-            err instanceof ResyncRequiredError
-              ? 0
-              : Math.min(this.retryDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS, remainingMs);
+          const delay = Math.min(
+            this.retryDelayMs * 2 ** attempt,
+            MAX_RETRY_DELAY_MS,
+            remainingMs,
+          );
           attempt += 1;
           try {
             await sleepAbortable(delay, signal);

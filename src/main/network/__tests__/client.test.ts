@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +13,7 @@ import {
 } from '../../../shared/protocol';
 import { computeVerificationCode, derivePinSecret } from '../../security/auth';
 import { loadOrCreateIdentity, type DeviceIdentity } from '../../security/identity';
+import { buildTlsServerOptions } from '../../security/tls';
 import { AppStore } from '../../storage/db';
 import {
   TransferServer,
@@ -715,4 +717,108 @@ describe('TransferClient', () => {
       .find((entry) => entry.transfer_id === transferId);
     expect(cancelledHistory?.status).toBe('cancelled');
   }, 30_000);
+
+  it('terminates within reconnectWindowMs with backoff when prepare succeeds but chunk PUT repeatedly returns unexpected_chunk_index', async () => {
+    let prepareCalls = 0;
+    let chunkCalls = 0;
+
+    const fakeServer = https.createServer(buildTlsServerOptions(receiverIdentity), (req, res) => {
+      const pathname = new URL(req.url ?? '/', 'https://localhost').pathname;
+      req.resume();
+      req.on('end', () => {
+        if (req.method === 'POST' && pathname === '/v1/auth/challenge') {
+          const payload = JSON.stringify({
+            nonce: crypto.randomBytes(32).toString('hex'),
+            expires_at: Date.now() + 60_000,
+            receiver_tls_fp: receiverIdentity.tlsCertFingerprint,
+          });
+          res.writeHead(200, {
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(payload),
+          });
+          res.end(payload);
+          return;
+        }
+        if (req.method === 'POST' && pathname === '/v1/transfers/prepare') {
+          prepareCalls += 1;
+          const payload = JSON.stringify({
+            status: 'accepted',
+            session_token: 'tok-resync-loop',
+            resume_chunks: { 'file-1': 0 },
+          });
+          res.writeHead(200, {
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(payload),
+          });
+          res.end(payload);
+          return;
+        }
+        if (req.method === 'PUT' && pathname.includes('/chunks/')) {
+          chunkCalls += 1;
+          const payload = JSON.stringify({ error: 'unexpected_chunk_index' });
+          res.writeHead(409, {
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(payload),
+          });
+          res.end(payload);
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      fakeServer.once('error', reject);
+      fakeServer.listen(0, '127.0.0.1', () => {
+        fakeServer.off('error', reject);
+        resolve();
+      });
+    });
+
+    const addr = fakeServer.address();
+    if (!addr || typeof addr === 'string') {
+      throw new Error('Failed to bind fake TLS server');
+    }
+
+    const sourceFile = path.join(tmpDir, 'resync-loop.bin');
+    fs.writeFileSync(sourceFile, crypto.randomBytes(1024));
+
+    const client = new TransferClient(senderIdentity, senderStore, {
+      chunkSize: CHUNK_SIZE_BYTES,
+      reconnectWindowMs: 250,
+      retryDelayMs: 40,
+      requestTimeoutMs: 2_000,
+    });
+    clients.push(client);
+    const peer = toPeerRecord(receiverIdentity, 'Spinning Peer', addr.port);
+
+    try {
+      const interruptedPromise = waitForEvent<{
+        transferId: string;
+        peerDeviceId: string;
+        reason: string;
+      }>(client, 'interrupted', undefined, 1_500);
+
+      const startedAt = Date.now();
+      const [transferId] = await client.sendPaths([peer], [sourceFile]);
+      const interrupted = await interruptedPromise;
+      const elapsedMs = Date.now() - startedAt;
+
+      expect(interrupted.transferId).toBe(transferId);
+      expect(interrupted.reason).toBe('unexpected_chunk_index');
+      expect(elapsedMs).toBeGreaterThanOrEqual(200);
+      expect(elapsedMs).toBeLessThan(1_500);
+      expect(prepareCalls).toBeGreaterThanOrEqual(2);
+      expect(chunkCalls).toBeGreaterThanOrEqual(2);
+      expect(chunkCalls).toBeLessThanOrEqual(8);
+      expect(senderStore.getInterruptedSession(transferId)).toBeDefined();
+    } finally {
+      client.destroy();
+      await new Promise<void>((resolve) => {
+        fakeServer.close(() => resolve());
+        fakeServer.closeAllConnections?.();
+      });
+    }
+  }, 5_000);
 });

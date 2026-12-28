@@ -1,11 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, app, clipboard, ipcMain, shell } from 'electron';
-import {
-  DEFAULT_PORT,
-  PROTOCOL_VERSION,
-  type IncomingPrompt,
-} from '../shared/protocol';
+import { PROTOCOL_VERSION, type IncomingPrompt } from '../shared/protocol';
 import {
   IPC_EVENTS,
   type TransferCompletedEventPayload,
@@ -135,20 +131,20 @@ async function bootstrap(): Promise<void> {
       device_id: identity.deviceId,
       display_name: initialSettings.displayName,
       os: process.platform,
-      tcp_port: boundPort || DEFAULT_PORT,
+      tcp_port: boundPort,
       pin_required:
         initialSettings.pinEnabled && Boolean(initialSettings.pinSecretHex),
       pubkey_short: identity.pubkeyShort,
     },
     { preferredNic: initialSettings.preferredNic },
   );
-  await discovery.start().catch(() => undefined);
+  if (boundPort > 0) {
+    await discovery.start().catch(() => undefined);
+  }
 
   client = new TransferClient(identity, store);
 
   let currentHotkey = initialSettings.globalHotkey;
-
-  mainWindow = createMainWindow();
 
   controller = new AppController({
     identity,
@@ -168,10 +164,9 @@ async function bootstrap(): Promise<void> {
       }
     },
     openPath: async (targetPath) => {
-      if (!fs.existsSync(targetPath)) {
-        fs.mkdirSync(targetPath, { recursive: true });
+      if (fs.statSync(targetPath).isDirectory()) {
+        await shell.openPath(targetPath);
       }
-      await shell.openPath(targetPath);
     },
     readClipboard: () => clipboard.readText(),
     writeClipboard: (text) => clipboard.writeText(text),
@@ -206,6 +201,8 @@ async function bootstrap(): Promise<void> {
     },
     iconPath: fs.existsSync(iconCandidate) ? iconCandidate : undefined,
   });
+
+  mainWindow = createMainWindow();
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

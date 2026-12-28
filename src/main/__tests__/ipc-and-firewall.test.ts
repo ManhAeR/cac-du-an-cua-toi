@@ -257,4 +257,51 @@ describe('AppController', () => {
 
     expect(emitEvent).toHaveBeenCalledWith('security:key_mismatch', payload);
   });
+
+  it('updateSettings does not call discovery.updateBeacon when server boundPort is 0', () => {
+    const { controller, server, discovery } = createHarness();
+    server.boundPort = 0;
+
+    controller.updateSettings({ displayName: 'Unbound PC' });
+
+    expect(discovery.updateBeacon).not.toHaveBeenCalled();
+  });
+
+  it('openFolder rejects paths outside downloadDir and never creates them', async () => {
+    const { controller, store, openPath } = createHarness();
+    const outsideDir = path.join(
+      path.dirname(store.getSettings().downloadDir),
+      'outside-dir',
+    );
+
+    await expect(controller.openFolder(outsideDir)).rejects.toThrow(
+      /inside the download directory/i,
+    );
+    expect(fs.existsSync(outsideDir)).toBe(false);
+    expect(openPath).not.toHaveBeenCalled();
+  });
+
+  it('openFolder opens the parent directory when given a file inside downloadDir', async () => {
+    const { controller, store, openPath } = createHarness();
+    const downloadDir = store.getSettings().downloadDir;
+    const nestedDir = path.join(downloadDir, 'sub');
+    fs.mkdirSync(nestedDir, { recursive: true });
+    const receivedFile = path.join(nestedDir, 'demo.exe');
+    fs.writeFileSync(receivedFile, 'MZ');
+
+    await controller.openFolder(receivedFile);
+
+    expect(openPath).toHaveBeenCalledWith(fs.realpathSync(nestedDir));
+  });
+
+  it('openFolder creates and opens default downloadDir when called without targetPath', async () => {
+    const { controller, store, openPath } = createHarness();
+    const downloadDir = store.getSettings().downloadDir;
+    expect(fs.existsSync(downloadDir)).toBe(false);
+
+    await controller.openFolder();
+
+    expect(fs.existsSync(downloadDir)).toBe(true);
+    expect(openPath).toHaveBeenCalledWith(path.resolve(downloadDir));
+  });
 });

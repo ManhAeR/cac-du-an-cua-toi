@@ -1,6 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type Electron from 'electron';
 import {
-  DEFAULT_PORT,
   PROTOCOL_VERSION,
   type AppSettings,
   type FirewallStatus,
@@ -68,6 +69,17 @@ function redactSettings(settings: AppSettings): AppSettings {
   const copy: AppSettings = { ...settings };
   delete copy.pinSecretHex;
   return copy;
+}
+
+function isSameOrInsideDir(rootDir: string, candidate: string): boolean {
+  const normalizedRoot = process.platform === 'win32' ? rootDir.toLowerCase() : rootDir;
+  const normalizedCandidate =
+    process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+  const rel = path.relative(normalizedRoot, normalizedCandidate);
+  return (
+    rel === '' ||
+    (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
+  );
 }
 
 function buildSettingsPatch(input: UpdateSettingsInput): Partial<AppSettings> {
@@ -231,16 +243,18 @@ export class AppController {
     const patch = buildSettingsPatch(input);
     const saved = this.store.saveSettings(patch);
 
-    this.discovery.updateBeacon({
-      type: 'announce',
-      protocol_version: PROTOCOL_VERSION,
-      device_id: this.identity.deviceId,
-      display_name: saved.displayName,
-      os: process.platform,
-      tcp_port: this.server.boundPort || DEFAULT_PORT,
-      pin_required: saved.pinEnabled && Boolean(saved.pinSecretHex),
-      pubkey_short: this.identity.pubkeyShort,
-    });
+    if (this.server.boundPort > 0) {
+      this.discovery.updateBeacon({
+        type: 'announce',
+        protocol_version: PROTOCOL_VERSION,
+        device_id: this.identity.deviceId,
+        display_name: saved.displayName,
+        os: process.platform,
+        tcp_port: this.server.boundPort,
+        pin_required: saved.pinEnabled && Boolean(saved.pinSecretHex),
+        pubkey_short: this.identity.pubkeyShort,
+      });
+    }
 
     if ('preferredNic' in input) {
       this.discovery.setPreferredNic(saved.preferredNic ?? null);
@@ -257,8 +271,35 @@ export class AppController {
   }
 
   async openFolder(targetPath?: string): Promise<void> {
-    const resolved = targetPath ?? this.store.getSettings().downloadDir;
-    await this.openPath?.(resolved);
+    const downloadDir = path.resolve(this.store.getSettings().downloadDir);
+
+    if (targetPath === undefined) {
+      fs.mkdirSync(downloadDir, { recursive: true });
+      await this.openPath?.(downloadDir);
+      return;
+    }
+
+    if (typeof targetPath !== 'string' || targetPath.trim().length === 0) {
+      throw new Error('Target path must be a non-empty string.');
+    }
+
+    const resolvedTarget = path.resolve(targetPath);
+    if (!isSameOrInsideDir(downloadDir, resolvedTarget)) {
+      throw new Error('Target path must be inside the download directory.');
+    }
+    if (!fs.existsSync(resolvedTarget)) {
+      throw new Error('Target path does not exist.');
+    }
+
+    const realDownloadDir = fs.realpathSync(downloadDir);
+    const realTarget = fs.realpathSync(resolvedTarget);
+    if (!isSameOrInsideDir(realDownloadDir, realTarget)) {
+      throw new Error('Target path escapes the download directory.');
+    }
+
+    const stat = fs.statSync(realTarget);
+    const dirToOpen = stat.isDirectory() ? realTarget : path.dirname(realTarget);
+    await this.openPath?.(dirToOpen);
   }
 
   checkFirewallStatus(): Promise<FirewallStatus> {

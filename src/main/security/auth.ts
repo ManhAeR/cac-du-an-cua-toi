@@ -117,7 +117,7 @@ export function computePinProof(
   pinSaltHex?: string,
 ): string {
   const secret =
-    pinSaltHex && isValidHex(pinSaltHex, PIN_SALT_BYTES)
+    pinSaltHex !== undefined
       ? derivePinSecretV2(pin, pinSaltHex)
       : derivePinSecret(pin);
   return crypto

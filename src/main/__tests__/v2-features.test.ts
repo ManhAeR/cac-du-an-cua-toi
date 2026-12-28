@@ -47,6 +47,9 @@ describe('v1.1 & v2.0 backend features', () => {
     const secretV1 = derivePinSecret('9876');
     const proofV1 = computePinProof('9876', 'nonce-a', 'fp-1');
     expect(verifyPinProof(secretV1, 'nonce-a', 'fp-1', proofV1)).toBe(true);
+
+    // Malformed non-undefined pin_salt must NOT silently downgrade to v1 SHA-256
+    expect(() => computePinProof('9876', 'nonce-a', 'fp-1', 'bad-salt')).toThrow();
   });
 
   it('renames trusted peers, clears/deletes history, and persists new v1.1/v2 settings', () => {
@@ -187,9 +190,14 @@ describe('v1.1 & v2.0 backend features', () => {
     // Initial clipboard content is seeded, not broadcast
     expect(await sync.pollOnce()).toBe(false);
 
-    // Incoming remote text marked -> must NOT bounce back
-    clipText = 'from-remote';
-    sync.markIncomingText('from-remote');
+    // Incoming remote text marked with LF -> Windows CRLF normalized read must NOT bounce back
+    clipText = 'line1\r\nline2';
+    sync.markIncomingText('line1\nline2');
+    expect(await sync.pollOnce()).toBe(false);
+    expect(sendText).not.toHaveBeenCalled();
+
+    // PEM private keys are never synced automatically
+    clipText = '-----BEGIN PRIVATE KEY-----\nSECRET\n-----END PRIVATE KEY-----';
     expect(await sync.pollOnce()).toBe(false);
     expect(sendText).not.toHaveBeenCalled();
 
@@ -232,12 +240,15 @@ describe('v1.1 & v2.0 backend features', () => {
       expect(htmlRes.status).toBe(200);
       expect(htmlRes.body.toString('utf8')).toContain('LanDrop Web');
 
-      // Wrong PIN rejected
+      // Wrong PIN rejected (including multi-byte UTF-8 without crashing with 500)
       const badRes = await req(`${status.url!}/files`, {
         method: 'GET',
-        headers: { 'x-webdrop-pin': '0000' },
+        headers: { 'x-webdrop-pin': '123é' },
       });
       expect(badRes.status).toBe(401);
+
+      // HTML page uses DOM APIs (no unsafe innerHTML concatenation of filenames)
+      expect(htmlRes.body.toString('utf8')).not.toContain('box.innerHTML');
 
       // Upload text with valid PIN
       const txtRes = await req(

@@ -181,10 +181,10 @@ export function generateQrMatrix(text: string): boolean[][] {
   // Place codeword bits in zigzag columns with Mask 0 ((r + c) % 2 === 0)
   const maskIndex = 0;
   let bitIdx = 0;
+  let upward = true;
   const totalBits = codewords.length * 8;
   for (let right = n - 1; right >= 1; right -= 2) {
     if (right === 6) right = 5;
-    const upward = ((n - 1 - right) / 2) % 2 === 0;
     for (let step = 0; step < n; step += 1) {
       const r = upward ? n - 1 - step : step;
       for (let offset = 0; offset < 2; offset += 1) {
@@ -198,6 +198,7 @@ export function generateQrMatrix(text: string): boolean[][] {
         grid[r][c] = (r + c) % 2 === 0 ? !bit : bit;
       }
     }
+    upward = !upward;
   }
 
   // Write format info bits for ECC-L + mask 0

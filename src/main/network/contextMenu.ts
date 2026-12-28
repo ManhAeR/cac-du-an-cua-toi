@@ -35,22 +35,31 @@ function defaultRegRunner(
 export function extractLaunchFilePaths(
   argv: string[],
   existsCheck: (candidate: string) => boolean = (p) => fs.existsSync(p),
+  baseDir?: string,
 ): string[] {
   const seen = new Set<string>();
   const results: string[] = [];
+  let afterDoubleDash = false;
 
   // Skip argv[0] (electron / LanDrop executable).
   for (let i = 1; i < argv.length; i += 1) {
     const raw = argv[i]?.trim();
-    if (!raw || raw.startsWith('-') || raw === '.') {
+    if (!raw) {
+      continue;
+    }
+    if (!afterDoubleDash && raw === '--') {
+      afterDoubleDash = true;
+      continue;
+    }
+    if (!afterDoubleDash && (raw.startsWith('-') || raw === '.')) {
       continue;
     }
     const lower = raw.toLowerCase();
     // Skip main JS entry path when launched via `electron dist-main/main/index.js`.
-    if (lower.endsWith('index.js') && lower.includes('dist-main')) {
+    if (!afterDoubleDash && lower.endsWith('index.js') && lower.includes('dist-main')) {
       continue;
     }
-    const resolved = path.resolve(raw);
+    const resolved = baseDir ? path.resolve(baseDir, raw) : path.resolve(raw);
     if (!seen.has(resolved) && existsCheck(resolved)) {
       seen.add(resolved);
       results.push(resolved);

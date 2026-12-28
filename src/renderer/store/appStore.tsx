@@ -77,7 +77,7 @@ export interface AppStoreValue {
   draftText: string;
   setDraftText: (text: string) => void;
   prefilledPaths: string[];
-  consumePrefilledPaths: () => string[];
+  clearPrefilledPaths: () => void;
   webDrop: WebDropStatus;
   toast: ToastMessage | null;
   dismissToast: () => void;
@@ -668,13 +668,8 @@ export function AppStoreProvider({
     [api, webDrop],
   );
 
-  const consumePrefilledPaths = useCallback(() => {
-    let items: string[] = [];
-    setPrefilledPaths((prev) => {
-      items = prev;
-      return [];
-    });
-    return items;
+  const clearPrefilledPaths = useCallback(() => {
+    setPrefilledPaths([]);
   }, []);
 
   const dismissVerificationCode = useCallback((transferId: string) => {
@@ -718,7 +713,7 @@ export function AppStoreProvider({
       draftText,
       setDraftText,
       prefilledPaths,
-      consumePrefilledPaths,
+      clearPrefilledPaths,
       webDrop,
       toast,
       dismissToast,
@@ -771,7 +766,7 @@ export function AppStoreProvider({
       outgoingPayloads,
       draftText,
       prefilledPaths,
-      consumePrefilledPaths,
+      clearPrefilledPaths,
       webDrop,
       toast,
       dismissToast,

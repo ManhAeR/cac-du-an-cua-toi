@@ -391,10 +391,11 @@ export class ChunkPartWriter {
     totalSize: number,
     sourceMtime: number,
     chunkSize: number = CHUNK_SIZE_BYTES,
+    destDir?: string,
   ): ChunkPartWriter {
     validateFileSpec(totalSize, sourceMtime, chunkSize);
     const normalizedRelPath = sanitizeRelativePath(safeRelPath);
-    const destPath = resolveInsideDownloadDir(downloadDir, normalizedRelPath);
+    const destPath = resolveInsideDownloadDir(destDir ?? downloadDir, normalizedRelPath);
     const { safeFileId, transferDir, partPath, metaPath } = getStagePaths(
       downloadDir,
       transferId,

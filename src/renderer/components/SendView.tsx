@@ -24,7 +24,7 @@ export function SendView() {
     outgoingPayloads,
     interrupted,
     prefilledPaths,
-    consumePrefilledPaths,
+    clearPrefilledPaths,
     webDrop,
     dismissVerificationCode,
     dismissPinRequiredError,
@@ -76,13 +76,11 @@ export function SendView() {
 
   useEffect(() => {
     if (prefilledPaths.length > 0) {
-      const incoming = consumePrefilledPaths();
-      if (incoming.length > 0) {
-        appendPaths(incoming);
-        showToast('info', `Đã nạp ${incoming.length} mục từ Windows Explorer.`);
-      }
+      appendPaths(prefilledPaths);
+      clearPrefilledPaths();
+      showToast('info', `Đã nạp ${prefilledPaths.length} mục từ Windows Explorer.`);
     }
-  }, [prefilledPaths, consumePrefilledPaths, showToast]);
+  }, [prefilledPaths, clearPrefilledPaths, showToast]);
 
   const peerById = useMemo(() => {
     const map = new Map<string, PeerRecord>();
@@ -266,6 +264,7 @@ export function SendView() {
       if (hasPaths) {
         await sendPaths(activeSelectedIds, selectedPaths, pins);
         setSelectedPaths([]);
+        setStagedImages({});
       }
       setPinPromptPeers([]);
       setPinValues({});

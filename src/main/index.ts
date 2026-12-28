@@ -152,6 +152,7 @@ function shutdownServices(): Promise<void> {
     trayManager?.dispose();
     trayManager = null;
 
+    await controller?.stopWebDrop().catch(() => undefined);
     controller?.dispose();
     controller = null;
 
@@ -208,6 +209,16 @@ async function bootstrap(): Promise<void> {
 
   clipboardSync = new ClipboardSyncService({
     readClipboardText: () => clipboard.readText(),
+    hasConcealedFormat: () => {
+      const formats = clipboard.availableFormats().map((f) => f.toLowerCase());
+      return formats.some(
+        (f) =>
+          f.includes('excludeclipboardcontentfrommonitorprocessing') ||
+          f.includes('concealedtype') ||
+          f.includes('transienttype') ||
+          f.includes('canincludeinclipboardhistory'),
+      );
+    },
     listPeers: () => discovery?.listPeers() ?? [],
     listTrustedPeers: () => store?.listTrustedPeers() ?? [],
     sendText: (peers, text) => client!.sendText(peers, text),
@@ -311,11 +322,15 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', (_event, commandLine) => {
+  app.on('second-instance', (_event, commandLine, workingDirectory) => {
     showMainWindow();
-    const extraPaths = extractLaunchFilePaths(commandLine);
+    const extraPaths = extractLaunchFilePaths(commandLine, undefined, workingDirectory);
     if (extraPaths.length > 0) {
-      sendToRenderer(IPC_EVENTS.UI_PREFILL_PATHS, { paths: extraPaths });
+      if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading()) {
+        pendingLaunchPaths.push(...extraPaths);
+      } else {
+        sendToRenderer(IPC_EVENTS.UI_PREFILL_PATHS, { paths: extraPaths });
+      }
     }
   });
 

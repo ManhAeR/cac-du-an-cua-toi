@@ -107,6 +107,9 @@ function resolveTransferDownloadDir(
     const cleaned = senderDisplayName
       .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
       .replace(/[. ]+$/g, '')
+      .trim()
+      .slice(0, 64)
+      .replace(/[. ]+$/g, '')
       .trim();
     try {
       const safe = cleaned ? sanitizeRelativePath(cleaned) : 'Thiet-bi-LAN';
@@ -152,6 +155,7 @@ interface ActiveTransferSession {
   sessionToken: string;
   sender: DeviceInfo;
   downloadDir: string;
+  destDir: string;
   totalSize: number;
   chunkSize: number;
   createdAt: number;
@@ -762,7 +766,7 @@ export class TransferServer extends EventEmitter {
       nonce,
       expires_at: expiresAt,
       receiver_tls_fp: this.identity.tlsCertFingerprint,
-      ...(settings.pinEnabled && settings.pinSaltHex
+      ...(settings.pinEnabled && settings.pinSecretHex && settings.pinSaltHex
         ? { pin_salt: settings.pinSaltHex }
         : {}),
     };
@@ -911,9 +915,15 @@ export class TransferServer extends EventEmitter {
     const isTrusted = auth.trust.status === 'trusted';
     if (
       isTrusted &&
-      (settings.receiveMode === 'auto_accept_trusted' || settings.receiveMode === 'trusted_only')
+      (settings.receiveMode === 'auto_accept_trusted' ||
+        settings.receiveMode === 'trusted_only' ||
+        (prompt.kind === 'text' && Boolean(settings.clipboardSyncEnabled)))
     ) {
-      return { accepted: true, trust_sender: false, copy_text: false };
+      return {
+        accepted: true,
+        trust_sender: false,
+        copy_text: prompt.kind === 'text' && Boolean(settings.clipboardSyncEnabled),
+      };
     }
 
     const fullPrompt: IncomingPrompt = {
@@ -1080,6 +1090,7 @@ export class TransferServer extends EventEmitter {
               fileState.spec.size,
               fileState.spec.mtime,
               session.chunkSize,
+              session.destDir,
             );
           const savedPath = await writer.finalize();
           fileState.writer = undefined;
@@ -1233,7 +1244,8 @@ export class TransferServer extends EventEmitter {
       transferId: body.transfer_id,
       sessionToken,
       sender: body.sender,
-      downloadDir: targetDownloadDir,
+      downloadDir: settings.downloadDir,
+      destDir: targetDownloadDir,
       totalSize,
       chunkSize: body.chunk_size,
       createdAt: nowMs,
@@ -1292,6 +1304,7 @@ export class TransferServer extends EventEmitter {
         0,
         fileState.spec.mtime,
         session.chunkSize,
+        session.destDir,
       );
       fileState.savedPath = await writer.finalize();
       fileState.finalized = true;
@@ -1440,6 +1453,7 @@ export class TransferServer extends EventEmitter {
           fileState.spec.size,
           fileState.spec.mtime,
           session.chunkSize,
+          session.destDir,
         );
       }
 

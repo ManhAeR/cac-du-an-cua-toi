@@ -473,6 +473,10 @@ export class AppController {
       if (event.copyText && event.text !== undefined) {
         this.clipboardSync?.markIncomingText(event.text);
         this.writeClipboard?.(event.text);
+        const normalized = this.readClipboard?.();
+        if (normalized) {
+          this.clipboardSync?.markIncomingText(normalized);
+        }
       }
       const payload: TransferCompletedEventPayload = {
         direction: 'received',

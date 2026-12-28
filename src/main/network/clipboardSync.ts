@@ -3,22 +3,29 @@ import type { PeerRecord, TrustedPeer } from '../../shared/protocol';
 
 const DEFAULT_POLL_INTERVAL_MS = 650;
 const MAX_SYNC_TEXT_BYTES = 256 * 1024; // 256 KiB cap for automatic background clipboard sync
+const PRIVATE_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
 
 export interface ClipboardSyncDeps {
   readClipboardText: () => string;
+  hasConcealedFormat?: () => boolean;
   listPeers: () => PeerRecord[];
   listTrustedPeers: () => TrustedPeer[];
   sendText: (peers: PeerRecord[], text: string) => Promise<string[]>;
   pollIntervalMs?: number;
 }
 
+function normalizeClipboardText(text: string): string {
+  return text.replace(/\r\n/g, '\n');
+}
+
 function hashText(text: string): string {
-  return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+  return crypto.createHash('sha256').update(normalizeClipboardText(text), 'utf8').digest('hex');
 }
 
 /**
  * Optional 2-way clipboard synchronization between online Trusted Peers.
- * Uses content hashing (`lastSeenHash`) to prevent echo loops across machines.
+ * Normalizes line endings and tracks content hashes to prevent cross-OS echo loops,
+ * and skips concealed password-manager formats or PEM private keys.
  */
 export class ClipboardSyncService {
   private readonly deps: ClipboardSyncDeps;
@@ -38,7 +45,6 @@ export class ClipboardSyncService {
     }
     this.enabled = enabled;
     if (enabled) {
-      // Seed current clipboard hash so enabling sync does not immediately broadcast old clipboard contents.
       const current = this.safeReadClipboard();
       this.lastSeenHash = current ? hashText(current) : null;
       this.timer = setInterval(() => {
@@ -57,7 +63,7 @@ export class ClipboardSyncService {
 
   /**
    * Marks text received from a remote peer so the next poll tick does not
-   * re-broadcast it back to the LAN (loop prevention).
+   * re-broadcast it back to the LAN (loop prevention, CRLF-normalized).
    */
   markIncomingText(text: string): void {
     if (text.length > 0) {
@@ -69,8 +75,16 @@ export class ClipboardSyncService {
     if (!this.enabled) {
       return false;
     }
+    if (this.safeHasConcealedFormat()) {
+      return false;
+    }
     const text = this.safeReadClipboard();
-    if (!text || Buffer.byteLength(text, 'utf8') > MAX_SYNC_TEXT_BYTES) {
+    if (
+      !text ||
+      text.trim().length === 0 ||
+      Buffer.byteLength(text, 'utf8') > MAX_SYNC_TEXT_BYTES ||
+      PRIVATE_KEY_RE.test(text)
+    ) {
       return false;
     }
     const digest = hashText(text);
@@ -102,6 +116,14 @@ export class ClipboardSyncService {
       return this.deps.readClipboardText();
     } catch {
       return '';
+    }
+  }
+
+  private safeHasConcealedFormat(): boolean {
+    try {
+      return Boolean(this.deps.hasConcealedFormat?.());
+    } catch {
+      return false;
     }
   }
 }

@@ -6,8 +6,9 @@ import path from 'node:path';
 import type { WebDropSharedFile, WebDropStatus } from '../../shared/protocol';
 import type { AppStore } from '../storage/db';
 import {
+  InsufficientDiskSpaceError,
+  PathSanitizationError,
   checkDiskSpace,
-  resolveCollisionPath,
   sanitizeRelativePath,
   toWindowsExtendedPath,
 } from '../storage/files';
@@ -15,9 +16,24 @@ import {
 const DEFAULT_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_WEB_TEXT_BYTES = 1024 * 1024; // 1 MiB
 const MAX_WEB_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
+const MAX_PIN_FAILURES = 6;
+const PIN_LOCKOUT_MS = 60_000;
 
 interface SharedFileInternal extends WebDropSharedFile {
   absPath: string;
+}
+
+interface PinFailureRecord {
+  count: number;
+  lockedUntil: number;
+}
+
+class WebHttpError extends Error {
+  readonly statusCode: number;
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+  }
 }
 
 export interface WebDropOptions {
@@ -30,7 +46,57 @@ function escapeHtml(str: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatCollisionCandidate(destPath: string, counter: number): string {
+  if (counter === 0) return destPath;
+  const dir = path.dirname(destPath);
+  const ext = path.extname(destPath);
+  const stem = path.basename(destPath, ext);
+  return path.join(dir, `${stem} (${counter})${ext}`);
+}
+
+async function claimUploadedFileAtomically(tempPath: string, desiredDest: string): Promise<string> {
+  const tempExt = toWindowsExtendedPath(path.resolve(tempPath));
+  for (let counter = 0; counter < 10_000; counter += 1) {
+    const candidate = path.resolve(formatCollisionCandidate(desiredDest, counter));
+    const candidateExt = toWindowsExtendedPath(candidate);
+    try {
+      await fs.promises.link(tempExt, candidateExt);
+      await fs.promises.unlink(tempExt).catch(() => {});
+      return candidate;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'EEXIST') {
+        continue;
+      }
+      if (code === 'EXDEV' || code === 'ENOTSUP' || code === 'EPERM') {
+        // Atomic placeholder fallback when hard links are unavailable.
+        let handle: fs.promises.FileHandle | null = null;
+        try {
+          handle = await fs.promises.open(candidateExt, 'wx');
+          await handle.close();
+          handle = null;
+          await fs.promises.rename(tempExt, candidateExt);
+          return candidate;
+        } catch (fallbackErr) {
+          if (handle) {
+            await handle.close().catch(() => {});
+          }
+          const fbCode = (fallbackErr as NodeJS.ErrnoException).code;
+          if (fbCode === 'EEXIST') {
+            continue;
+          }
+          await fs.promises.unlink(candidateExt).catch(() => {});
+          throw fallbackErr;
+        }
+      }
+      throw err;
+    }
+  }
+  throw new Error('Too many filename collisions');
 }
 
 function buildWebDropHtml(token: string, deviceName: string): string {
@@ -87,13 +153,28 @@ const base='/w/${safeToken}';
 const pinEl=document.getElementById('pin');
 const setMsg=(id,text,isErr)=>{const el=document.getElementById(id);el.textContent=text;el.className=isErr?'msg err':'msg';};
 async function loadFiles(){
-  const r=await fetch(base+'/files',{headers:{'x-webdrop-pin':pinEl.value.trim()}});
+  const pin=pinEl.value.trim();
+  const r=await fetch(base+'/files',{headers:{'x-webdrop-pin':pin}});
+  if(r.status===429){setMsg('pinMsg','Quá nhiều lần nhập sai PIN. Vui lòng thử lại sau 1 phút.',true);return;}
   if(!r.ok){setMsg('pinMsg','Mã PIN không đúng hoặc phiên đã hết hạn.',true);return;}
   const data=await r.json();
   setMsg('pinMsg','Đã kết nối thành công!',false);
   const box=document.getElementById('sharedList');
+  box.textContent='';
   if(!data.files.length){box.textContent='Chưa có tệp nào được chia sẻ.';return;}
-  box.innerHTML=data.files.map(f=>'<div class="file-row"><span>'+f.name+'</span><a class="dl" href="'+base+'/download/'+encodeURIComponent(f.id)+'?pin='+encodeURIComponent(pinEl.value.trim())+'">Tải xuống</a></div>').join('');
+  for(const f of data.files){
+    const row=document.createElement('div');
+    row.className='file-row';
+    const nameSpan=document.createElement('span');
+    nameSpan.textContent=String(f.name||'');
+    const link=document.createElement('a');
+    link.className='dl';
+    link.href=base+'/download/'+encodeURIComponent(String(f.id||''))+'?pin='+encodeURIComponent(pin);
+    link.textContent='Tải xuống';
+    row.appendChild(nameSpan);
+    row.appendChild(link);
+    box.appendChild(row);
+  }
 }
 document.getElementById('unlockBtn').onclick=loadFiles;
 document.getElementById('sendTxtBtn').onclick=async()=>{
@@ -101,7 +182,7 @@ document.getElementById('sendTxtBtn').onclick=async()=>{
   if(!text.trim())return;
   const r=await fetch(base+'/text',{method:'POST',headers:{'content-type':'application/json','x-webdrop-pin':pinEl.value.trim()},body:JSON.stringify({text})});
   if(r.ok){document.getElementById('txt').value='';setMsg('txtMsg','Đã gửi văn bản thành công!',false);}
-  else setMsg('txtMsg','Gửi thất bại (kiểm tra lại mã PIN).',true);
+  else setMsg('txtMsg',r.status===429?'Quá nhiều lần sai PIN.':'Gửi thất bại (kiểm tra lại mã PIN).',true);
 };
 document.getElementById('sendFileBtn').onclick=async()=>{
   const files=document.getElementById('fileInput').files;
@@ -126,7 +207,7 @@ document.getElementById('sendFileBtn').onclick=async()=>{
 export class WebDropServer extends EventEmitter {
   private readonly store: AppStore;
   private readonly ttlMs: number;
-  private readonly bindHost: string;
+  private readonly explicitBindHost?: string;
   private server: http.Server | null = null;
   private expiryTimer: NodeJS.Timeout | null = null;
   private token = '';
@@ -135,12 +216,13 @@ export class WebDropServer extends EventEmitter {
   private expiresAt: number | undefined;
   private receivedCount = 0;
   private sharedFiles = new Map<string, SharedFileInternal>();
+  private pinFailures = new Map<string, PinFailureRecord>();
 
   constructor(store: AppStore, options: WebDropOptions = {}) {
     super();
     this.store = store;
     this.ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
-    this.bindHost = options.bindHost ?? '0.0.0.0';
+    this.explicitBindHost = options.bindHost;
   }
 
   getStatus(): WebDropStatus {
@@ -170,6 +252,7 @@ export class WebDropServer extends EventEmitter {
     this.pin = String(crypto.randomInt(1000, 10000));
     this.receivedCount = 0;
     this.sharedFiles.clear();
+    this.pinFailures.clear();
     if (initialSharedPaths.length > 0) {
       this.addSharedFiles(initialSharedPaths, false);
     }
@@ -178,9 +261,10 @@ export class WebDropServer extends EventEmitter {
       void this.handleRequest(req, res);
     });
 
+    const listenHost = this.explicitBindHost ?? advertisedIp;
     await new Promise<void>((resolve, reject) => {
       srv.once('error', reject);
-      srv.listen(0, this.bindHost, () => {
+      srv.listen(0, listenHost, () => {
         srv.removeListener('error', reject);
         resolve();
       });
@@ -246,23 +330,52 @@ export class WebDropServer extends EventEmitter {
     this.token = '';
     this.pin = '';
     this.sharedFiles.clear();
+    this.pinFailures.clear();
 
     if (srv) {
-      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      await new Promise<void>((resolve) => {
+        srv.close(() => resolve());
+        srv.closeIdleConnections?.();
+        srv.closeAllConnections?.();
+      });
     }
     const status = this.getStatus();
     this.emit('updated', status);
     return status;
   }
 
-  private checkPin(req: http.IncomingMessage, urlObj: URL): boolean {
+  private verifyPinOrThrow(
+    req: http.IncomingMessage,
+    urlObj: URL,
+    allowQueryPin: boolean,
+  ): void {
+    const clientIp = req.socket.remoteAddress ?? 'unknown';
+    const now = Date.now();
+    const record = this.pinFailures.get(clientIp);
+    if (record && record.lockedUntil > now) {
+      throw new WebHttpError(429, 'pin_locked');
+    }
+
     const headerPin = req.headers['x-webdrop-pin'];
     const raw =
-      typeof headerPin === 'string' ? headerPin.trim() : (urlObj.searchParams.get('pin') ?? '').trim();
-    if (!raw || raw.length !== this.pin.length) {
-      return false;
+      typeof headerPin === 'string'
+        ? headerPin.trim()
+        : allowQueryPin
+          ? (urlObj.searchParams.get('pin') ?? '').trim()
+          : '';
+
+    const a = Buffer.from(raw, 'utf8');
+    const b = Buffer.from(this.pin, 'utf8');
+    const ok = a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+
+    if (!ok) {
+      const nextCount = (record && record.lockedUntil <= now ? 0 : (record?.count ?? 0)) + 1;
+      const lockedUntil = nextCount >= MAX_PIN_FAILURES ? now + PIN_LOCKOUT_MS : 0;
+      this.pinFailures.set(clientIp, { count: nextCount, lockedUntil });
+      throw new WebHttpError(lockedUntil > 0 ? 429 : 401, lockedUntil > 0 ? 'pin_locked' : 'invalid_pin');
     }
-    return crypto.timingSafeEqual(Buffer.from(raw, 'utf8'), Buffer.from(this.pin, 'utf8'));
+
+    this.pinFailures.delete(clientIp);
   }
 
   private async handleRequest(
@@ -270,27 +383,36 @@ export class WebDropServer extends EventEmitter {
     res: http.ServerResponse,
   ): Promise<void> {
     try {
-      const urlObj = new URL(req.url ?? '/', 'http://localhost');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'no-store');
+
+      let urlObj: URL;
+      try {
+        urlObj = new URL(req.url ?? '/', 'http://localhost');
+      } catch {
+        throw new WebHttpError(400, 'invalid_url');
+      }
+
       const prefix = `/w/${this.token}`;
-      if (!urlObj.pathname.startsWith(prefix)) {
-        res.writeHead(404).end('Not found');
-        return;
+      if (urlObj.pathname !== prefix && !urlObj.pathname.startsWith(`${prefix}/`)) {
+        throw new WebHttpError(404, 'not_found');
       }
 
       const subPath = urlObj.pathname.slice(prefix.length) || '/';
 
       if (req.method === 'GET' && (subPath === '/' || subPath === '')) {
         const html = buildWebDropHtml(this.token, this.store.getSettings().displayName);
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'content-security-policy':
+            "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'",
+        });
         res.end(html);
         return;
       }
 
-      if (!this.checkPin(req, urlObj)) {
-        res.writeHead(401, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: 'invalid_pin' }));
-        return;
-      }
+      const isDownloadRoute = req.method === 'GET' && subPath.startsWith('/download/');
+      this.verifyPinOrThrow(req, urlObj, isDownloadRoute);
 
       if (req.method === 'GET' && subPath === '/files') {
         const files = Array.from(this.sharedFiles.values()).map(({ id, name, size }) => ({
@@ -303,30 +425,67 @@ export class WebDropServer extends EventEmitter {
         return;
       }
 
-      if (req.method === 'GET' && subPath.startsWith('/download/')) {
-        const fileId = decodeURIComponent(subPath.slice('/download/'.length));
-        const file = this.sharedFiles.get(fileId);
-        if (!file || !fs.existsSync(toWindowsExtendedPath(file.absPath))) {
-          res.writeHead(404).end('File not found');
-          return;
+      if (isDownloadRoute) {
+        let fileId: string;
+        try {
+          fileId = decodeURIComponent(subPath.slice('/download/'.length));
+        } catch {
+          throw new WebHttpError(400, 'invalid_file_id');
         }
+        const file = this.sharedFiles.get(fileId);
+        if (!file) {
+          throw new WebHttpError(404, 'file_not_found');
+        }
+        const extPath = toWindowsExtendedPath(file.absPath);
+        let stat: fs.Stats;
+        try {
+          stat = fs.statSync(extPath);
+        } catch {
+          throw new WebHttpError(404, 'file_not_found');
+        }
+        if (!stat.isFile()) {
+          throw new WebHttpError(404, 'file_not_found');
+        }
+
         const safeDisposition = encodeURIComponent(file.name);
         res.writeHead(200, {
           'content-type': 'application/octet-stream',
-          'content-length': String(file.size),
+          'content-length': String(stat.size),
           'content-disposition': `attachment; filename*=UTF-8''${safeDisposition}`,
         });
-        fs.createReadStream(toWindowsExtendedPath(file.absPath)).pipe(res);
+        const stream = fs.createReadStream(extPath);
+        stream.on('error', () => {
+          if (!res.headersSent) {
+            res.writeHead(500);
+          }
+          res.destroy();
+        });
+        res.on('close', () => {
+          if (!stream.destroyed) {
+            stream.destroy();
+          }
+        });
+        stream.pipe(res);
         return;
       }
 
       if (req.method === 'POST' && subPath === '/text') {
         const body = await this.readBufferedBody(req, MAX_WEB_TEXT_BYTES);
-        const parsed = JSON.parse(body.toString('utf8')) as { text?: unknown };
-        if (typeof parsed.text !== 'string' || parsed.text.length === 0) {
-          res.writeHead(400).end('Invalid text');
-          return;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(body.toString('utf8'));
+        } catch {
+          throw new WebHttpError(400, 'invalid_json');
         }
+        if (
+          !parsed ||
+          typeof parsed !== 'object' ||
+          typeof (parsed as { text?: unknown }).text !== 'string' ||
+          (parsed as { text: string }).text.length === 0
+        ) {
+          throw new WebHttpError(400, 'invalid_text');
+        }
+        const text = (parsed as { text: string }).text;
         const transferId = `web-${crypto.randomUUID()}`;
         this.receivedCount += 1;
         this.store.addHistory({
@@ -336,13 +495,13 @@ export class WebDropServer extends EventEmitter {
           peer_device_id: 'web-client',
           peer_name: 'Trình duyệt Web (LAN)',
           kind: 'text',
-          summary: parsed.text.slice(0, 120),
-          text_content: parsed.text,
-          total_size: Buffer.byteLength(parsed.text, 'utf8'),
+          summary: text.slice(0, 120),
+          text_content: text,
+          total_size: Buffer.byteLength(text, 'utf8'),
           status: 'completed',
           created_at: Date.now(),
         });
-        this.emit('received', { kind: 'text', transferId, text: parsed.text });
+        this.emit('received', { kind: 'text', transferId, text });
         this.emit('updated', this.getStatus());
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ status: 'ok' }));
@@ -351,44 +510,77 @@ export class WebDropServer extends EventEmitter {
 
       if (req.method === 'POST' && subPath === '/upload') {
         const rawName = urlObj.searchParams.get('name') ?? 'web-upload.bin';
-        const safeRel = sanitizeRelativePath(path.basename(rawName));
-        const downloadDir = this.store.getSettings().downloadDir;
-        fs.mkdirSync(toWindowsExtendedPath(path.resolve(downloadDir)), { recursive: true });
-        const contentLen = Number(req.headers['content-length'] ?? 0);
-        if (Number.isFinite(contentLen) && contentLen > 0) {
-          if (contentLen > MAX_WEB_UPLOAD_BYTES) {
-            res.writeHead(413).end('File too large');
-            return;
+        let safeRel: string;
+        try {
+          safeRel = sanitizeRelativePath(path.basename(rawName));
+        } catch (err) {
+          if (err instanceof PathSanitizationError) {
+            throw new WebHttpError(400, 'invalid_filename');
           }
-          await checkDiskSpace(downloadDir, contentLen);
+          throw err;
         }
 
-        const destPath = resolveCollisionPath(path.join(downloadDir, safeRel));
-        const tempPath = `${destPath}.webtmp.${crypto.randomBytes(4).toString('hex')}`;
+        const downloadDir = path.resolve(this.store.getSettings().downloadDir);
+        const stageDir = path.join(downloadDir, '.landrop-tmp', 'webdrop');
+        fs.mkdirSync(toWindowsExtendedPath(stageDir), { recursive: true });
+
+        const contentLen = Number(req.headers['content-length'] ?? 0);
+        if (Number.isFinite(contentLen) && contentLen > MAX_WEB_UPLOAD_BYTES) {
+          throw new WebHttpError(413, 'file_too_large');
+        }
+        try {
+          await checkDiskSpace(downloadDir, Math.max(0, Number.isFinite(contentLen) ? contentLen : 0));
+        } catch (err) {
+          if (err instanceof InsufficientDiskSpaceError) {
+            throw new WebHttpError(507, 'insufficient_disk_space');
+          }
+          throw err;
+        }
+
+        const tempPath = path.join(stageDir, `${crypto.randomBytes(8).toString('hex')}.part`);
+        const tempExt = toWindowsExtendedPath(tempPath);
         let written = 0;
 
         await new Promise<void>((resolve, reject) => {
-          const out = fs.createWriteStream(toWindowsExtendedPath(path.resolve(tempPath)));
+          const out = fs.createWriteStream(tempExt);
+          let settled = false;
+          const fail = (err: Error) => {
+            if (settled) return;
+            settled = true;
+            req.unpipe(out);
+            out.destroy();
+            out.once('close', () => {
+              fs.rmSync(tempExt, { force: true });
+              reject(err);
+            });
+            if (out.closed) {
+              fs.rmSync(tempExt, { force: true });
+              reject(err);
+            }
+          };
+
           req.on('data', (chunk: Buffer) => {
             written += chunk.length;
             if (written > MAX_WEB_UPLOAD_BYTES) {
-              req.destroy(new Error('Upload too large'));
+              fail(new WebHttpError(413, 'file_too_large'));
             }
           });
-          req.on('error', reject);
-          out.on('error', reject);
-          out.on('finish', resolve);
+          req.on('aborted', () => fail(new WebHttpError(499, 'client_aborted')));
+          req.on('error', (err) => fail(err));
+          out.on('error', (err) => fail(err));
+          out.on('finish', () => {
+            if (settled) return;
+            if (!req.complete) {
+              fail(new WebHttpError(499, 'incomplete_upload'));
+              return;
+            }
+            settled = true;
+            resolve();
+          });
           req.pipe(out);
-        }).catch((err) => {
-          fs.rmSync(toWindowsExtendedPath(path.resolve(tempPath)), { force: true });
-          throw err;
         });
 
-        fs.renameSync(
-          toWindowsExtendedPath(path.resolve(tempPath)),
-          toWindowsExtendedPath(path.resolve(destPath)),
-        );
-
+        const destPath = await claimUploadedFileAtomically(tempPath, path.join(downloadDir, safeRel));
         const transferId = `web-${crypto.randomUUID()}`;
         this.receivedCount += 1;
         this.store.addHistory({
@@ -411,12 +603,16 @@ export class WebDropServer extends EventEmitter {
         return;
       }
 
-      res.writeHead(404).end('Not found');
-    } catch {
+      throw new WebHttpError(404, 'not_found');
+    } catch (err) {
       if (!res.headersSent) {
-        res.writeHead(500, { 'content-type': 'application/json' });
+        const statusCode = err instanceof WebHttpError ? err.statusCode : 500;
+        const errorCode = err instanceof WebHttpError ? err.message : 'webdrop_error';
+        res.writeHead(statusCode, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: errorCode }));
+      } else {
+        res.end();
       }
-      res.end(JSON.stringify({ error: 'webdrop_error' }));
     }
   }
 
@@ -428,7 +624,7 @@ export class WebDropServer extends EventEmitter {
         total += chunk.length;
         if (total > limit) {
           req.destroy();
-          reject(new Error('Payload too large'));
+          reject(new WebHttpError(413, 'payload_too_large'));
           return;
         }
         chunks.push(chunk);

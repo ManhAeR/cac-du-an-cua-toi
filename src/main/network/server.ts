@@ -127,6 +127,7 @@ interface ActiveTransferSession {
   startedAt: number;
   bytesTransferred: number;
   cancelled: boolean;
+  completing: boolean;
   activeWrites: Set<Promise<void>>;
   files: Map<string, SessionFileState>;
   fileOrder: string[];
@@ -1055,7 +1056,10 @@ export class TransferServer extends EventEmitter {
     );
 
     const existingSession = this.getActiveSession(body.transfer_id);
-    if (existingSession && existingSession.sender.device_id === auth.deviceId) {
+    if (existingSession) {
+      if (existingSession.sender.device_id !== auth.deviceId) {
+        throw new HttpError(409, 'transfer_id_conflict');
+      }
       const providedToken = readSingleHeader(req, SESSION_TOKEN_HEADER);
       if (providedToken && !timingSafeStringEqual(providedToken, existingSession.sessionToken)) {
         throw new HttpError(401, 'invalid_session_token');
@@ -1125,6 +1129,7 @@ export class TransferServer extends EventEmitter {
       startedAt: nowMs,
       bytesTransferred: 0,
       cancelled: false,
+      completing: false,
       activeWrites: new Set(),
       files: filesMap,
       fileOrder,
@@ -1136,8 +1141,11 @@ export class TransferServer extends EventEmitter {
     const hasNonZeroFiles = entries.some((entry) => entry.spec.size > 0);
     if (!hasNonZeroFiles) {
       await this.finalizeRemainingZeroByteFiles(session);
-      this.completeTransfer(session);
+      this.completeTransfer(session, false);
     } else {
+      if (this.getActiveSession(session.transferId)) {
+        throw new HttpError(409, 'transfer_id_conflict');
+      }
       this.sessions.set(session.transferId, session);
     }
 
@@ -1151,6 +1159,9 @@ export class TransferServer extends EventEmitter {
 
   private async finalizeRemainingZeroByteFiles(session: ActiveTransferSession): Promise<void> {
     for (const fileId of session.fileOrder) {
+      if (session.cancelled) {
+        return;
+      }
       const fileState = session.files.get(fileId)!;
       if (fileState.finalized || fileState.spec.size !== 0) {
         continue;
@@ -1169,7 +1180,17 @@ export class TransferServer extends EventEmitter {
     }
   }
 
-  private completeTransfer(session: ActiveTransferSession): void {
+  private completeTransfer(session: ActiveTransferSession, removeActive = true): void {
+    if (session.cancelled) {
+      return;
+    }
+    if (removeActive) {
+      if (this.sessions.get(session.transferId) !== session) {
+        return;
+      }
+      this.sessions.delete(session.transferId);
+    }
+
     const savedPaths: string[] = [];
     for (const fileId of session.fileOrder) {
       const savedPath = session.files.get(fileId)?.savedPath;
@@ -1177,8 +1198,6 @@ export class TransferServer extends EventEmitter {
         savedPaths.push(savedPath);
       }
     }
-
-    this.sessions.delete(session.transferId);
 
     this.store.addHistory({
       id: crypto.randomUUID(),
@@ -1310,7 +1329,7 @@ export class TransferServer extends EventEmitter {
         throw err;
       }
 
-      if (session.cancelled) {
+      if (session.cancelled || this.sessions.get(session.transferId) !== session) {
         throw new HttpError(409, 'transfer_cancelled');
       }
 
@@ -1332,17 +1351,25 @@ export class TransferServer extends EventEmitter {
         return;
       }
 
+      if (session.cancelled || this.sessions.get(session.transferId) !== session) {
+        throw new HttpError(409, 'transfer_cancelled');
+      }
+
       const savedPath = await fileState.writer.finalize();
       fileState.writer = undefined;
       fileState.finalized = true;
       fileState.savedPath = savedPath;
+
+      if (session.cancelled || this.sessions.get(session.transferId) !== session) {
+        throw new HttpError(409, 'transfer_cancelled');
+      }
 
       const allNonZeroFinalized = session.fileOrder.every((id) => {
         const state = session.files.get(id)!;
         return state.spec.size === 0 || state.finalized;
       });
 
-      if (!allNonZeroFinalized) {
+      if (!allNonZeroFinalized || session.completing) {
         writeResult = {
           fileFinalized: true,
           transferCompleted: false,
@@ -1351,7 +1378,13 @@ export class TransferServer extends EventEmitter {
         return;
       }
 
+      session.completing = true;
       await this.finalizeRemainingZeroByteFiles(session);
+
+      if (session.cancelled || this.sessions.get(session.transferId) !== session) {
+        throw new HttpError(409, 'transfer_cancelled');
+      }
+
       this.completeTransfer(session);
       writeResult = {
         fileFinalized: true,

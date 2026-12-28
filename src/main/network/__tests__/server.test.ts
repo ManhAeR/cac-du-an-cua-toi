@@ -26,6 +26,7 @@ import {
 } from '../../security/auth';
 import { loadOrCreateIdentity, type DeviceIdentity } from '../../security/identity';
 import { AppStore } from '../../storage/db';
+import { ChunkPartWriter } from '../../storage/files';
 import { TransferServer } from '../server';
 
 interface HttpResult {
@@ -1086,5 +1087,298 @@ describe('TransferServer', () => {
     }
     expect(statuses.slice(0, 1000).every((code) => code === 200)).toBe(true);
     expect(statuses[1000]).toBe(429);
+  });
+
+  it('does not complete transfer or create 0-byte files when cancelled during finalize', async () => {
+    const data = crypto.randomBytes(256);
+    const prepBody: PrepareRequest = {
+      transfer_id: 'tx-cancel-during-finalize',
+      sender: toDeviceInfo(senderIdentity, 'Sender PC'),
+      total_size: data.length,
+      chunk_size: 512,
+      files: [
+        { file_id: 'f-main', relative_path: 'main.bin', size: data.length, mtime: 100 },
+        { file_id: 'f-empty', relative_path: 'empty.txt', size: 0, mtime: 100 },
+      ],
+    };
+
+    server.on('incoming_request', (prompt: IncomingPrompt) => {
+      server.respondPrompt(prompt.transfer_id, {
+        accepted: true,
+        trust_sender: false,
+        copy_text: false,
+      });
+    });
+
+    const c = await fetchChallenge(port);
+    const prepRes = await httpsRequest({
+      port,
+      method: 'POST',
+      path: '/v1/transfers/prepare',
+      headers: {
+        'content-type': 'application/json',
+        ...buildAuthHeaders({
+          sender: senderIdentity,
+          nonce: c.nonce,
+          receiverTlsFp: c.receiver_tls_fp,
+          transferId: prepBody.transfer_id,
+          methodPath: 'POST /v1/transfers/prepare',
+        }),
+      },
+      body: JSON.stringify(prepBody),
+    });
+    const token = parseJson<PrepareResponse>(prepRes).session_token!;
+
+    const origFinalize = ChunkPartWriter.prototype.finalize;
+    let notifyEnteredFinalize!: () => void;
+    const enteredFinalize = new Promise<void>((resolve) => {
+      notifyEnteredFinalize = resolve;
+    });
+    let releaseFinalize!: () => void;
+    const finalizeGate = new Promise<void>((resolve) => {
+      releaseFinalize = resolve;
+    });
+
+    vi.spyOn(ChunkPartWriter.prototype, 'finalize').mockImplementationOnce(async function (
+      this: ChunkPartWriter,
+    ) {
+      notifyEnteredFinalize();
+      await finalizeGate;
+      return origFinalize.call(this);
+    });
+
+    const completedSpy = vi.fn();
+    server.on('transfer_completed', completedSpy);
+    const cancelledPromise = waitForEvent<{ transferId: string; reason?: string }>(
+      server,
+      'transfer_cancelled',
+    );
+
+    const putPromise = httpsRequest({
+      port,
+      method: 'PUT',
+      path: `/v1/transfers/${prepBody.transfer_id}/files/f-main/chunks/0`,
+      headers: {
+        authorization: `Bearer ${token}`,
+        'x-chunk-sha256': sha256Hex(data),
+      },
+      body: data,
+    });
+
+    await enteredFinalize;
+    const cancelPromise = server.cancelTransfer(prepBody.transfer_id, 'race_cancel');
+    releaseFinalize();
+
+    const [putRes] = await Promise.all([putPromise, cancelPromise]);
+    expect(putRes.statusCode).toBe(409);
+    expect(parseJson<{ error: string }>(putRes).error).toBe('transfer_cancelled');
+    expect(fs.existsSync(path.join(downloadDir, 'empty.txt'))).toBe(false);
+    expect(completedSpy).not.toHaveBeenCalled();
+    expect(store.listHistory()).toHaveLength(0);
+    expect(await cancelledPromise).toEqual({
+      transferId: 'tx-cancel-during-finalize',
+      reason: 'race_cancel',
+    });
+  });
+
+  it('completes multi-file transfer exactly once when last files finalize concurrently', async () => {
+    const dataA = crypto.randomBytes(256);
+    const dataB = crypto.randomBytes(256);
+    const prepBody: PrepareRequest = {
+      transfer_id: 'tx-concurrent-finalize',
+      sender: toDeviceInfo(senderIdentity, 'Sender PC'),
+      total_size: dataA.length + dataB.length,
+      chunk_size: 512,
+      files: [
+        { file_id: 'f-a', relative_path: 'a.bin', size: dataA.length, mtime: 200 },
+        { file_id: 'f-b', relative_path: 'b.bin', size: dataB.length, mtime: 200 },
+        { file_id: 'f-empty', relative_path: 'c.txt', size: 0, mtime: 200 },
+      ],
+    };
+
+    server.on('incoming_request', (prompt: IncomingPrompt) => {
+      server.respondPrompt(prompt.transfer_id, {
+        accepted: true,
+        trust_sender: false,
+        copy_text: false,
+      });
+    });
+
+    const c = await fetchChallenge(port);
+    const prepRes = await httpsRequest({
+      port,
+      method: 'POST',
+      path: '/v1/transfers/prepare',
+      headers: {
+        'content-type': 'application/json',
+        ...buildAuthHeaders({
+          sender: senderIdentity,
+          nonce: c.nonce,
+          receiverTlsFp: c.receiver_tls_fp,
+          transferId: prepBody.transfer_id,
+          methodPath: 'POST /v1/transfers/prepare',
+        }),
+      },
+      body: JSON.stringify(prepBody),
+    });
+    const token = parseJson<PrepareResponse>(prepRes).session_token!;
+
+    const origFinalize = ChunkPartWriter.prototype.finalize;
+    let enteredCount = 0;
+    let releaseBoth!: () => void;
+    const bothEntered = new Promise<void>((resolve) => {
+      releaseBoth = resolve;
+    });
+    let zeroByteDelayed = false;
+
+    vi.spyOn(ChunkPartWriter.prototype, 'finalize').mockImplementation(async function (
+      this: ChunkPartWriter,
+    ) {
+      if (enteredCount < 2) {
+        enteredCount += 1;
+        if (enteredCount === 2) {
+          releaseBoth();
+        }
+        await bothEntered;
+        return origFinalize.call(this);
+      }
+      if (!zeroByteDelayed) {
+        zeroByteDelayed = true;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return origFinalize.call(this);
+    });
+
+    const completedEvents: Array<{ savedPaths?: string[] }> = [];
+    server.on('transfer_completed', (evt: { savedPaths?: string[] }) => {
+      completedEvents.push(evt);
+    });
+
+    const [resA, resB] = await Promise.all([
+      httpsRequest({
+        port,
+        method: 'PUT',
+        path: `/v1/transfers/${prepBody.transfer_id}/files/f-a/chunks/0`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-chunk-sha256': sha256Hex(dataA),
+        },
+        body: dataA,
+      }),
+      httpsRequest({
+        port,
+        method: 'PUT',
+        path: `/v1/transfers/${prepBody.transfer_id}/files/f-b/chunks/0`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-chunk-sha256': sha256Hex(dataB),
+        },
+        body: dataB,
+      }),
+    ]);
+
+    expect(resA.statusCode).toBe(200);
+    expect(resB.statusCode).toBe(200);
+    const completionFlags = [
+      parseJson<{ transfer_completed: boolean }>(resA).transfer_completed,
+      parseJson<{ transfer_completed: boolean }>(resB).transfer_completed,
+    ];
+    expect(completionFlags.filter(Boolean)).toHaveLength(1);
+    expect(completedEvents).toHaveLength(1);
+    const expectedPaths = [
+      path.join(downloadDir, 'a.bin'),
+      path.join(downloadDir, 'b.bin'),
+      path.join(downloadDir, 'c.txt'),
+    ];
+    expect(completedEvents[0].savedPaths).toEqual(expectedPaths);
+    expect(store.listHistory()).toHaveLength(1);
+    expect(store.listHistory()[0].saved_paths).toEqual(expectedPaths);
+    expect(fs.readFileSync(expectedPaths[0]).equals(dataA)).toBe(true);
+    expect(fs.readFileSync(expectedPaths[1]).equals(dataB)).toBe(true);
+    expect(fs.readFileSync(expectedPaths[2])).toHaveLength(0);
+  });
+
+  it('rejects cross-sender transfer_id collision with 409 without clobbering active session', async () => {
+    const senderData = crypto.randomBytes(128);
+    let promptCount = 0;
+    server.on('incoming_request', (prompt: IncomingPrompt) => {
+      promptCount += 1;
+      server.respondPrompt(prompt.transfer_id, {
+        accepted: true,
+        trust_sender: false,
+        copy_text: false,
+      });
+    });
+
+    const senderPrep: PrepareRequest = {
+      transfer_id: 'tx-collision-1',
+      sender: toDeviceInfo(senderIdentity, 'Sender PC'),
+      total_size: senderData.length,
+      chunk_size: 512,
+      files: [{ file_id: 'f1', relative_path: 'sender.bin', size: senderData.length, mtime: 300 }],
+    };
+    const c1 = await fetchChallenge(port);
+    const r1 = await httpsRequest({
+      port,
+      method: 'POST',
+      path: '/v1/transfers/prepare',
+      headers: {
+        'content-type': 'application/json',
+        ...buildAuthHeaders({
+          sender: senderIdentity,
+          nonce: c1.nonce,
+          receiverTlsFp: c1.receiver_tls_fp,
+          transferId: senderPrep.transfer_id,
+          methodPath: 'POST /v1/transfers/prepare',
+        }),
+      },
+      body: JSON.stringify(senderPrep),
+    });
+    expect(r1.statusCode).toBe(200);
+    const token1 = parseJson<PrepareResponse>(r1).session_token!;
+    expect(promptCount).toBe(1);
+
+    const attackerPrep: PrepareRequest = {
+      transfer_id: 'tx-collision-1',
+      sender: toDeviceInfo(attackerIdentity, 'Attacker PC'),
+      total_size: 16,
+      chunk_size: 512,
+      files: [{ file_id: 'f1', relative_path: 'attacker.bin', size: 16, mtime: 300 }],
+    };
+    const c2 = await fetchChallenge(port);
+    const r2 = await httpsRequest({
+      port,
+      method: 'POST',
+      path: '/v1/transfers/prepare',
+      headers: {
+        'content-type': 'application/json',
+        ...buildAuthHeaders({
+          sender: attackerIdentity,
+          nonce: c2.nonce,
+          receiverTlsFp: c2.receiver_tls_fp,
+          transferId: attackerPrep.transfer_id,
+          methodPath: 'POST /v1/transfers/prepare',
+        }),
+      },
+      body: JSON.stringify(attackerPrep),
+    });
+    expect(r2.statusCode).toBe(409);
+    expect(parseJson<{ error: string }>(r2).error).toBe('transfer_id_conflict');
+    expect(promptCount).toBe(1);
+
+    const putRes = await httpsRequest({
+      port,
+      method: 'PUT',
+      path: `/v1/transfers/${senderPrep.transfer_id}/files/f1/chunks/0`,
+      headers: {
+        authorization: `Bearer ${token1}`,
+        'x-chunk-sha256': sha256Hex(senderData),
+      },
+      body: senderData,
+    });
+    expect(putRes.statusCode).toBe(200);
+    expect(parseJson<{ transfer_completed: boolean }>(putRes).transfer_completed).toBe(true);
+    expect(fs.readFileSync(path.join(downloadDir, 'sender.bin')).equals(senderData)).toBe(true);
+    expect(fs.existsSync(path.join(downloadDir, 'attacker.bin'))).toBe(false);
   });
 });

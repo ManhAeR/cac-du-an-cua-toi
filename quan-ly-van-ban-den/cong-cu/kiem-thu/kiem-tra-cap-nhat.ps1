@@ -131,6 +131,8 @@ try {
     Check ((Api $m.ad $m PUT '/api/cap-nhat' @{ tuCai = 'x' }).code -eq 400) 'cài đặt sai kiểu: 400'
     Check ((Api $m.ad $m POST '/api/cap-nhat/cai').code -eq 400) 'chưa có bản mới mà bấm cài: 400'
     Check ((Api $null $m GET '/api/may-tram/exe').code -eq 404) 'máy chủ không cài từ gói phát hành: máy trạm không có gì để tải'
+    Copy-Item "$TAM\goi-tot\phien-ban.json" $m.dir; $x = (Api $null $m GET '/api/phien-ban').json; Remove-Item "$($m.dir)\phien-ban.json"
+    Check ($x.phienBan -eq '1.0.0' -and -not $x.ngay -and -not $x.ghiChu) 'trang Giới thiệu: ghi chú của phiên bản khác thì không hiện'
     # gói bị sửa: chép gói tốt rồi đổi
     function Sua($ten, [scriptblock]$f) { $x = "$TAM\sua-$ten.zip"; Copy-Item $goi.tot $x; $z = [IO.Compression.ZipFile]::Open($x, 'Update'); try { & $f $z } finally { $z.Dispose() }; $goi[$ten] = $x }
     function Ghi($z, $e, $chu) { $w = New-Object IO.StreamWriter ($z.CreateEntry($e).Open()); $w.Write($chu); $w.Dispose() }
@@ -192,6 +194,7 @@ try {
     $n = Get-Content $nk -Raw -Encoding UTF8; $tat = $n.IndexOf('máy chủ tạm tắt'); $chep = $n.IndexOf('tệp đính kèm mới')
     Check ($tat -gt 0 -and $chep -gt $tat) "không chép tệp đính kèm trong lúc khóa, chép sau khi mở lại (tắt: $tat, chép: $chep)"
     $k = (TT $m).ketQua; Check ($k.ok -and $k.tu -eq '1.0.0' -and $k.den -eq '1.0.1') 'ghi kết quả'
+    $x = (Api $null $m GET '/api/phien-ban').json; Check ($x.phienBan -eq '1.0.1' -and $x.tu -eq '1.0.0' -and $x.ngay -eq $k.luc.Substring(0, 10) -and $x.ghiChu -eq 'Bản thử') "trang Giới thiệu: phiên bản, ngày cài, nội dung lần cập nhật gần nhất ($($x.ngay))"
     Check ([bool](@((Api $m.ad $m GET '/api/log').json) | Where-Object { $_.action -eq 'Cập nhật phần mềm' })) 'ghi nhật ký thao tác'
     Start-Sleep 1; Set-Content "$TAM\het-hoi" ''; $h = @(Receive-Job (Wait-Job $hoi)); Remove-Job $hoi
     $i1 = [Array]::IndexOf($h, 'True'); $loi = @($h | Where-Object { $_ -eq 'loi' }).Count

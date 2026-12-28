@@ -546,7 +546,7 @@
 <div class="auth" id="vSetup" hidden>
   <form id="fSetup" class="stack">
     <div class="auth-brand"><img src="/assets/logo.png?v=2" alt="Biểu trưng"><h2>Thiết lập lần đầu</h2><p>Tạo tài khoản <b>quản trị</b> để bắt đầu sử dụng hệ thống. Chỉ tạo được trên chính máy chủ.</p></div>
-    <label><span class="req">Họ và tên</span><input placeholder="Ví dụ: Nguyễn Mạnh" name="fullname" required></label>
+    <label><span class="req">Họ và tên</span><input placeholder="Ví dụ: Nguyễn Văn A" name="fullname" required></label>
     <label><span class="req">Tên đăng nhập</span><input placeholder="Ví dụ: tkquantri" name="username" required pattern="[A-Za-z0-9._\-]{3,32}" title="3–32 ký tự: chữ không dấu, số, . _ -"></label>
     <label><span class="req">Mật khẩu (ít nhất 6 ký tự)</span><input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
     <label><span class="req">Nhập lại mật khẩu</span><input name="password2" type="password" minlength="6" required autocomplete="new-password"></label>
@@ -635,7 +635,7 @@
         <label><span class="req">Số thứ tự đến:</span><input placeholder="Ví dụ: 10 (tự điền số tiếp theo)" name="soDen" type="number" min="1" max="999999999" required></label>
         <label><span class="req">Ngày nhận:</span><input placeholder="Ví dụ: 15/12/2026" name="ngayDen" type="date" required></label>
         <label>Hình thức nhận:<select name="hinhThuc"><option>Trực tiếp</option><option>Phần mềm QLVB</option><option>Qua Email</option></select></label>
-        <label><span class="req">Số, ký hiệu:</span><input placeholder="Ví dụ: 123/QĐ-MNT" name="soKyHieu" required></label>
+        <label><span class="req">Số, ký hiệu:</span><input placeholder="Ví dụ: 123/QĐ-UBND" name="soKyHieu" required></label>
         <label>Ngày ban hành văn bản:<input name="ngayVB" type="date"></label>
         <label>Loại văn bản:<span class="combo" id="loaiCombo"><input name="loai" placeholder="Chọn hoặc gõ để tìm…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="loaiList"><span class="picker-list" id="loaiList" role="listbox" hidden></span></span></label>
         <!-- Chỉ hiện khi Loại văn bản là "Báo cáo": 4 ô hạn báo cáo, nhập chữ tự do -->
@@ -645,8 +645,8 @@
           <label>Báo cáo 6 tháng:<input placeholder="Ví dụ: Trước ngày 15/6 hằng năm" name="bc6Thang" maxlength="200"></label>
           <label>Báo cáo 1 năm:<input placeholder="Ví dụ: Trước ngày 15/12 hằng năm" name="bcNam" maxlength="200"></label>
         </div>
-        <label class="two"><span class="req">Cơ quan ban hành:</span><input placeholder="Ví dụ: MNT Hải Phòng" name="coQuan" list="dsCoQuan" required></label>
-        <label>Người ký:<input placeholder="Ví dụ: Nguyễn Mạnh" name="nguoiKy"></label>
+        <label class="two"><span class="req">Cơ quan ban hành:</span><input placeholder="Ví dụ: Sở Nội vụ" name="coQuan" list="dsCoQuan" required></label>
+        <label>Người ký:<input placeholder="Ví dụ: Nguyễn Văn A" name="nguoiKy"></label>
         <label class="full"><span class="req">Trích yếu:</span><textarea placeholder="Ví dụ: Báo cáo về việc thực hiện nhiệm vụ…" name="trichYeu" rows="1" required></textarea></label>
         <label>Độ mật:<select name="doMat"><option>Thường</option><option>Mật</option><option>Tối mật</option><option>Tuyệt mật</option></select><small id="matNote" hidden>Không đính kèm tệp có nội dung bí mật nhà nước nếu máy có kết nối Internet. Phần mềm sẽ hỏi lại trước khi lưu tệp.</small></label>
         <label>Độ khẩn:<select name="doKhan"><option>Thường</option><option>Khẩn</option><option>Thượng khẩn</option><option>Hỏa tốc</option></select></label>
@@ -663,11 +663,11 @@
           <input type="hidden" name="nguoiXL">
         </div>
         <label>Hạn xử lý:<input name="hanXL" type="date"></label>
-        <label class="full">Ý kiến chỉ đạo/phân công:<textarea placeholder="Ví dụ: Giao bộ phận tham mưu chủ trì, thực hiện xong trước ngày 20/12/2026" name="yKien" rows="1"></textarea></label>
+        <label class="full">Ý kiến chỉ đạo/phân công:<textarea placeholder="Ví dụ: Giao tổ Tổng hợp chủ trì, thực hiện xong trước ngày 20/12/2026" name="yKien" rows="1"></textarea></label>
         <label>Trạng thái:<select name="trangThai"><option>Chờ xử lý</option><option>Đang xử lý</option><option>Đã xử lý</option><option>Lưu hồ sơ</option></select></label>
         <label id="lblNgayXong">Ngày hoàn thành:<input name="ngayXong" type="date"></label>
-        <label>Kết quả xử lý:<textarea placeholder="Ví dụ: Đã tham mưu Công văn số 11/CV-MNT ngày 18/12/2026" name="ketQua" rows="1"></textarea></label>
-        <label>Số, ký hiệu văn bản trả lời:<input placeholder="Ví dụ: 11/CV-MNT ngày 18/12/2026" name="soTraLoi" maxlength="200"></label>
+        <label>Kết quả xử lý:<textarea placeholder="Ví dụ: Đã tham mưu Công văn số 11/CV-ABC ngày 18/12/2026" name="ketQua" rows="1"></textarea></label>
+        <label>Số, ký hiệu văn bản trả lời:<input placeholder="Ví dụ: 11/CV-ABC ngày 18/12/2026" name="soTraLoi" maxlength="200"></label>
         <label>Lưu hồ sơ số:<input placeholder="Chọn trong danh mục hoặc gõ, ví dụ: 15/HSL-2026" name="hoSo" list="dsHoSo" autocomplete="off"></label>
         <label>Ghi chú:<textarea placeholder="Ví dụ: Bản chính lưu tại Văn thư" name="ghiChu" rows="1"></textarea></label>
         <label class="full">Tệp đính kèm (bản scan, tối đa 100 MB/tệp):
@@ -760,19 +760,19 @@
     <h4 class="uhead"><span><img class="ico" src="/assets/icons/user-plus.svg" alt="">Thêm tài khoản</span>
       <button type="button" id="btnNhapTk"><img class="ico" src="/assets/icons/upload-file.svg" alt="">Nhập danh sách từ Excel</button></h4>
     <form id="fNewUser" class="grid" novalidate>
-      <label><span class="req">Tên đăng nhập:</span><input placeholder="Ví dụ: mnt_manh_123" name="username" required maxlength="42" autocomplete="off" spellcheck="false"
-        pattern="[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}" title="Cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: mnt_manh_123"></label>
-      <label><span class="req">Họ tên:</span><input placeholder="Ví dụ: Nguyễn Mạnh" name="fullname" required maxlength="100"></label>
+      <label><span class="req">Tên đăng nhập:</span><input placeholder="Ví dụ: abc_phanmemqlvb_123" name="username" required maxlength="42" autocomplete="off" spellcheck="false"
+        pattern="[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}" title="Cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: abc_phanmemqlvb_123"></label>
+      <label><span class="req">Họ tên:</span><input placeholder="Ví dụ: Nguyễn Văn A" name="fullname" required maxlength="100"></label>
       <label>Vai trò:<select name="role"><option value="canbo">Cán bộ xử lý</option><option value="vanthu">Văn thư</option><option value="lanhdao">Lãnh đạo</option><option value="admin">Quản trị viên</option></select></label>
-      <label>Tổ công tác:<input placeholder="Ví dụ: Tổ Tham mưu" name="toCongTac" maxlength="200"></label>
+      <label>Tổ công tác:<input placeholder="Ví dụ: Tổ Tổng hợp" name="toCongTac" maxlength="200"></label>
       <label><span class="req">Mật khẩu ban đầu (ít nhất 6 ký tự):</span><input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
       <label><span>&nbsp;</span><button class="pri">Thêm tài khoản</button></label>
     </form>
     <div class="unrule">
       <b class="unrule-title">Lưu ý:</b>
       <ul>
-        <li><b>Quy định tên đăng nhập:</b> <code>tênđơnvịviếttắt_tênngườidùng_sốhiệu</code>, ví dụ <code>mnt_manh_123</code>:
-          <code>mnt</code> = tên đơn vị viết tắt (tối đa 10 chữ cái); <code>manh</code> = tên người dùng (2–20 chữ cái);
+        <li><b>Quy định tên đăng nhập:</b> <code>tênđơnvịviếttắt_tênngườidùng_sốhiệu</code>, ví dụ <code>abc_phanmemqlvb_123</code>:
+          <code>abc</code> = tên đơn vị viết tắt (tối đa 10 chữ cái); <code>phanmemqlvb</code> = tên người dùng (2–20 chữ cái);
           <code>123</code> = số hiệu (từ 1 đến 6 chữ số). Chữ thường không dấu, ngăn cách bằng dấu gạch dưới “_”.
           Hệ thống tự kiểm tra: chỉ chặn khi trùng cả 3 phần với tài khoản đã có.</li>
         <li>Cơ quan/đơn vị của tài khoản được lấy tự động từ Thông tin liên hệ (<span class="ico" style="--i:url(/assets/icons/menu.svg);--c:#2563eb" aria-hidden="true"></span>Khác → <img class="ico" src="/assets/icons/address-book.svg" alt="">Sửa thông tin liên hệ); sửa ở đó thì mọi tài khoản đổi theo.</li>
@@ -801,17 +801,17 @@
       <section class="ubox">
         <h4><img class="ico" src="/assets/icons/user.svg" alt="">Thông tin cá nhân</h4>
         <div class="grid" id="pfGrid">
-          <label><span id="pfUnLbl">Tên đăng nhập:</span><input placeholder="Ví dụ: mnt_manh_123" name="username" readonly maxlength="42" autocomplete="off" spellcheck="false"></label>
-          <label><span class="req">Họ tên đầy đủ:</span><input placeholder="Ví dụ: Nguyễn Mạnh" name="fullname" required maxlength="100"></label>
+          <label><span id="pfUnLbl">Tên đăng nhập:</span><input placeholder="Ví dụ: abc_phanmemqlvb_123" name="username" readonly maxlength="42" autocomplete="off" spellcheck="false"></label>
+          <label><span class="req">Họ tên đầy đủ:</span><input placeholder="Ví dụ: Nguyễn Văn A" name="fullname" required maxlength="100"></label>
           <label>Ngày tháng năm sinh:<input name="ngaySinh" type="date" min="1900-01-01"></label>
           <label>Chức danh:<input name="chucDanh" maxlength="200" placeholder="Ví dụ: Chuyên viên chính"></label>
-          <label>Chức vụ:<input placeholder="Ví dụ: Giám đốc bộ phận" name="chucVu" maxlength="200"></label>
-          <label>Tổ công tác:<input placeholder="Ví dụ: Tổ Tham mưu" name="toCongTac" maxlength="200"></label>
+          <label>Chức vụ:<input placeholder="Ví dụ: Tổ trưởng" name="chucVu" maxlength="200"></label>
+          <label>Tổ công tác:<input placeholder="Ví dụ: Tổ Tổng hợp" name="toCongTac" maxlength="200"></label>
           <label title="Lấy từ &quot;Tên cơ quan, đơn vị&quot; trong Thông tin liên hệ">Cơ quan/đơn vị:<input name="coQuan" readonly tabindex="-1"></label>
           <label>Số điện thoại:<input name="soDienThoai" type="tel" maxlength="20" placeholder="Ví dụ: 0912 345 678"></label>
-          <label>Thư điện tử:<input placeholder="Ví dụ: ten@gmail.com" name="email" type="email" maxlength="200"></label>
+          <label>Thư điện tử:<input placeholder="Ví dụ: contact@manh.info.vn" name="email" type="email" maxlength="200"></label>
           <label>Vai trò:<select name="role"></select></label>
-          <label class="two">Nơi ở hiện tại:<input placeholder="Ví dụ: Số 12, Lạc Đạo, Lê Đại Hành, TP Hải Phòng" name="noiO" maxlength="200"></label>
+          <label class="two">Nơi ở hiện tại:<input placeholder="Ví dụ: Số 1, đường A, phường B, thành phố C" name="noiO" maxlength="200"></label>
         </div>
         <div class="pf-acts">
           <span id="pfActiveWrap" class="pf-status">
@@ -946,9 +946,9 @@
   <div class="dlg-b">
     <form id="fHS" class="grid nv" novalidate>
       <label><span class="req">Số, ký hiệu hồ sơ:</span><input name="so" required maxlength="100" placeholder="Ví dụ: 15/HSL-2026"></label>
-      <label class="two"><span class="req">Tiêu đề hồ sơ:</span><input name="tieuDe" required maxlength="500" placeholder="Ví dụ: Hồ sơ về công tác phòng cháy, chữa cháy năm 2026"></label>
+      <label class="two"><span class="req">Tiêu đề hồ sơ:</span><input name="tieuDe" required maxlength="500" placeholder="Ví dụ: Hồ sơ về công tác quản lý văn bản năm 2026"></label>
       <label>Thời hạn bảo quản:<input name="thoiHan" maxlength="100" placeholder="Ví dụ: 10 năm"></label>
-      <label>Người lập hồ sơ:<input name="nguoiLap" maxlength="100" placeholder="Ví dụ: Nguyễn Mạnh"></label>
+      <label>Người lập hồ sơ:<input name="nguoiLap" maxlength="100" placeholder="Ví dụ: Nguyễn Văn A"></label>
       <label>Ghi chú:<input name="ghiChu" maxlength="500"></label>
       <div class="full" style="text-align:right"><button type="button" id="hsBo" hidden>Bỏ sửa</button> <button class="pri" id="hsLuu" data-ico="save">Thêm hồ sơ</button></div>
     </form>
@@ -987,7 +987,7 @@
   <div class="dlg-b">
     <ol class="nhap-hd">
       <li>Bấm <b>Tải tệp mẫu</b>, mỗi tài khoản một dòng, <b>nhập từ dòng 3</b> (dòng 2 là dòng ví dụ bị khóa, không xóa được, khi nhập tự bỏ qua); giữ nguyên hàng tiêu đề cột (hàng 1). Bấm vào ô nào sẽ hiện hướng dẫn nhập cho cột đó. Bắt buộc: <b>Tên đăng nhập, Họ tên</b>.
-        Tên đăng nhập theo cấu trúc <code>tênđơnvịviếttắt_tênngườidùng_sốhiệu</code>, ví dụ <code>mnt_manh_123</code>.</li>
+        Tên đăng nhập theo cấu trúc <code>tênđơnvịviếttắt_tênngườidùng_sốhiệu</code>, ví dụ <code>abc_phanmemqlvb_123</code>.</li>
       <li>Cột <b>Vai trò</b> bị khóa (nền xám): mọi tài khoản nhập từ Excel là <b>Cán bộ xử lý</b>; nhập xong, quản trị viên vào Quản lý tài khoản để <b>cập nhật lại thông tin và vai trò</b> (VD: Văn thư, Lãnh đạo). Không nhập được tài khoản <b>Quản trị viên</b> từ Excel (hãy tạo bằng ô Thêm tài khoản, đặt mật khẩu riêng). Cột <b>Tổ công tác</b> không bắt buộc.</li>
       <li>Mật khẩu ban đầu của mọi tài khoản nhập theo danh sách là <b>123456</b>. Lần đăng nhập đầu tiên, người dùng <b>bắt buộc cập nhật thông tin cá nhân</b> rồi <b>đặt mật khẩu mới</b> mới dùng được phần mềm.</li>
       <li>Bấm <b>Chọn tệp Excel</b> (ở bất kỳ thư mục nào trên máy) để xem trước. Tệp không đúng mẫu (thiếu cột, thêm cột lạ) sẽ không được nhận; dòng lỗi hiện chữ đỏ và sẽ không được tạo. Kiểm tra xong bấm <b>Tạo tài khoản</b>.</li>
@@ -2362,7 +2362,7 @@ async function openProfile(uid){
   $('#pfTitle').innerHTML = iconHtml('user-pen') + esc(pfAdmin ? `Chi tiết tài khoản: ${u.username}` : 'Sửa thông tin cá nhân');
   $('#pfPw').innerHTML = pfAdmin && !self ? '<img class="ico" src="/assets/icons/key.svg" alt="">Đặt lại mật khẩu' : '<img class="ico" src="/assets/icons/key-round.svg" alt="">Đổi mật khẩu';
   $('#pfNote').innerHTML = pfAdmin
-    ? 'Cơ quan/đơn vị lấy tự động từ "Tên cơ quan, đơn vị" trong Thông tin liên hệ (' + iconHtml('menu') + 'Khác → ' + iconHtml('address-book') + 'Sửa thông tin liên hệ). Đổi tên đăng nhập phải theo cấu trúc <code>tênđơnvịviếttắt_tênngườidùng_sốhiệu</code> (Ví dụ: <code>mnt_manh_123</code>) và không trùng tài khoản khác; người dùng đăng nhập bằng tên mới.'
+    ? 'Cơ quan/đơn vị lấy tự động từ "Tên cơ quan, đơn vị" trong Thông tin liên hệ (' + iconHtml('menu') + 'Khác → ' + iconHtml('address-book') + 'Sửa thông tin liên hệ). Đổi tên đăng nhập phải theo cấu trúc <code>tênđơnvịviếttắt_tênngườidùng_sốhiệu</code> (Ví dụ: <code>abc_phanmemqlvb_123</code>) và không trùng tài khoản khác; người dùng đăng nhập bằng tên mới.'
     : 'Tên đăng nhập, Vai trò do quản trị viên cấp trong Quản lý tài khoản; Cơ quan/đơn vị lấy tự động từ Thông tin liên hệ. Các mục còn lại có thể sửa rồi bấm "Lưu thông tin".';
   // Chi tiết: phủ lên form Quản lý tài khoản với cùng kích thước
   const ud = $('#dlgUsers');
@@ -2403,7 +2403,7 @@ $('#fProfile').addEventListener('submit', async e => {
     return thieu[0].focus();
   }
   if (pfAdmin && body.username !== pfUser.username.toLowerCase()) {
-    if (!USERNAME_RULE.test(body.username)) { f.username.classList.add('field-err'); await thongBao('Không thể lưu thông tin.\nTên đăng nhập phải theo cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: mnt_manh_123), số hiệu từ 1 đến 6 chữ số.', 'loi'); return f.username.focus(); }
+    if (!USERNAME_RULE.test(body.username)) { f.username.classList.add('field-err'); await thongBao('Không thể lưu thông tin.\nTên đăng nhập phải theo cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: abc_phanmemqlvb_123), số hiệu từ 1 đến 6 chữ số.', 'loi'); return f.username.focus(); }
     const dup = users.find(u => u.id !== pfUser.id && u.username.toLowerCase() === body.username);
     if (dup) { f.username.classList.add('field-err'); await thongBao(`Không thể lưu thông tin.\nTên đăng nhập "${body.username}" đã có tài khoản sử dụng (${dup.fullname}). Vui lòng chọn tên khác.`, 'loi'); return f.username.focus(); }
   }
@@ -2458,7 +2458,7 @@ $('#fNewUser').addEventListener('submit', async e => {
     return thieu[0].focus();
   }
   const bad = (el, msg) => { el.classList.add('field-err'); return thongBao('Không thể lưu thông tin.\n' + msg, 'loi').then(() => el.focus()); };
-  if (!USERNAME_RULE.test(b.username)) return bad(f.username, 'Tên đăng nhập phải theo cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: mnt_manh_123), số hiệu từ 1 đến 6 chữ số.');
+  if (!USERNAME_RULE.test(b.username)) return bad(f.username, 'Tên đăng nhập phải theo cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: abc_phanmemqlvb_123), số hiệu từ 1 đến 6 chữ số.');
   const dup = users.find(u => u.username.toLowerCase() === b.username);
   if (dup) return bad(f.username, `Tên đăng nhập "${b.username}" đã có tài khoản sử dụng (${dup.fullname}). Vui lòng chọn tên khác.`);
   if (b.fullname.includes(',')) return bad(f.fullname, 'Họ tên không được có dấu phẩy.');
@@ -2469,7 +2469,7 @@ $('#fNewUser').addEventListener('submit', async e => {
     await thongBao(`Đã lưu thành công tài khoản "${b.username}" (${b.fullname}).`, 'ok');
   } catch(err) { await thongBao('Không thể lưu thông tin.\n' + err.message, 'loi'); }
 });
-// Tên đăng nhập bắt buộc: tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: mnt_manh_123), số hiệu từ 1 đến 6 chữ số.
+// Tên đăng nhập bắt buộc: tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: abc_phanmemqlvb_123), số hiệu từ 1 đến 6 chữ số.
 // Giữ giống USERNAME_RULE trong Server.cs.
 const USERNAME_RULE = /^[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}$/;
 function unHint(){   // báo ngay tên đăng nhập đang gõ đã đúng cấu trúc chưa, có trùng tài khoản đã có không
@@ -3109,12 +3109,13 @@ const MAU_VB = [
 // Tên cột của tệp mẫu (không dấu, chỉ chữ số) -> trường dữ liệu
 const NHAP_COT = Object.fromEntries(MAU_VB.map(([t, , , f]) => [tenCot(t), f]));
 const MAU_TK = [
-  ['Tên đăng nhập', 24, { k: 'chu', hd: 'BẮT BUỘC. Cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu, chữ thường không dấu (VD: mnt_manh_123). Không trùng tài khoản đã có.' }],
-  ['Họ tên', 28, { k: 'chu', hd: 'BẮT BUỘC. Họ tên đầy đủ, có dấu (VD: Nguyễn Mạnh). Trùng họ tên người khác thì thêm (A), (B)… sau họ tên.' }],
+  ['Tên đăng nhập', 24, { k: 'chu', hd: 'BẮT BUỘC. Cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu, chữ thường không dấu (VD: abc_phanmemqlvb_123). Không trùng tài khoản đã có.' }],
+  ['Họ tên', 28, { k: 'chu', hd: 'BẮT BUỘC. Họ tên đầy đủ, có dấu (VD: Nguyễn Văn A). Trùng họ tên người khác thì thêm (A), (B)… sau họ tên.' }],
   ['Vai trò', 16, { k: 'khoa', hd: 'Không nhập. Mọi tài khoản nhập từ Excel là Cán bộ xử lý; Quản trị viên đổi vai trò (VD: Văn thư, Lãnh đạo) trong Quản lý tài khoản sau khi nhập.' }],
-  ['Tổ công tác', 30, { k: 'chu', hd: 'Không bắt buộc. Tổ công tác / bộ phận của người dùng (VD: Tổ Tham mưu).' }]];
+  ['Tổ công tác', 30, { k: 'chu', hd: 'Không bắt buộc. Tổ công tác / bộ phận của người dùng (VD: Tổ Tổng hợp).' }]];
 // Dòng ví dụ (dòng 2) của tệp mẫu: bị khóa, không xóa được; khi nhập thì bỏ qua dòng này
-const MAU_TK_VD = ['mnt_manh_123', 'Nguyễn Mạnh', 'Cán bộ xử lý', 'Tổ Tham mưu'];
+const MAU_TK_VD = ['abc_phanmemqlvb_123', 'Nguyễn Văn A', 'Cán bộ xử lý', 'Tổ Tổng hợp'];
+const MAU_TK_VD_CU = ['mnt_manh_123', 'Nguyễn Mạnh'];   // dòng ví dụ của tệp mẫu tải từ bản 1.2.1 trở về trước
 // Tệp chọn từ bất kỳ thư mục nào, nhưng phải đúng tệp mẫu: đuôi .xlsx, hàng 1 là hàng tiêu đề có ĐỦ các cột của mẫu
 // (thứ tự cột tùy ý, không phân biệt hoa/thường, dấu) và không có cột lạ. Sai mẫu -> báo lỗi, không nhận tệp.
 function kiemTepMau(f){
@@ -3329,12 +3330,12 @@ function phanTichNhapTk(hang){
     const a = hang[i] || [], v = {}, loi = [];
     map.forEach((f, c) => { if (f) v[f] = String(a[c] ?? '').trim(); });
     if (!v.username && !v.fullname) continue;   // hàng trống
-    if (v.username.toLowerCase() === MAU_TK_VD[0] && v.fullname === MAU_TK_VD[1]) continue;   // dòng ví dụ của tệp mẫu
+    if ([MAU_TK_VD, MAU_TK_VD_CU].some(m => v.username.toLowerCase() === m[0] && v.fullname === m[1])) continue;   // dòng ví dụ của tệp mẫu
     v.username = (v.username || '').toLowerCase().replace(/\s+/g, '_');
     v.fullname = (v.fullname || '').replace(/\s+/g, ' ');
     v.role = 'canbo';   // cột Vai trò bị khóa trong tệp mẫu: mọi tài khoản nhập từ Excel là Cán bộ xử lý (kể cả tệp mẫu cũ có ghi vai trò)
     if (!v.username) loi.push('Thiếu tên đăng nhập');
-    else if (!USERNAME_RULE.test(v.username)) loi.push('Tên đăng nhập chưa đúng cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: mnt_manh_123)');
+    else if (!USERNAME_RULE.test(v.username)) loi.push('Tên đăng nhập chưa đúng cấu trúc tênđơnvịviếttắt_tênngườidùng_sốhiệu (Ví dụ: abc_phanmemqlvb_123)');
     else if (daCo.has(v.username)) loi.push('Tên đăng nhập đã có tài khoản sử dụng');
     else if (trongTep.has(v.username)) loi.push('Tên đăng nhập bị lặp trong tệp');
     if (!v.fullname) loi.push('Thiếu họ tên');

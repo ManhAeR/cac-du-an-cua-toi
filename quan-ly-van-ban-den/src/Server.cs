@@ -543,10 +543,10 @@ static class App
     static readonly string[] DATE_FIELDS = { "ngayDen", "ngayVB", "hanXL", "ngayXong" };
     static readonly string[] STATUSES = { "Chờ xử lý", "Đang xử lý", "Đã xử lý", "Lưu hồ sơ" };
     static readonly string[] ROLES = { "admin", "lanhdao", "vanthu", "canbo" };
-    // Cấu trúc tên đăng nhập bắt buộc khi quản trị viên tạo tài khoản: đơnvị_tênviếttắt_sốhiệu (Ví dụ: mnt_manh_123).
+    // Cấu trúc tên đăng nhập bắt buộc khi quản trị viên tạo tài khoản: đơnvị_tênviếttắt_sốhiệu (Ví dụ: abc_phanmemqlvb_123).
     // Giữ giống USERNAME_RULE trong www\index.html.
     const string USERNAME_RULE = "^[a-z]{1,10}_[a-z]{2,20}_[0-9]{1,6}$";
-    const string USERNAME_RULE_MSG = "Tên đăng nhập phải theo cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: mnt_manh_123 " +
+    const string USERNAME_RULE_MSG = "Tên đăng nhập phải theo cấu trúc: tênđơnvịviếttắt_tênngườidùng_sốhiệu, Ví dụ: abc_phanmemqlvb_123 " +
         "(tên đơn vị viết tắt tối đa 10 chữ cái; tên người dùng 2–20 chữ cái; số hiệu từ 1 đến 6 chữ số; " +
         "chữ thường không dấu, ngăn cách bằng dấu gạch dưới \"_\")";
     // Thông tin cá nhân của tài khoản (ngoài Tên đăng nhập, Họ tên, Vai trò): tên cột -> nhãn dùng trong lỗi / nhật ký
@@ -1133,6 +1133,7 @@ static class App
             if (tt != null && seg[1] == "exe") return new Resp { Type = "application/octet-stream", Luong = CapNhat.TepExe() };
             throw new HttpError(404, "Không tìm thấy");
         }
+        if (a == "phien-ban" && m == "GET") return J(CapNhat.GanNhat());   // trang Giới thiệu: xem được khi chưa đăng nhập
         var u = CurrentUser(r);
         if (u != null) lucDung[(long)u["id"]] = DateTime.UtcNow;
 
@@ -1594,7 +1595,7 @@ static class App
         }
         else
         {
-            // Quản trị viên tạo tài khoản: bắt buộc theo cấu trúc  đơnvị_tênviếttắt_sốhiệu  (Ví dụ: mnt_manh_123)
+            // Quản trị viên tạo tài khoản: bắt buộc theo cấu trúc  đơnvị_tênviếttắt_sốhiệu  (Ví dụ: abc_phanmemqlvb_123)
             un = un.ToLowerInvariant();
             if (!Regex.IsMatch(un, USERNAME_RULE)) throw new HttpError(400, USERNAME_RULE_MSG);
         }

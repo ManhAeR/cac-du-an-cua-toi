@@ -139,10 +139,11 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
         const goc = fs.statSync(path.join(MAU, 'Quét.pdf')).size;
         await nap(0, 'Quét.pdf'); await den('!lam.disabled'); await lam(); let p = await tep('Quét - nén.pdf'); kt('nén ảnh trong tệp: nhẹ hơn hẳn', p.length < goc * .6, [goc, p.length]);
         kt('chữ vẫn là chữ', (await chuPdf(p))[0].some(x => x.chu === 'Con chu'));
+        await js('window.lanTai = 0; { const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { lanTai++; return c.call(this); }; }');
         await chon({ muc: 'anh' }); await lam(); p = await tep('Quét - nén.pdf'); kt('mức mạnh nhất: mỗi trang một ảnh, khổ giấy giữ nguyên', p.length < goc && !(await chuPdf(p))[0].length && Math.round((await PDFDocument.load(p)).getPage(0).getWidth()) === 595);
         await nap(0, 'A.pdf'); await den('soTrang.textContent==="5" && !lam.disabled'); await chon({ muc: 'vua' }); await lam(); await den('!loi.hidden');
-        for (let i = 0; i < 30 && fs.readdirSync(RA).length; i++) await ngu(100);   // máy bận: Windows chưa gỡ xong tệp vừa xóa
-        kt('tệp đã gọn: nói rõ, không tải tệp vô ích', /gọn/.test(await loi()) && !fs.readdirSync(RA).length, [await loi(), fs.readdirSync(RA)]);
+        // đếm lệnh tải của trang, không nhìn thư mục: máy bận thì Edge tạo lại tệp rỗng của lần tải trước sau khi bộ thử đã xóa
+        kt('tệp đã gọn: nói rõ, không tải tệp vô ích', /gọn/.test(await loi()) && await js('lanTai') === 1, [await loi(), await js('lanTai')]);   // 1 = lần mức mạnh nhất ở trên
       },
       async 'so-sanh-pdf'() {
         // tệp thứ nhất đọc xong sau tệp thứ hai: vẫn phải có kết quả
@@ -231,16 +232,18 @@ const docx = async (ten, doan) => { const z = new JSZip(); z.file('word/document
     // Cửa sổ công cụ mở riêng (sessionStorage trống): dùng lại kết quả thử hiệu ứng, máy yếu không phải thử lại ở từng cửa sổ
     await js('sessionStorage.clear(); localStorage.removeItem("vbd_hieu_ung")'); await mo('gop-pdf'); kt('thử hiệu ứng xong thì ghi nhớ trên máy', await den('!!localStorage.getItem("vbd_hieu_ung")', 10000).catch(() => false));
     await js('sessionStorage.clear(); localStorage.setItem("vbd_hieu_ung","tat")'); await mo('gop-pdf'); kt('cửa sổ công cụ dùng lại kết quả đã thử', await js('document.documentElement.dataset.hieuUng') === 'tat'); await js('localStorage.removeItem("vbd_hieu_ung")');
+    let pbDaNho = false;
     for (const [t, ten, bt] of menu) {
       if ((chi.length && !chi.includes(t)) || !MUC[t]) continue;
       console.log(ten);
       try {
         goiApi.length = 0; await mo(t);
         const k = await js(`({ten:document.title,dau:document.querySelector('.cc-ten').textContent,bt:document.querySelector('.cc-ten .ico').outerHTML.match(/icons.([a-z-]+).svg/)[1],chan:document.querySelector('#siteFooter').innerText.replace(/\\s+/g,' ').trim(),lk:[...document.links].every(a=>/^https:\\/\\/manh\\.info\\.vn\\/$|\\/moi-ca-phe\\/\\?cong-cu$|#top$/.test(a.href)),bento:document.documentElement.hasAttribute('data-bento'),anh:[...document.images].every(a=>a.naturalWidth)})`);
-        kt('đầu trang, chân trang rút gọn, kiểu Bento', k.ten === ten + ' – Công cụ hỗ trợ' && k.dau === ten && k.bt === bt && k.lk && k.bento && k.anh && k.chan === 'Copyright © 2026 MạnhNT. All rights reserved. manh.info.vn Mời cà phê Lên đầu trang', k);
+        kt('đầu trang, chân trang rút gọn, kiểu Bento', k.ten === ten + ' – Công cụ hỗ trợ' && k.dau === ten && k.bt === bt && k.lk && k.bento && k.anh && k.chan === 'QLVB' + (pbDaNho ? ' v9.8.7' : '') + ' · © 2026 MạnhNT · Bản quyền thuộc tác giả manh.info.vn Mời cà phê Lên đầu trang', k);
+        await js("localStorage.setItem('vbd_phien_ban','9.8.7')"); pbDaNho = true;   // trang đầu chưa có số phiên bản đã nhớ, các trang sau có
         await MUC[t]();
         kt('không có lỗi trong trang', !loiTrang.length, loiTrang); kt('không gọi máy chủ phần mềm, không ra ngoài', !goiApi.length && !ngoai.length, [goiApi, ngoai]);
-        await g('Emulation.setDeviceMetricsOverride', { width: 420, height: 800, deviceScaleFactor: 1, mobile: false }); const h = await js('[document.documentElement.scrollWidth, innerWidth]'); await g('Emulation.clearDeviceMetricsOverride'); kt('cửa sổ hẹp không tràn ngang', h[0] <= h[1], h);
+        await g('Emulation.setDeviceMetricsOverride', { width: 420, height: 800, deviceScaleFactor: 1, mobile: false }); const h = await js('[document.documentElement.scrollWidth, innerWidth]'), bq = await js("document.querySelector('.footer-copy').innerText"); await g('Emulation.clearDeviceMetricsOverride'); kt('cửa sổ hẹp không tràn ngang, dòng bản quyền rút gọn', h[0] <= h[1] && /^QLVB( v9\.8\.7)? · © 2026 MạnhNT$/.test(bq), [h, bq]);
         if (process.env.QLVB_ANH) fs.writeFileSync(path.join(process.env.QLVB_ANH, t + '.png'), Buffer.from((await g('Page.captureScreenshot')).result.data, 'base64'));
       } catch (e) { kt(e.message.slice(0, 500), false, loiTrang); }
       fs.readdirSync(RA).forEach(x => fs.rmSync(path.join(RA, x), { force: true }));

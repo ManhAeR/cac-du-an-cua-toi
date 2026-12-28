@@ -53,7 +53,7 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
 <dialog id="dlgLogin">
   <form id="fLoginKhung" class="stack">
     <div class="auth-brand"><img src="/assets/logo.png?v=2" alt="Biểu trưng"><h2>Quản lý văn bản</h2><p>Đăng nhập để tiếp tục</p></div>
-    <label><span class="req">Tên đăng nhập</span><input placeholder="Ví dụ: mnt_manh_123" name="username" autocomplete="username" required></label>
+    <label><span class="req">Tên đăng nhập</span><input placeholder="Ví dụ: abc_phanmemqlvb_123" name="username" autocomplete="username" required></label>
     <label><span class="req">Mật khẩu</span><input name="password" type="password" autocomplete="current-password" required></label>
     <div class="msg" id="loginMsgKhung" role="alert"></div>
     <button class="pri">Đăng nhập</button>
@@ -116,7 +116,10 @@ body{height:100%;min-height:0;overflow:hidden;padding-bottom:0!important}
   async function dungMenu() {
     try {
       const me = await (await fetch('/api/me')).json(); user = me.user || null;
-      if (me.phienBan) document.querySelector('[data-phien-ban]').textContent = 'Phiên bản ' + me.phienBan;
+      if (me.phienBan) {
+        document.querySelector('[data-phien-ban]').textContent = ' v' + me.phienBan;
+        try { localStorage.setItem('vbd_phien_ban', me.phienBan); } catch (e) {}   // cho chân trang của trang Công cụ hỗ trợ
+      }
     } catch (e) { user = null; }
     soMoi = 0;
     const cho = document.getElementById('khungMenu');

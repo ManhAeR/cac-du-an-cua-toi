@@ -40,11 +40,11 @@ function lay(ten) {
 }
 const HAM = ['LOAI_MAC_DINH', 'dsLoaiVb', 'boDau', 'today', 'fmt', 'esc', 'done', 'xe', 'khoaTen', 'soChu', 'MUC', 'hanInfo', 'DL_WARN', 'deadlineInfo', 'deadlineState',
   'year', 'nhoChuTim', 'chuTim', 'soSanh', 'filtered', 'xlList', 'chuaGiao', 'refreshLists', 'tenNguoi', 'DatePick',
-  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
+  'LABELS', 'giaiNenXlsx', 'docTrangTinh', 'NHAP_NGAY', 'tenCot', 'ngayNhap', 'MAU_VB', 'NHAP_COT', 'kiemCotMau', 'phanTichNhap', 'USERNAME_RULE', 'NHAP_TK_MK', 'MAU_TK', 'MAU_TK_VD', 'MAU_TK_VD_CU', 'NHAP_TK_COT', 'phanTichNhapTk', 'gioVN', 'cnThatBai', 'soBan', 'cnLoiBao', 'cnTrangThai', 'nhapMot', 'daVaoSo', 'doiChieu', 'chayNhap', 'dangDo', 'logDmy', 'chuLichSu', 'openForm', 'frmGoc', 'chupForm', 'formDoDang', 'dangHoiBo', 'dangNhapTep', 'hoiBoForm', 'choRoiTrang', 'chuForm', 'api', 'enter', 'ganYKien', 'tkSo', 'tkKy', 'NHAC', 'laMat', 'laVanThu', 'coLanhDao', 'choYK', 'truongKhoa', 'tachNhac', 'chuNhac', 'chuCanhBaoMat', 'datNhac', 'oNhac', 'thangNhac', 'gomHoSo', 'DUOI_CAM', 'nhanTep', 'loaiTrich', 'SO_DK', 'SO_TD', 'FILTERS', 'inSo',
   'DL_XF', 'BOOK_TITLE', 'BOOK_COLS', 'bookWidths', 'xlWidth', 'crc32', 'zipStore', 'XML_DAU', 'XL_NS', 'goiXlsx', 'buildXlsx'];
 
 const thu = String.raw`
-let data = [], names = [], me = { username: 'vt', fullname: 'Văn Thư', role: 'vanthu' };
+let data = [], names = [], users = [], me = { username: 'vt', fullname: 'Văn Thư', role: 'vanthu' };
 let pwBatBuoc = null, pfBatBuoc = null, hoSo = [];
 let sortKey = 'soDen', sortDir = 1, timTep = new Map(), timTepQ = '';
 const $ = s => document.querySelector(s);
@@ -164,6 +164,10 @@ async function chay(){
   kt('Nhập Excel: số tự đánh vừa bị người khác dùng thì lấy số kế tiếp', r1 && r1.soDen === 9, e1);
   const e2 = await nem(() => nm({ v: { soDen: 8, ngayDen: '2026-05-05' } }));
   kt('Nhập Excel: số do người dùng ghi trong tệp thì không tự đổi', /đã có/.test(e2), e2);
+
+  const dauTk = MAU_TK.map(([t]) => t);
+  const dsTk = await (async () => phanTichNhapTk([dauTk, ['abc_phanmemqlvb_123', 'Nguyễn Văn A'], ['mnt_manh_123', 'Nguyễn Mạnh'], ['abc_an_1', 'Trần An']]))().catch(e => [e.message]);
+  kt('Nhập tài khoản từ Excel: bỏ qua dòng ví dụ của tệp mẫu mới và mẫu cũ', bang(dsTk.map(d => d.v && d.v.username), ['abc_an_1']), dsTk);
 
   // --- Chiều cao ô nhập: bằng nút, theo cỡ chữ đang chọn ---
   const NHAP = 'input:not([type=checkbox],[type=radio],[type=color],[type=file],[type=hidden],.picker-input,.flt-dt *),select,textarea,.isel-btn,.picker-box,.flt-chk';

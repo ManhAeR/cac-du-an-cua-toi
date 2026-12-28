@@ -175,7 +175,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .clock-now{font-size:calc(var(--fs,15px)*1.071);font-weight:700;font-variant-numeric:tabular-nums}
 .clock-note{font-size:calc(var(--fs,15px)*0.929);font-style:italic;opacity:.85}
 .footer-links{display:flex;gap:20px;flex-wrap:wrap;justify-self:end}
-@media(max-width:1000px){.footer-inner{grid-template-columns:1fr;justify-items:center;text-align:center}.footer-copy,.footer-links{justify-self:center}.footer-clock{order:-1}}
+@media(max-width:1000px){.footer-inner{grid-template-columns:1fr;justify-items:center;text-align:center}.footer-copy,.footer-links{justify-self:center}.footer-clock{order:-1}.bq-dai{display:none}}
+:root[data-width=half] .bq-dai{display:none}   /* màn hình lớn: cửa sổ "Hẹp" vẫn có thể rộng hơn 1000px */
 .footer-links a,.footer-links button{color:#fde7b0;text-decoration:none;background:none;border:none;padding:0;font:inherit;cursor:pointer}
 .footer-links a:hover,.footer-links button:hover{color:#fff;background:none}
 /* "Nền tiêu đề và chân trang" = Nền sáng: chân trang nền sáng giống thanh tiêu đề (viền trên màu chủ đạo) */

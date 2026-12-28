@@ -186,6 +186,17 @@ static class CapNhat
         catch (Exception) { return null; }
     }
 
+    // Trang Giới thiệu (ai cũng xem được): phiên bản đang chạy, ngày và nội dung lần cập nhật gần nhất. Giải nén cài mới: ngày phát hành;
+    // không cài từ gói phát hành (chạy từ thư mục mã nguồn): không có ngày, ghi chú
+    public static Dictionary<string, object> GanNhat()
+    {
+        string tt = ThongTinChoTram();
+        var b = tt == null ? null : DocThongTin(tt); var k = KetQua();
+        if (k != null && !((bool)k["ok"] && (string)k["den"] == App.PhienBan)) k = null;   // lần cập nhật hỏng, hoặc sau đó đã chép tay bản khác
+        return new Dictionary<string, object> { { "phienBan", App.PhienBan }, { "ngay", k != null ? ((string)k["luc"]).Substring(0, 10) : b == null ? null : b.Ngay },
+            { "tu", k == null ? null : k["tu"] }, { "ghiChu", b == null ? null : b.GhiChu } };
+    }
+
     public static Dictionary<string, object> TinhTrang()
     {
         var b = moi;

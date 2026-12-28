@@ -64,10 +64,12 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     ['/gioi-thieu/', 'Giới thiệu', 'info-circle'],
     ['/lien-he/', 'Liên hệ', 'phone-call'],
   ];
-  const BAN_QUYEN = 'Copyright &copy; 2026 MạnhNT. All rights reserved.';
+  // Số phiên bản: khung ngoài hỏi máy chủ rồi ghi nhớ trên máy (khung/index.html); trang Công cụ hỗ trợ không gọi máy chủ nên dùng số đã nhớ
+  let pbNho = ''; try { pbNho = localStorage.getItem('vbd_phien_ban') || ''; } catch (e) {}
+  const BAN_QUYEN = `<span class="footer-copy">QLVB<span data-phien-ban>${/^[\d.]+$/.test(pbNho) ? ' v' + pbNho : ''}</span> &middot; &copy; 2026 MạnhNT<span class="bq-dai"> &middot; Bản quyền thuộc tác giả</span></span>`;
   const FOOTER = `
     <div class="footer-inner">
-      <span class="footer-copy">${BAN_QUYEN}<br><span data-phien-ban></span></span>
+      ${BAN_QUYEN}
       <div class="footer-clock">
         <div class="clock-now" data-clock>Bây giờ là: …</div>
         <div class="clock-note">(Lưu ý: Thời gian hiển thị trên phần mềm được điều chỉnh tự động theo cài đặt trên thiết bị của bạn)</div>
@@ -85,7 +87,7 @@ else if (!TRANG_CONG_CU && !location.pathname.startsWith('/khung/')) {
     const m = CONG_CU.find(m => m[0] === location.pathname.split('/')[2]), [, ten, bieuTuong, mau] = m || ['', 'Mời cà phê', 'coffee'];
     document.body.insertAdjacentHTML('afterbegin', `<header class="site-header" id="top"><h1 class="brand"><span class="cc-ten">${iconHtml(bieuTuong, mau)}${ten}</span></h1>`
       + (m ? `<span class="cc-nhac">${iconHtml('shield-check')}Tệp không rời khỏi máy này</span>` : '') + '</header>');
-    document.body.insertAdjacentHTML('beforeend', `<footer id="siteFooter" class="site-footer"><div class="footer-inner cc-chan"><span class="footer-copy">${BAN_QUYEN}</span><div class="footer-links">`
+    document.body.insertAdjacentHTML('beforeend', `<footer id="siteFooter" class="site-footer"><div class="footer-inner cc-chan">${BAN_QUYEN}<div class="footer-links">`
       + `<a href="https://manh.info.vn" target="_blank" rel="noopener">${iconHtml('app-window')}manh.info.vn</a>`
       + (m ? `<a href="/moi-ca-phe/?cong-cu" target="_blank" rel="noopener">${iconHtml('coffee')}Mời cà phê</a>` : '')
       + `<a href="#top">${iconHtml('chevron-up')}Lên đầu trang</a></div></div></footer>`);

@@ -14,6 +14,12 @@
 .tbl-2c th,.tbl-2c td{vertical-align:middle}
 /* Tên tệp / thư mục (Quản lý văn bản đến.exe, data\...): nền xám nhạt cho nổi bật; dùng màu trong suốt nên giao diện tối vẫn hợp */
 main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28);border-radius:4px;padding:1px 6px;font-size:.92em;white-space:nowrap}
+/* Khung đầu trang: tên và phiên bản, dưới là lần cập nhật gần nhất */
+.gt-ten{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;margin-bottom:6px}
+.hero .gt-ten h2{margin:0}
+.gt-pb{border:1px solid currentColor;border-radius:999px;padding:3px 14px;font-weight:600;white-space:nowrap}
+.gt-cn{margin-top:14px;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.gt-cn ul{margin:6px 0 0;padding-left:20px}
 </style>
 </head>
 <body data-vao-so>
@@ -21,8 +27,9 @@ main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28
 
 <main>
   <section class="hero">
-    <h2 class="hero-h"><span class="hero-ico" style="--i:url(/assets/icons/info-circle.svg)" aria-hidden="true"></span>Phần mềm Quản lý văn bản</h2>
+    <div class="gt-ten"><h2 class="hero-h"><span class="hero-ico" style="--i:url(/assets/icons/info-circle.svg)" aria-hidden="true"></span>Phần mềm Quản lý văn bản</h2><span class="gt-pb" id="gtPb" hidden></span></div>
     <p>Tiếp nhận, vào sổ, phân công và theo dõi xử lý văn bản đến trong mạng nội bộ, không cần Internet.</p>
+    <div class="gt-cn" id="gtCn" hidden><b></b><ul></ul></div>
   </section>
 
   <h2 class="section-title"><span class="ico" style="--i:url(/assets/icons/zap.svg);--c:#dc2626" aria-hidden="true"></span>Tính năng chính</h2>
@@ -90,7 +97,7 @@ main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28
         <tr><td><b><span class="ico" style="--i:url(/assets/icons/database-backup.svg);--c:#16a34a" aria-hidden="true"></span>Cơ sở dữ liệu</b></td><td>SQLite, lưu tại thư mục <code>data\</code> trên máy chủ</td></tr>
         <tr><td><b><img class="ico" src="/assets/icons/paperclip.svg" alt="">Tệp đính kèm</b></td><td>Lưu tại <code>data\files\</code> theo năm và ngày tải lên; tối đa 100 MB mỗi tệp</td></tr>
         <tr><td><b><span class="ico" style="--i:url(/assets/icons/history.svg);--c:#4f46e5" aria-hidden="true"></span>Sao lưu</b></td><td>Tự động mỗi ngày và mỗi khi tắt máy chủ, giữ 30 bản gần nhất tại <code>data\backup\</code>; tệp đính kèm được chép thêm mỗi giờ</td></tr>
-        <tr><td><b><span class="ico" style="--i:url(/assets/icons/refresh.svg);--c:#0284c7" aria-hidden="true"></span>Cập nhật</b></td><td>Từ Internet hoặc từ tệp <code>.zip</code>; chỉ nhận gói có chữ ký đúng của phần mềm. Phiên bản đang dùng hiện ở tiêu đề cửa sổ và góc trái chân trang</td></tr>
+        <tr><td><b><span class="ico" style="--i:url(/assets/icons/refresh.svg);--c:#0284c7" aria-hidden="true"></span>Cập nhật</b></td><td>Từ Internet hoặc từ tệp <code>.zip</code>; chỉ nhận gói có chữ ký đúng của phần mềm. Phiên bản đang dùng hiện ở đầu trang này, tiêu đề cửa sổ và góc trái chân trang</td></tr>
         <tr><td><b><img class="ico" src="/assets/icons/lock-keyhole.svg" alt="">Bảo mật</b></td><td>Mật khẩu được mã hóa một chiều; phiên đăng nhập 12 giờ; sai mật khẩu 5 lần tạm khóa 5 phút, một máy sai 20 lần (thử nhiều tên) thì khóa đăng nhập từ máy đó 5 phút; đổi mật khẩu mà sai mật khẩu hiện tại 5 lần cũng tạm khóa 5 phút</td></tr>
         <tr><td><b><img class="ico" src="/assets/icons/cloud-off.svg" alt="">Kết nối ngoài</b></td><td>Mọi dữ liệu phát sinh trong quá trình sử dụng phần mềm chỉ được lưu trên hệ thống nội bộ của đơn vị và không đưa ra ngoài. Phần mềm vận hành không cần Internet; máy chủ có Internet thì chỉ tải về thông tin và gói phiên bản mới của phần mềm (quản trị viên tắt được).</td></tr>
       </tbody>
@@ -98,5 +105,17 @@ main code{background:rgba(100,116,139,.14);border:1px solid rgba(100,116,139,.28
   </div>
 </main>
 
+<script>
+// Phiên bản và lần cập nhật gần nhất; máy chủ không cài từ gói phát hành thì chỉ có phiên bản
+fetch('/api/phien-ban').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(t => {
+  const pb = document.getElementById('gtPb'), cn = document.getElementById('gtCn');
+  pb.textContent = 'Phiên bản ' + t.phienBan; pb.hidden = false;
+  if (!t.ngay) return;
+  cn.querySelector('b').textContent = 'Cập nhật gần nhất: ' + t.ngay.split('-').reverse().join('/') + (t.tu ? ` (từ ${t.tu} lên ${t.phienBan})` : '');
+  cn.querySelector('ul').append(...(t.ghiChu || '').split('\n').map(d => d.replace(/^\s*[-•]\s*/, '').trim()).filter(Boolean)
+    .map(d => Object.assign(document.createElement('li'), { textContent: d })));
+  cn.hidden = false;
+}).catch(e => console.warn('Không đọc được phiên bản', e));
+</script>
 </body>
 </html>

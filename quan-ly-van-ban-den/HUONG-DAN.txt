@@ -23,8 +23,8 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      (có internet) rồi chép sang bằng USB và làm theo hướng dẫn.
    - Phiên bản thành phần đang dùng: chuột phải biểu tượng ở khay hệ thống > Thông tin máy chủ và nhật ký
      (dòng "Thành phần").
-   - Phiên bản phần mềm: xem ở tiêu đề cửa sổ (khi đã đăng nhập) hoặc góc trái chân trang phần mềm, cũng ở
-     cửa sổ trên (dòng "Phiên bản phần mềm"), hoặc chuột phải tệp exe > Properties > Details.
+   - Phiên bản phần mềm: xem ở đầu trang Giới thiệu (kèm ngày và nội dung lần cập nhật gần nhất), tiêu đề cửa sổ
+     (khi đã đăng nhập) hoặc góc trái chân trang (dòng "QLVB v<số>"), cũng ở cửa sổ trên (dòng "Phiên bản phần mềm"), hoặc chuột phải tệp exe > Properties > Details.
 
 1. KHỞI ĐỘNG MÁY CHỦ (trên 1 máy để làm máy chủ)
    - Lần đầu nhấp đúp "Quản lý văn bản đến.exe": phần mềm hỏi máy này là Máy chủ hay Máy trạm – chọn "Máy chủ"
@@ -117,10 +117,10 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
    - Bắt buộc: Tên đăng nhập, Họ tên, Mật khẩu ban đầu (ít nhất 6 ký tự). Nhập thêm Vai trò,
      Tổ công tác.
    - Tên đăng nhập bắt buộc theo cấu trúc  tênđơnvịviếttắt_tênngườidùng_sốhiệu , ví dụ
-     mnt_manh_123:
-         mnt   = tên đơn vị viết tắt (tối đa 10 chữ cái)
-         manh  = tên người dùng (2–20 chữ cái)
-         123   = số hiệu (từ 1 đến 6 chữ số)
+     abc_phanmemqlvb_123:
+         abc          = tên đơn vị viết tắt (tối đa 10 chữ cái)
+         phanmemqlvb  = tên người dùng (2–20 chữ cái)
+         123          = số hiệu (từ 1 đến 6 chữ số)
      Chữ thường không dấu, ngăn cách bằng dấu gạch dưới "_" (gõ chữ hoa tự thành chữ thường,
      gõ dấu cách tự thành "_"). Khi gõ, hệ thống báo ngay tên đã đúng cấu trúc chưa và có trùng
      tài khoản khác không: chỉ chặn khi trùng cả 3 phần (tên đơn vị viết tắt, tên người dùng
@@ -128,7 +128,7 @@ YÊU CẦU (máy Windows 7/8 hoặc Windows đã bị gỡ bớt thành phần c
      Tài khoản đã tạo trước khi có quy định này (VD: quantri) vẫn đăng nhập bình thường.
    - Không có hai tài khoản trùng họ tên. Khi tạo tài khoản hoặc sửa họ tên mà trùng với người
      khác, hệ thống yêu cầu thêm ký hiệu phân biệt (A), (B), (C)… và gợi ý ký hiệu còn trống,
-     ví dụ: Nguyễn Mạnh (A), Nguyễn Mạnh (B). Họ tên không được có dấu phẩy (dấu phẩy dùng để ngăn
+     ví dụ: Nguyễn Văn A (A), Nguyễn Văn A (B). Họ tên không được có dấu phẩy (dấu phẩy dùng để ngăn
      cách nhiều người trong ô "Đơn vị/người xử lý").
    - NHẬP DANH SÁCH TỪ EXCEL: nút "Nhập danh sách từ Excel" bên phải khung "Thêm tài khoản".
      Bấm "Tải tệp mẫu" (tệp mau-nhap-tai-khoan.xlsx): dòng 2 là dòng ví dụ (chữ nghiêng, bị khóa,

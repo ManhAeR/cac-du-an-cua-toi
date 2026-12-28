@@ -59,6 +59,13 @@ try {
   Check ((Api $an GET '/api/me').json.setup -eq $true) 'CSDL trống: /api/me báo cần khởi tạo'
   $pb = ([version][Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion).ToString(3)
   Check ($pb -match '^[1-9]\d*\.\d\.\d$' -and (Api $an GET '/api/me').json.phienBan -eq $pb) "/api/me trả số phiên bản của tệp exe ($pb)"
+  # Trang Giới thiệu: lần cập nhật gần nhất (có ghi chú phát hành: xem kiem-tra-cap-nhat.ps1)
+  $r = Api $an GET '/api/phien-ban'
+  Check ($r.code -eq 200 -and $r.json.phienBan -eq $pb -and -not $r.json.ngay -and -not $r.json.ghiChu) 'chưa đăng nhập xem được phiên bản; không cài từ gói phát hành thì không có ngày, ghi chú'
+  $tk = "$tmp\data\cap-nhat"; New-Item -ItemType Directory -Force $tk | Out-Null; Set-Content "$tmp\phien-ban.json" 'hỏng'
+  $kqCn = foreach ($x in @('true', $pb), @('true', '0.0.9'), @('false', $pb)) { [IO.File]::WriteAllText("$tk\ket-qua.json", "{`"ok`":$($x[0]),`"tu`":`"0.0.8`",`"den`":`"$($x[1])`",`"loi`":null,`"luc`":`"2026-01-05 10:00:00`"}"); $r = Api $an GET '/api/phien-ban'; "$($r.code) $($r.json.ngay) $($r.json.tu)".Trim() }
+  Check (($kqCn -join '|') -eq '200 2026-01-05 0.0.8|200|200') "chỉ lấy lần cập nhật thành công lên đúng bản đang chạy, tệp phien-ban.json hỏng không gây lỗi ($($kqCn -join '|'))"
+  Remove-Item "$tk\ket-qua.json", "$tmp\phien-ban.json"
   $ad = Phien
   $r = Api $ad POST '/api/setup' @{ fullname = 'Quản Trị Thử'; username = 'quantri'; password = $pw }
   Check ($r.code -eq 200) 'POST /api/setup tạo quản trị viên đầu tiên'

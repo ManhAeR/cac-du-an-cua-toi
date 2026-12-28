@@ -116,6 +116,7 @@ interface ActiveTransfer {
   totalSize: number;
   abortController: AbortController;
   cancelled: boolean;
+  paused: boolean;
   sessionToken?: string;
   verificationCodeEmitted: boolean;
   tempDir?: string;
@@ -397,6 +398,7 @@ export class TransferClient extends EventEmitter {
         totalSize: textBytes,
         abortController: new AbortController(),
         cancelled: false,
+        paused: false,
         verificationCodeEmitted: false,
       };
       this.activeTransfers.set(transferId, active);
@@ -477,6 +479,7 @@ export class TransferClient extends EventEmitter {
         totalSize: manifest.total_size,
         abortController: new AbortController(),
         cancelled: false,
+        paused: false,
         verificationCodeEmitted: false,
         tempDir: stagedTempDir,
       };
@@ -493,6 +496,7 @@ export class TransferClient extends EventEmitter {
       totalSize: saved.manifest.total_size,
       abortController: new AbortController(),
       cancelled: false,
+        paused: false,
       sessionToken: saved.session_token || undefined,
       verificationCodeEmitted: false,
       tempDir: stagedTempDir,
@@ -505,6 +509,32 @@ export class TransferClient extends EventEmitter {
       saved.local_paths,
       pin,
     );
+  }
+
+  pauseTransfer(transferId: string): boolean {
+    const active = this.activeTransfers.get(transferId);
+    if (!active || active.kind !== 'files' || active.cancelled) {
+      return false;
+    }
+    const saved = this.store.getInterruptedSession(transferId);
+    if (!saved) {
+      return false;
+    }
+    active.paused = true;
+    this.store.saveInterruptedSession({ ...saved, paused: true });
+    if (active.tempDir) {
+      this.interruptedTempDirs.set(transferId, active.tempDir);
+    }
+    active.abortController.abort();
+    this.activeTransfers.delete(transferId);
+    const interrupted: ClientInterruptedEvent = {
+      transferId,
+      peerDeviceId: active.peer.device_id,
+      peerName: active.peer.display_name,
+      reason: 'paused',
+    };
+    this.emit('interrupted', interrupted);
+    return true;
   }
 
   async cancelTransfer(transferId: string): Promise<void> {
@@ -590,6 +620,7 @@ export class TransferClient extends EventEmitter {
         totalSize: manifest.total_size,
         abortController: new AbortController(),
         cancelled: false,
+        paused: false,
         verificationCodeEmitted: false,
         tempDir,
       };
@@ -691,6 +722,7 @@ export class TransferClient extends EventEmitter {
     transferId: string,
     methodPath: string,
     pin?: string,
+    pinSalt?: string,
   ): Record<string, string> {
     const payload = buildSigningPayload(nonce, receiverTlsFp, transferId, methodPath);
     const headers: Record<string, string> = {
@@ -700,7 +732,12 @@ export class TransferClient extends EventEmitter {
       [AUTH_HEADERS.SIGNATURE]: this.identity.sign(payload),
     };
     if (pin !== undefined && pin.length > 0) {
-      headers[AUTH_HEADERS.PIN_PROOF] = computePinProof(pin, nonce, receiverTlsFp);
+      headers[AUTH_HEADERS.PIN_PROOF] = computePinProof(
+        pin,
+        nonce,
+        receiverTlsFp,
+        pinSalt,
+      );
     }
     return headers;
   }
@@ -849,7 +886,7 @@ export class TransferClient extends EventEmitter {
   private async requestChallenge(
     peer: PeerRecord,
     signal?: AbortSignal,
-  ): Promise<{ nonce: string; receiverTlsFp: string }> {
+  ): Promise<{ nonce: string; receiverTlsFp: string; pinSalt?: string }> {
     const res = await this.httpsRequest({
       peer,
       method: 'POST',
@@ -885,7 +922,11 @@ export class TransferClient extends EventEmitter {
       throw new RejectedError('tls_fingerprint_mismatch', 'failed');
     }
 
-    return { nonce: parsed.nonce, receiverTlsFp: res.peerTlsFp };
+    return {
+      nonce: parsed.nonce,
+      receiverTlsFp: res.peerTlsFp,
+      pinSalt: typeof parsed.pin_salt === 'string' ? parsed.pin_salt : undefined,
+    };
   }
 
   private async runTextTransfer(
@@ -906,7 +947,7 @@ export class TransferClient extends EventEmitter {
     );
 
     try {
-      const { nonce, receiverTlsFp } = await this.requestChallenge(peer, signal);
+      const { nonce, receiverTlsFp, pinSalt } = await this.requestChallenge(peer, signal);
       this.emitVerificationCodeOnce(active, receiverTlsFp);
 
       const authHeaders = this.buildSignedHeaders(
@@ -915,6 +956,7 @@ export class TransferClient extends EventEmitter {
         transferId,
         'POST /v1/text',
         pin,
+        pinSalt,
       );
 
       const res = await this.httpsRequest({
@@ -1034,7 +1076,7 @@ export class TransferClient extends EventEmitter {
     pin?: string,
   ): Promise<PrepareResponse> {
     const signal = active.abortController.signal;
-    const { nonce, receiverTlsFp } = await this.requestChallenge(active.peer, signal);
+    const { nonce, receiverTlsFp, pinSalt } = await this.requestChallenge(active.peer, signal);
     this.emitVerificationCodeOnce(active, receiverTlsFp);
 
     const headers = this.buildSignedHeaders(
@@ -1043,6 +1085,7 @@ export class TransferClient extends EventEmitter {
       active.transferId,
       'POST /v1/transfers/prepare',
       pin,
+      pinSalt,
     );
     headers['content-type'] = 'application/json; charset=utf-8';
     if (active.sessionToken) {
@@ -1282,9 +1325,10 @@ export class TransferClient extends EventEmitter {
 
     try {
       for (let chunkIndex = startChunk; chunkIndex < totalChunks; chunkIndex += 1) {
-        if (active.cancelled || signal.aborted) {
+        if (active.cancelled || active.paused || signal.aborted) {
           throw new AbortedTransferError();
         }
+        const chunkStartedAt = Date.now();
 
         const offset = chunkIndex * chunkSize;
         const expectedLen = Math.min(chunkSize, item.size - offset);
@@ -1329,6 +1373,14 @@ export class TransferClient extends EventEmitter {
         if (res.statusCode === 200) {
           onChunkAck();
           bytesSent += chunkSlice.length;
+          const maxSpeedMbps = this.store.getSettings().maxSpeedMbps ?? 0;
+          if (maxSpeedMbps > 0) {
+            const targetMs = (chunkSlice.length / (maxSpeedMbps * 1024 * 1024)) * 1000;
+            const elapsedMs = Date.now() - chunkStartedAt;
+            if (targetMs > elapsedMs) {
+              await sleepAbortable(targetMs - elapsedMs, signal);
+            }
+          }
           const elapsedSec = Math.max((Date.now() - sessionStartTime) / 1000, 0.001);
           const speedBps = Math.round((bytesSent - sessionStartBytes) / elapsedSec);
           const etaSecs =

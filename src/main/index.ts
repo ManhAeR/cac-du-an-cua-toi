@@ -17,6 +17,8 @@ import { cleanupExpiredParts } from './storage/files';
 import { DiscoveryService } from './network/discovery';
 import { TransferServer } from './network/server';
 import { TransferClient } from './network/client';
+import { extractLaunchFilePaths, setExplorerContextMenu } from './network/contextMenu';
+import { ClipboardSyncService } from './network/clipboardSync';
 import { AppController, registerElectronIpc } from './ipc';
 import { type TrayManager, createTrayManager } from './tray';
 
@@ -26,10 +28,13 @@ let controller: AppController | null = null;
 let discovery: DiscoveryService | null = null;
 let server: TransferServer | null = null;
 let client: TransferClient | null = null;
+let clipboardSync: ClipboardSyncService | null = null;
 let store: AppStore | null = null;
 let isQuitting = false;
 let cleanupDone = false;
 let shutdownPromise: Promise<void> | null = null;
+let pendingLaunchPaths: string[] = extractLaunchFilePaths(process.argv);
+const launchHidden = process.argv.includes('--hidden');
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -68,8 +73,16 @@ function createMainWindow(): BrowserWindow {
   });
 
   win.once('ready-to-show', () => {
-    if (!win.isDestroyed()) {
+    if (!win.isDestroyed() && (!launchHidden || pendingLaunchPaths.length > 0)) {
       win.show();
+    }
+  });
+
+  win.webContents.once('did-finish-load', () => {
+    if (pendingLaunchPaths.length > 0) {
+      const paths = [...pendingLaunchPaths];
+      pendingLaunchPaths = [];
+      sendToRenderer(IPC_EVENTS.UI_PREFILL_PATHS, { paths });
     }
   });
 
@@ -133,6 +146,9 @@ function shutdownServices(): Promise<void> {
     return shutdownPromise;
   }
   shutdownPromise = (async () => {
+    clipboardSync?.dispose();
+    clipboardSync = null;
+
     trayManager?.dispose();
     trayManager = null;
 
@@ -190,7 +206,17 @@ async function bootstrap(): Promise<void> {
 
   client = new TransferClient(identity, store);
 
+  clipboardSync = new ClipboardSyncService({
+    readClipboardText: () => clipboard.readText(),
+    listPeers: () => discovery?.listPeers() ?? [],
+    listTrustedPeers: () => store?.listTrustedPeers() ?? [],
+    sendText: (peers, text) => client!.sendText(peers, text),
+  });
+  clipboardSync.setEnabled(Boolean(initialSettings.clipboardSyncEnabled));
+
   let currentHotkey = initialSettings.globalHotkey;
+  let currentAutoStart = Boolean(initialSettings.autoStart);
+  let currentContextMenu = Boolean(initialSettings.explorerContextMenu);
 
   controller = new AppController({
     identity,
@@ -198,6 +224,7 @@ async function bootstrap(): Promise<void> {
     discovery,
     server,
     client,
+    clipboardSync,
     exePath,
     emitEvent: (channel, payload) => {
       sendToRenderer(channel, payload);
@@ -216,11 +243,37 @@ async function bootstrap(): Promise<void> {
     },
     readClipboard: () => clipboard.readText(),
     writeClipboard: (text) => clipboard.writeText(text),
+    readClipboardImagePng: () => {
+      const img = clipboard.readImage();
+      if (img.isEmpty()) {
+        return null;
+      }
+      const buf = img.toPNG();
+      return buf.length > 0 ? buf : null;
+    },
     onSettingsUpdated: (settings) => {
       trayManager?.refreshMenu();
+      clipboardSync?.setEnabled(Boolean(settings.clipboardSyncEnabled));
       if (settings.globalHotkey !== currentHotkey) {
         currentHotkey = settings.globalHotkey;
         trayManager?.registerHotkey(settings.globalHotkey);
+      }
+      const nextAutoStart = Boolean(settings.autoStart);
+      if (nextAutoStart !== currentAutoStart) {
+        currentAutoStart = nextAutoStart;
+        try {
+          app.setLoginItemSettings({
+            openAtLogin: nextAutoStart,
+            args: ['--hidden'],
+          });
+        } catch {
+          // Ignore on unsupported environments.
+        }
+      }
+      const nextContextMenu = Boolean(settings.explorerContextMenu);
+      if (nextContextMenu !== currentContextMenu) {
+        currentContextMenu = nextContextMenu;
+        void setExplorerContextMenu(nextContextMenu, exePath);
       }
     },
   });
@@ -233,6 +286,9 @@ async function bootstrap(): Promise<void> {
     getSettings: () => controller?.getSettings() ?? initialSettings,
     onReceiveModeChange: (receiveMode) => {
       controller?.updateSettings({ receiveMode });
+    },
+    onClipboardSyncToggle: (clipboardSyncEnabled) => {
+      controller?.updateSettings({ clipboardSyncEnabled });
     },
     onQuickSendClipboard: () => {
       showMainWindow();
@@ -255,8 +311,12 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, commandLine) => {
     showMainWindow();
+    const extraPaths = extractLaunchFilePaths(commandLine);
+    if (extraPaths.length > 0) {
+      sendToRenderer(IPC_EVENTS.UI_PREFILL_PATHS, { paths: extraPaths });
+    }
   });
 
   app.on('before-quit', (event) => {

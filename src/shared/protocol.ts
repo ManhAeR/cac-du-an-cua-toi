@@ -26,6 +26,8 @@ export type ReceiveMode =
 
 export type TransferKind = 'text' | 'files';
 
+export type FolderOrganization = 'flat' | 'by_sender' | 'by_date';
+
 export interface DeviceInfo {
   protocol_version: number;
   device_id: string;
@@ -52,6 +54,7 @@ export interface AuthChallengeResponse {
   nonce: string;
   expires_at: number;
   receiver_tls_fp: string;
+  pin_salt?: string;
 }
 
 export type SignedAuthHeaders = {
@@ -114,10 +117,17 @@ export interface AppSettings {
   receiveMode: ReceiveMode;
   pinEnabled: boolean;
   pinSecretHex?: string;
+  pinSaltHex?: string;
   autoCopyTrustedText: boolean;
   preferredNic?: string;
   globalHotkey: string;
   closeToTray: boolean;
+  autoStart?: boolean;
+  explorerContextMenu?: boolean;
+  maxSpeedMbps?: number;
+  folderOrganization?: FolderOrganization;
+  soundEnabled?: boolean;
+  clipboardSyncEnabled?: boolean;
 }
 
 export interface TrustedPeer {
@@ -125,6 +135,7 @@ export interface TrustedPeer {
   ed25519_pubkey: string;
   tls_cert_fingerprint: string;
   display_name: string;
+  alias?: string;
   trusted_at: number;
 }
 
@@ -153,6 +164,29 @@ export interface InterruptedSession {
   manifest: PrepareRequest;
   local_paths: Record<string, string>;
   created_at: number;
+  paused?: boolean;
+}
+
+export interface StagedClipboardImage {
+  filePath: string;
+  dataUrl: string;
+  size: number;
+  name: string;
+}
+
+export interface WebDropSharedFile {
+  id: string;
+  name: string;
+  size: number;
+}
+
+export interface WebDropStatus {
+  active: boolean;
+  url?: string;
+  pin?: string;
+  expires_at?: number;
+  received_count: number;
+  shared_files: WebDropSharedFile[];
 }
 
 export interface IncomingPrompt {

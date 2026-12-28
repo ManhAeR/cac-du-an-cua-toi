@@ -110,6 +110,12 @@ describe('AppStore', () => {
         autoCopyTrustedText: false,
         globalHotkey: 'CommandOrControl+Shift+L',
         closeToTray: true,
+        autoStart: false,
+        explorerContextMenu: false,
+        maxSpeedMbps: 0,
+        folderOrganization: 'flat',
+        soundEnabled: true,
+        clipboardSyncEnabled: false,
       });
     });
 
@@ -137,6 +143,12 @@ describe('AppStore', () => {
         autoCopyTrustedText: true,
         globalHotkey: 'CommandOrControl+Shift+L',
         closeToTray: false,
+        autoStart: false,
+        explorerContextMenu: false,
+        maxSpeedMbps: 0,
+        folderOrganization: 'flat',
+        soundEnabled: true,
+        clipboardSyncEnabled: false,
       });
 
       const reloaded = new AppStore(dataDir, customDownloadDir);

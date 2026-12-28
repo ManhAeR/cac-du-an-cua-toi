@@ -8,8 +8,10 @@ import type {
   PeerRecord,
   PromptDecision,
   ReceiveMode,
+  StagedClipboardImage,
   TransferKind,
   TrustedPeer,
+  WebDropStatus,
 } from './protocol';
 
 export const IPC_CHANNELS = {
@@ -21,11 +23,15 @@ export const IPC_CHANNELS = {
   TRANSFER_SEND_PATHS: 'transfer:sendPaths',
   INCOMING_RESPOND: 'incoming:respond',
   TRANSFER_CANCEL: 'transfer:cancel',
+  TRANSFER_PAUSE: 'transfer:pause',
   TRANSFER_RESUME: 'transfer:resume',
   INTERRUPTED_DISMISS: 'interrupted:dismiss',
   INTERRUPTED_LIST: 'interrupted:list',
   HISTORY_LIST: 'history:list',
+  HISTORY_CLEAR: 'history:clear',
+  HISTORY_DELETE: 'history:delete',
   TRUSTED_LIST: 'trusted:list',
+  TRUSTED_RENAME: 'trusted:rename',
   TRUSTED_REMOVE: 'trusted:remove',
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
@@ -36,6 +42,12 @@ export const IPC_CHANNELS = {
   DIALOG_PICK_FOLDER: 'dialog:pickFolder',
   CLIPBOARD_READ_TEXT: 'clipboard:readText',
   CLIPBOARD_WRITE_TEXT: 'clipboard:writeText',
+  CLIPBOARD_STAGE_IMAGE: 'clipboard:stageImage',
+  CLIPBOARD_DISCARD_STAGED: 'clipboard:discardStaged',
+  WEBDROP_START: 'webdrop:start',
+  WEBDROP_STOP: 'webdrop:stop',
+  WEBDROP_STATUS: 'webdrop:status',
+  WEBDROP_ADD_FILES: 'webdrop:addFiles',
 } as const;
 
 export const IPC_EVENTS = {
@@ -51,10 +63,12 @@ export const IPC_EVENTS = {
   SECURITY_KEY_MISMATCH: 'security:key_mismatch',
   SETTINGS_UPDATED: 'settings:updated',
   UI_QUICK_SEND: 'ui:quick_send',
+  UI_PREFILL_PATHS: 'ui:prefill_paths',
+  WEBDROP_UPDATED: 'webdrop:updated',
 } as const;
 
 export interface UpdateSettingsInput
-  extends Partial<Omit<AppSettings, 'pinSecretHex'>> {
+  extends Partial<Omit<AppSettings, 'pinSecretHex' | 'pinSaltHex'>> {
   newPin?: string;
   clearPin?: boolean;
 }
@@ -142,6 +156,10 @@ export interface QuickSendEventPayload {
   text: string;
 }
 
+export interface PrefillPathsEventPayload {
+  paths: string[];
+}
+
 export interface LandropEventMap {
   'peers:updated': PeerRecord[];
   'incoming:request': IncomingPrompt;
@@ -155,6 +173,8 @@ export interface LandropEventMap {
   'security:key_mismatch': KeyMismatchPayload;
   'settings:updated': AppSettings;
   'ui:quick_send': QuickSendEventPayload;
+  'ui:prefill_paths': PrefillPathsEventPayload;
+  'webdrop:updated': WebDropStatus;
 }
 
 export interface LandropApi {
@@ -177,11 +197,15 @@ export interface LandropApi {
     decision: PromptDecision,
   ): Promise<boolean>;
   cancelTransfer(transferId: string): Promise<void>;
+  pauseTransfer?(transferId: string): Promise<boolean>;
   resumeTransfer(transferId: string, pin?: string): Promise<void>;
   dismissInterrupted(transferId: string): Promise<boolean>;
   listInterrupted(): Promise<InterruptedSession[]>;
   listHistory(limit?: number): Promise<HistoryEntry[]>;
+  clearHistory?(): Promise<void>;
+  deleteHistoryEntry?(id: string): Promise<boolean>;
   listTrustedPeers(): Promise<TrustedPeer[]>;
+  renameTrustedPeer?(deviceId: string, alias?: string): Promise<boolean>;
   removeTrustedPeer(deviceId: string): Promise<boolean>;
   getSettings(): Promise<AppSettings>;
   updateSettings(input: UpdateSettingsInput): Promise<AppSettings>;
@@ -192,6 +216,12 @@ export interface LandropApi {
   pickFolder(): Promise<string | null>;
   readClipboardText(): Promise<string>;
   writeClipboardText(text: string): Promise<void>;
+  stageClipboardImage?(): Promise<StagedClipboardImage | null>;
+  discardStagedImage?(filePath: string): Promise<void>;
+  startWebDrop?(sharedPaths?: string[]): Promise<WebDropStatus>;
+  stopWebDrop?(): Promise<WebDropStatus>;
+  getWebDropStatus?(): Promise<WebDropStatus>;
+  addWebDropFiles?(paths: string[]): Promise<WebDropStatus>;
   getPathForFile?: (file: File) => string;
   on<K extends keyof LandropEventMap>(
     channel: K,

@@ -54,6 +54,9 @@ export class AppStore {
     if ('pinSecretHex' in patch && patch.pinSecretHex === undefined) {
       delete merged.pinSecretHex;
     }
+    if ('pinSaltHex' in patch && patch.pinSaltHex === undefined) {
+      delete merged.pinSaltHex;
+    }
     if ('preferredNic' in patch && patch.preferredNic === undefined) {
       delete merged.preferredNic;
     }
@@ -66,11 +69,33 @@ export class AppStore {
     const peers = this.listTrustedPeers();
     const idx = peers.findIndex((item) => item.device_id === peer.device_id);
     if (idx >= 0) {
-      peers[idx] = { ...peer };
+      const existingAlias = peers[idx].alias;
+      peers[idx] = {
+        ...peer,
+        alias: peer.alias !== undefined ? peer.alias : existingAlias,
+      };
     } else {
       peers.push({ ...peer });
     }
     this.writeJsonAtomic(TRUSTED_PEERS_FILENAME, peers);
+  }
+
+  renameTrustedPeer(deviceId: string, alias?: string): boolean {
+    const peers = this.listTrustedPeers();
+    const idx = peers.findIndex((item) => item.device_id === deviceId);
+    if (idx < 0) {
+      return false;
+    }
+    const trimmed = alias?.trim();
+    if (trimmed) {
+      peers[idx] = { ...peers[idx], alias: trimmed };
+    } else {
+      const updated = { ...peers[idx] };
+      delete updated.alias;
+      peers[idx] = updated;
+    }
+    this.writeJsonAtomic(TRUSTED_PEERS_FILENAME, peers);
+    return true;
   }
 
   removeTrustedPeer(deviceId: string): boolean {
@@ -120,6 +145,20 @@ export class AppStore {
       return [];
     }
     return entries.slice(0, limit);
+  }
+
+  clearHistory(): void {
+    this.writeJsonAtomic(HISTORY_FILENAME, []);
+  }
+
+  deleteHistoryEntry(id: string): boolean {
+    const entries = this.listHistory();
+    const next = entries.filter((entry) => entry.id !== id);
+    if (next.length === entries.length) {
+      return false;
+    }
+    this.writeJsonAtomic(HISTORY_FILENAME, next);
+    return true;
   }
 
   saveInterruptedSession(session: InterruptedSession): void {
@@ -182,6 +221,12 @@ export class AppStore {
       autoCopyTrustedText: false,
       globalHotkey: 'CommandOrControl+Shift+L',
       closeToTray: true,
+      autoStart: false,
+      explorerContextMenu: false,
+      maxSpeedMbps: 0,
+      folderOrganization: 'flat',
+      soundEnabled: true,
+      clipboardSyncEnabled: false,
     };
   }
 
@@ -205,6 +250,9 @@ export class AppStore {
     if (patch.pinSecretHex !== undefined) {
       merged.pinSecretHex = patch.pinSecretHex;
     }
+    if (patch.pinSaltHex !== undefined) {
+      merged.pinSaltHex = patch.pinSaltHex;
+    }
     if (patch.autoCopyTrustedText !== undefined) {
       merged.autoCopyTrustedText = patch.autoCopyTrustedText;
     }
@@ -216,6 +264,24 @@ export class AppStore {
     }
     if (patch.closeToTray !== undefined) {
       merged.closeToTray = patch.closeToTray;
+    }
+    if (patch.autoStart !== undefined) {
+      merged.autoStart = patch.autoStart;
+    }
+    if (patch.explorerContextMenu !== undefined) {
+      merged.explorerContextMenu = patch.explorerContextMenu;
+    }
+    if (patch.maxSpeedMbps !== undefined) {
+      merged.maxSpeedMbps = patch.maxSpeedMbps;
+    }
+    if (patch.folderOrganization !== undefined) {
+      merged.folderOrganization = patch.folderOrganization;
+    }
+    if (patch.soundEnabled !== undefined) {
+      merged.soundEnabled = patch.soundEnabled;
+    }
+    if (patch.clipboardSyncEnabled !== undefined) {
+      merged.clipboardSyncEnabled = patch.clipboardSyncEnabled;
     }
     return merged;
   }

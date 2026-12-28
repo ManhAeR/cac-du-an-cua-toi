@@ -6,7 +6,9 @@ const HEX_PATTERN = /^[0-9a-fA-F]+$/;
 const ED25519_SIGNATURE_BYTES = 64;
 const SHA256_BYTES = 32;
 const NONCE_BYTES = 32;
+const PIN_SALT_BYTES = 16;
 const PIN_SECRET_PREFIX = 'landrop-pin-v1:';
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 } as const;
 
 function isValidHex(value: string, expectedBytes?: number): boolean {
   if (typeof value !== 'string' || value.length === 0 || value.length % 2 !== 0) {
@@ -88,6 +90,10 @@ export function computeVerificationCode(
   return numeric.toString().padStart(6, '0');
 }
 
+export function generatePinSalt(): string {
+  return crypto.randomBytes(PIN_SALT_BYTES).toString('hex');
+}
+
 export function derivePinSecret(pin: string): string {
   return crypto
     .createHash('sha256')
@@ -95,13 +101,27 @@ export function derivePinSecret(pin: string): string {
     .digest('hex');
 }
 
+export function derivePinSecretV2(pin: string, saltHex: string): string {
+  if (!isValidHex(saltHex, PIN_SALT_BYTES)) {
+    throw new Error('Invalid PIN salt hex');
+  }
+  return crypto
+    .scryptSync(pin, Buffer.from(saltHex, 'hex'), SHA256_BYTES, SCRYPT_PARAMS)
+    .toString('hex');
+}
+
 export function computePinProof(
   pin: string,
   nonce: string,
   receiverTlsFp: string,
+  pinSaltHex?: string,
 ): string {
+  const secret =
+    pinSaltHex && isValidHex(pinSaltHex, PIN_SALT_BYTES)
+      ? derivePinSecretV2(pin, pinSaltHex)
+      : derivePinSecret(pin);
   return crypto
-    .createHmac('sha256', derivePinSecret(pin))
+    .createHmac('sha256', secret)
     .update(`${nonce}:${receiverTlsFp}`, 'utf8')
     .digest('hex');
 }

@@ -30,6 +30,7 @@ export interface TrayManagerOptions {
   showWindow: () => void;
   getSettings: () => AppSettings;
   onReceiveModeChange: (mode: ReceiveMode) => void;
+  onClipboardSyncToggle?: (enabled: boolean) => void;
   onQuickSendClipboard: () => void;
   onOpenDownloadFolder: () => void;
   onQuit: () => void;
@@ -98,6 +99,12 @@ export function createTrayManager(options: TrayManagerOptions): TrayManager {
           checked: currentMode === mode,
           click: () => options.onReceiveModeChange(mode),
         })),
+      },
+      {
+        label: 'Đồng bộ Clipboard 2 chiều (máy tin cậy)',
+        type: 'checkbox' as const,
+        checked: Boolean(options.getSettings().clipboardSyncEnabled),
+        click: (item) => options.onClipboardSyncToggle?.(item.checked),
       },
       {
         label: 'Mở thư mục nhận file',

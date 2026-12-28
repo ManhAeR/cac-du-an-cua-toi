@@ -25,9 +25,12 @@ import type {
   InterruptedSession,
   PeerRecord,
   PromptDecision,
+  StagedClipboardImage,
   TrustedPeer,
+  WebDropStatus,
 } from '../../shared/protocol';
 import { getLandropApi } from '../lib/ipc';
+import { playNotificationChime } from '../lib/sound';
 
 export type NavTab = 'send' | 'history' | 'trusted' | 'settings';
 
@@ -73,6 +76,9 @@ export interface AppStoreValue {
   outgoingPayloads: Record<string, OutgoingSendPayload>;
   draftText: string;
   setDraftText: (text: string) => void;
+  prefilledPaths: string[];
+  consumePrefilledPaths: () => string[];
+  webDrop: WebDropStatus;
   toast: ToastMessage | null;
   dismissToast: () => void;
   showToast: (kind: ToastMessage['kind'], message: string) => void;
@@ -81,11 +87,15 @@ export interface AppStoreValue {
   sendText: (peerIds: string[], text: string, pins?: Record<string, string>) => Promise<string[]>;
   sendPaths: (peerIds: string[], paths: string[], pins?: Record<string, string>) => Promise<string[]>;
   respondIncoming: (transferId: string, decision: PromptDecision) => Promise<void>;
+  pauseTransfer: (transferId: string) => Promise<void>;
   cancelTransfer: (transferId: string) => Promise<void>;
   resumeTransfer: (transferId: string, pin?: string) => Promise<void>;
   dismissInterrupted: (transferId: string) => Promise<void>;
   refreshHistory: () => Promise<void>;
+  clearHistory: () => Promise<void>;
+  deleteHistoryEntry: (id: string) => Promise<void>;
   refreshTrustedPeers: () => Promise<void>;
+  renameTrustedPeer: (deviceId: string, alias?: string) => Promise<void>;
   removeTrustedPeer: (deviceId: string) => Promise<void>;
   updateSettings: (input: UpdateSettingsInput) => Promise<AppSettings>;
   openFolder: (targetPath?: string) => Promise<void>;
@@ -93,6 +103,11 @@ export interface AppStoreValue {
   pickFolder: () => Promise<string | null>;
   readClipboardText: () => Promise<string>;
   writeClipboardText: (text: string) => Promise<void>;
+  stageClipboardImage: () => Promise<StagedClipboardImage | null>;
+  discardStagedImage: (filePath: string) => Promise<void>;
+  startWebDrop: (sharedPaths?: string[]) => Promise<WebDropStatus>;
+  stopWebDrop: () => Promise<WebDropStatus>;
+  addWebDropFiles: (paths: string[]) => Promise<WebDropStatus>;
   dismissKeyMismatch: () => void;
   dismissVerificationCode: (transferId: string) => void;
   dismissPinRequiredError: (transferId?: string) => void;
@@ -136,9 +151,20 @@ export function AppStoreProvider({
   const [pinRequiredError, setPinRequiredError] = useState<PinRequiredEventPayload | null>(null);
   const [outgoingPayloads, setOutgoingPayloads] = useState<Record<string, OutgoingSendPayload>>({});
   const [draftText, setDraftText] = useState('');
+  const [prefilledPaths, setPrefilledPaths] = useState<string[]>([]);
+  const [webDrop, setWebDrop] = useState<WebDropStatus>({
+    active: false,
+    received_count: 0,
+    shared_files: [],
+  });
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const soundEnabledRef = useRef(true);
   const toastSeqRef = useRef(0);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    soundEnabledRef.current = settings?.soundEnabled !== false;
+  }, [settings?.soundEnabled]);
 
   const removeOutgoingPayload = useCallback((transferId: string) => {
     setOutgoingPayloads((prev) => {
@@ -220,6 +246,7 @@ export function AppStoreProvider({
         api.listInterrupted(),
         api.getSettings(),
         api.listNetworkInterfaces(),
+        api.getWebDropStatus ? api.getWebDropStatus() : Promise.resolve(null),
       ]);
 
       if (cancelled) {
@@ -234,6 +261,7 @@ export function AppStoreProvider({
       if (results[5].status === 'fulfilled') setInterrupted(results[5].value);
       if (results[6].status === 'fulfilled') setSettings(results[6].value);
       if (results[7].status === 'fulfilled') setNetworkInterfaces(results[7].value);
+      if (results[8].status === 'fulfilled' && results[8].value) setWebDrop(results[8].value);
     }
 
     void loadInitial();
@@ -243,6 +271,9 @@ export function AppStoreProvider({
         setPeers(nextPeers);
       }),
       api.on('incoming:request', (prompt) => {
+        if (soundEnabledRef.current) {
+          playNotificationChime('incoming');
+        }
         setIncomingQueue((prev) => {
           if (prev.some((item) => item.transfer_id === prompt.transfer_id)) {
             return prev;
@@ -285,6 +316,9 @@ export function AppStoreProvider({
         });
       }),
       api.on('transfer:completed', (payload) => {
+        if (soundEnabledRef.current) {
+          playNotificationChime('completed');
+        }
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         removeOutgoingPayload(payload.transferId);
@@ -298,7 +332,11 @@ export function AppStoreProvider({
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         void refreshInterrupted();
         void refreshHistory();
-        showToast('error', `Gián đoạn truyền với ${payload.peerName}: ${payload.reason}`);
+        if (payload.reason === 'paused') {
+          showToast('info', `Đã tạm dừng phiên truyền với ${payload.peerName}.`);
+        } else {
+          showToast('error', `Gián đoạn truyền với ${payload.peerName}: ${payload.reason}`);
+        }
       }),
       api.on('transfer:rejected', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
@@ -355,6 +393,15 @@ export function AppStoreProvider({
             })
             .catch(() => {});
         }
+      }),
+      api.on('ui:prefill_paths', (payload) => {
+        if (payload.paths.length > 0) {
+          setActiveTab('send');
+          setPrefilledPaths((prev) => [...prev, ...payload.paths]);
+        }
+      }),
+      api.on('webdrop:updated', (status) => {
+        setWebDrop(status);
       }),
     ];
 
@@ -438,6 +485,21 @@ export function AppStoreProvider({
     [api, refreshTrustedPeers, showToast],
   );
 
+  const pauseTransfer = useCallback(
+    async (transferId: string) => {
+      try {
+        const paused = await api.pauseTransfer?.(transferId);
+        if (paused) {
+          setActiveTransfers((prev) => prev.filter((item) => item.transferId !== transferId));
+          await refreshInterrupted();
+        }
+      } catch (err) {
+        showToast('error', `Không thể tạm dừng: ${extractErrorMessage(err)}`);
+      }
+    },
+    [api, refreshInterrupted, showToast],
+  );
+
   const cancelTransfer = useCallback(
     async (transferId: string) => {
       try {
@@ -474,6 +536,41 @@ export function AppStoreProvider({
       }
     },
     [api, showToast],
+  );
+
+  const clearHistory = useCallback(async () => {
+    try {
+      await api.clearHistory?.();
+      setHistory([]);
+      showToast('info', 'Đã xóa toàn bộ lịch sử truyền nhận.');
+    } catch (err) {
+      showToast('error', `Không thể xóa lịch sử: ${extractErrorMessage(err)}`);
+    }
+  }, [api, showToast]);
+
+  const deleteHistoryEntry = useCallback(
+    async (id: string) => {
+      try {
+        await api.deleteHistoryEntry?.(id);
+        setHistory((prev) => prev.filter((item) => item.id !== id));
+      } catch (err) {
+        showToast('error', `Không thể xóa mục lịch sử: ${extractErrorMessage(err)}`);
+      }
+    },
+    [api, showToast],
+  );
+
+  const renameTrustedPeer = useCallback(
+    async (deviceId: string, alias?: string) => {
+      try {
+        await api.renameTrustedPeer?.(deviceId, alias);
+        await refreshTrustedPeers();
+        showToast('success', 'Đã cập nhật biệt danh thiết bị.');
+      } catch (err) {
+        showToast('error', `Không thể đổi biệt danh: ${extractErrorMessage(err)}`);
+      }
+    },
+    [api, refreshTrustedPeers, showToast],
   );
 
   const removeTrustedPeer = useCallback(
@@ -527,6 +624,59 @@ export function AppStoreProvider({
   );
 
   const dismissKeyMismatch = useCallback(() => setKeyMismatchAlert(null), []);
+  const stageClipboardImage = useCallback(async () => {
+    return (await api.stageClipboardImage?.()) ?? null;
+  }, [api]);
+
+  const discardStagedImage = useCallback(
+    async (filePath: string) => {
+      await api.discardStagedImage?.(filePath);
+    },
+    [api],
+  );
+
+  const startWebDrop = useCallback(
+    async (sharedPaths?: string[]): Promise<WebDropStatus> => {
+      if (!api.startWebDrop) {
+        throw new Error('Tính năng Web Drop chưa sẵn sàng.');
+      }
+      const next = await api.startWebDrop(sharedPaths);
+      setWebDrop(next);
+      return next;
+    },
+    [api],
+  );
+
+  const stopWebDrop = useCallback(async (): Promise<WebDropStatus> => {
+    if (!api.stopWebDrop) {
+      return webDrop;
+    }
+    const next = await api.stopWebDrop();
+    setWebDrop(next);
+    return next;
+  }, [api, webDrop]);
+
+  const addWebDropFiles = useCallback(
+    async (paths: string[]): Promise<WebDropStatus> => {
+      if (!api.addWebDropFiles) {
+        return webDrop;
+      }
+      const next = await api.addWebDropFiles(paths);
+      setWebDrop(next);
+      return next;
+    },
+    [api, webDrop],
+  );
+
+  const consumePrefilledPaths = useCallback(() => {
+    let items: string[] = [];
+    setPrefilledPaths((prev) => {
+      items = prev;
+      return [];
+    });
+    return items;
+  }, []);
+
   const dismissVerificationCode = useCallback((transferId: string) => {
     setVerificationCodes((prev) => prev.filter((item) => item.transferId !== transferId));
   }, []);
@@ -567,6 +717,9 @@ export function AppStoreProvider({
       outgoingPayloads,
       draftText,
       setDraftText,
+      prefilledPaths,
+      consumePrefilledPaths,
+      webDrop,
       toast,
       dismissToast,
       showToast,
@@ -575,11 +728,15 @@ export function AppStoreProvider({
       sendText,
       sendPaths,
       respondIncoming,
+      pauseTransfer,
       cancelTransfer,
       resumeTransfer,
       dismissInterrupted,
       refreshHistory,
+      clearHistory,
+      deleteHistoryEntry,
       refreshTrustedPeers,
+      renameTrustedPeer,
       removeTrustedPeer,
       updateSettings,
       openFolder,
@@ -587,6 +744,11 @@ export function AppStoreProvider({
       pickFolder,
       readClipboardText,
       writeClipboardText,
+      stageClipboardImage,
+      discardStagedImage,
+      startWebDrop,
+      stopWebDrop,
+      addWebDropFiles,
       dismissKeyMismatch,
       dismissVerificationCode,
       dismissPinRequiredError,
@@ -608,6 +770,9 @@ export function AppStoreProvider({
       pinRequiredError,
       outgoingPayloads,
       draftText,
+      prefilledPaths,
+      consumePrefilledPaths,
+      webDrop,
       toast,
       dismissToast,
       showToast,
@@ -616,11 +781,15 @@ export function AppStoreProvider({
       sendText,
       sendPaths,
       respondIncoming,
+      pauseTransfer,
       cancelTransfer,
       resumeTransfer,
       dismissInterrupted,
       refreshHistory,
+      clearHistory,
+      deleteHistoryEntry,
       refreshTrustedPeers,
+      renameTrustedPeer,
       removeTrustedPeer,
       updateSettings,
       openFolder,
@@ -628,6 +797,11 @@ export function AppStoreProvider({
       pickFolder,
       readClipboardText,
       writeClipboardText,
+      stageClipboardImage,
+      discardStagedImage,
+      startWebDrop,
+      stopWebDrop,
+      addWebDropFiles,
       dismissKeyMismatch,
       dismissVerificationCode,
       dismissPinRequiredError,

@@ -9,7 +9,7 @@ import {
   type DeviceInfo,
   type PeerRecord,
 } from '../../shared/protocol';
-import { derivePinSecret } from '../security/auth';
+import { derivePinSecretV2 } from '../security/auth';
 import { resolveRuntimePaths, type DeviceIdentity } from '../security/identity';
 import { AppStore } from '../storage/db';
 import { AppController } from '../ipc';
@@ -253,10 +253,11 @@ describe('AppController', () => {
     });
 
     const stored = store.getSettings();
-    const expectedHash = derivePinSecret('4829');
     expect(stored.pinEnabled).toBe(true);
-    expect(stored.pinSecretHex).toBe(expectedHash);
+    expect(stored.pinSaltHex).toBeTruthy();
+    expect(stored.pinSecretHex).toBe(derivePinSecretV2('4829', stored.pinSaltHex!));
     expect(stored.pinSecretHex).not.toBe('4829');
+    expect(updated.pinSaltHex).toBeUndefined();
 
     expect(updated.pinEnabled).toBe(true);
     expect(updated.pinSecretHex).toBeUndefined();

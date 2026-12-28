@@ -2,8 +2,14 @@ import { formatBytes, formatEta, formatSpeed } from '../lib/ipc';
 import { useAppStore } from '../store/appStore';
 
 export function TransferBar() {
-  const { activeTransfers, interrupted, cancelTransfer, resumeTransfer, dismissInterrupted } =
-    useAppStore();
+  const {
+    activeTransfers,
+    interrupted,
+    pauseTransfer,
+    cancelTransfer,
+    resumeTransfer,
+    dismissInterrupted,
+  } = useAppStore();
 
   const hasItems = activeTransfers.length > 0 || interrupted.length > 0;
 
@@ -40,13 +46,24 @@ export function TransferBar() {
                   <span>Còn lại: {formatEta(tx.etaSecs)}</span>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-xs"
-                  onClick={() => void cancelTransfer(tx.transferId)}
-                >
-                  Hủy
-                </button>
+                <div className="button-row">
+                  {tx.direction === 'sent' && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-xs"
+                      onClick={() => void pauseTransfer(tx.transferId)}
+                    >
+                      Tạm dừng
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-xs"
+                    onClick={() => void cancelTransfer(tx.transferId)}
+                  >
+                    Hủy
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -54,9 +71,11 @@ export function TransferBar() {
           {interrupted.map((session) => (
             <div key={session.transfer_id} className="transfer-row transfer-row-interrupted">
               <div className="transfer-info">
-                <span className="badge badge-warn">Gián đoạn</span>
+                <span className={`badge ${session.paused ? 'badge-info' : 'badge-warn'}`}>
+                  {session.paused ? 'Đã tạm dừng' : 'Gián đoạn'}
+                </span>
                 <span className="transfer-name">
-                  {session.peer_name} · {session.manifest.files.length} file
+                  {session.peer_name} · {session.manifest.files.length} tệp
                 </span>
                 <span className="transfer-peer">
                   ({formatBytes(session.manifest.total_size)})

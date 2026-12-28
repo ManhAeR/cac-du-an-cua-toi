@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import type { HistoryEntry } from '../../shared/protocol';
 import { formatBytes, formatTimestamp } from '../lib/ipc';
 import { useAppStore } from '../store/appStore';
@@ -16,7 +17,33 @@ function getStatusBadge(status: HistoryEntry['status']): { label: string; classN
 }
 
 export function HistoryView() {
-  const { history, writeClipboardText, openFolder, refreshHistory } = useAppStore();
+  const {
+    history,
+    writeClipboardText,
+    openFolder,
+    refreshHistory,
+    clearHistory,
+    deleteHistoryEntry,
+  } = useAppStore();
+
+  const [query, setQuery] = useState('');
+  const [kindFilter, setKindFilter] = useState<'all' | 'text' | 'files'>('all');
+  const [dirFilter, setDirFilter] = useState<'all' | 'sent' | 'received'>('all');
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return history.filter((entry) => {
+      if (kindFilter !== 'all' && entry.kind !== kindFilter) return false;
+      if (dirFilter !== 'all' && entry.direction !== dirFilter) return false;
+      if (!q) return true;
+      return (
+        entry.peer_name.toLowerCase().includes(q) ||
+        entry.summary.toLowerCase().includes(q) ||
+        (entry.text_content?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [history, query, kindFilter, dirFilter]);
 
   return (
     <div className="view-container">
@@ -25,25 +52,94 @@ export function HistoryView() {
           <div>
             <h2 className="section-title">Lịch sử truyền nhận</h2>
             <p className="section-desc">
-              Danh sách các văn bản và tệp tin đã gửi hoặc đã nhận gần đây ({history.length})
+              Hiển thị {filtered.length}/{history.length} mục đã gửi hoặc đã nhận gần đây
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => void refreshHistory()}
-          >
-            Làm mới
-          </button>
+          <div className="button-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void refreshHistory()}
+            >
+              Làm mới
+            </button>
+            {history.length > 0 && !confirmClear && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setConfirmClear(true)}
+              >
+                Xóa tất cả
+              </button>
+            )}
+            {confirmClear && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => {
+                    setConfirmClear(false);
+                    void clearHistory();
+                  }}
+                >
+                  Xác nhận xóa hết
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setConfirmClear(false)}
+                >
+                  Hủy
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
-        {history.length === 0 ? (
+        {history.length > 0 && (
+          <div className="history-filter-bar">
+            <input
+              type="search"
+              className="input flex-1"
+              aria-label="Tìm kiếm lịch sử"
+              placeholder="Tìm theo tên máy hoặc nội dung..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <select
+              className="input input-sm"
+              aria-label="Lọc theo loại"
+              value={kindFilter}
+              onChange={(e) => setKindFilter(e.target.value as 'all' | 'text' | 'files')}
+            >
+              <option value="all">Tất cả loại</option>
+              <option value="text">Văn bản</option>
+              <option value="files">Tệp / Thư mục</option>
+            </select>
+            <select
+              className="input input-sm"
+              aria-label="Lọc theo chiều"
+              value={dirFilter}
+              onChange={(e) => setDirFilter(e.target.value as 'all' | 'sent' | 'received')}
+            >
+              <option value="all">Mọi chiều</option>
+              <option value="sent">Đã gửi</option>
+              <option value="received">Đã nhận</option>
+            </select>
+          </div>
+        )}
+
+        {filtered.length === 0 ? (
           <div className="empty-state">
-            <p>Chưa có lịch sử truyền nhận nào.</p>
+            <p>
+              {history.length === 0
+                ? 'Chưa có lịch sử truyền nhận nào.'
+                : 'Không tìm thấy mục nào khớp với bộ lọc.'}
+            </p>
           </div>
         ) : (
           <div className="history-list">
-            {history.map((entry) => {
+            {filtered.map((entry) => {
               const statusBadge = getStatusBadge(entry.status);
               const firstSavedPath = entry.saved_paths?.[0];
               return (
@@ -78,7 +174,7 @@ export function HistoryView() {
                         Sao chép
                       </button>
                     )}
-                    {entry.kind === 'files' && (
+                    {entry.kind === 'files' && entry.status === 'completed' && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-xs"
@@ -87,6 +183,14 @@ export function HistoryView() {
                         Mở thư mục
                       </button>
                     )}
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      aria-label={`Xóa mục ${entry.summary}`}
+                      onClick={() => void deleteHistoryEntry(entry.id)}
+                    >
+                      Xóa
+                    </button>
                   </div>
                 </article>
               );

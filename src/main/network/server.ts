@@ -83,9 +83,39 @@ export interface KeyMismatchEvent {
 export interface TransferProgressEvent {
   transferId: string;
   fileId: string;
+  fileName: string;
+  peerName: string;
   bytesTransferred: number;
   totalBytes: number;
   speedBps: number;
+}
+
+function resolveTransferDownloadDir(
+  baseDir: string,
+  settings: AppSettings,
+  senderDisplayName: string,
+): string {
+  const mode = settings.folderOrganization ?? 'flat';
+  if (mode === 'by_date') {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    return path.join(baseDir, `${yyyy}-${mm}-${dd}`);
+  }
+  if (mode === 'by_sender') {
+    const cleaned = senderDisplayName
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
+      .replace(/[. ]+$/g, '')
+      .trim();
+    try {
+      const safe = cleaned ? sanitizeRelativePath(cleaned) : 'Thiet-bi-LAN';
+      return path.join(baseDir, safe);
+    } catch {
+      return path.join(baseDir, 'Thiet-bi-LAN');
+    }
+  }
+  return baseDir;
 }
 
 export interface TransferCompletedEvent {
@@ -727,10 +757,14 @@ export class TransferServer extends EventEmitter {
     const { nonce, expiresAt } = this.nonceStore.issue();
     this.activeNonces.set(nonce, expiresAt);
 
+    const settings = this.store.getSettings();
     const payload: AuthChallengeResponse = {
       nonce,
       expires_at: expiresAt,
       receiver_tls_fp: this.identity.tlsCertFingerprint,
+      ...(settings.pinEnabled && settings.pinSaltHex
+        ? { pin_salt: settings.pinSaltHex }
+        : {}),
     };
     sendJson(req, res, 200, payload);
   }
@@ -1188,12 +1222,18 @@ export class TransferServer extends EventEmitter {
       fileOrder.push(entry.spec.file_id);
     }
 
+    const targetDownloadDir = resolveTransferDownloadDir(
+      settings.downloadDir,
+      settings,
+      body.sender.display_name,
+    );
+
     const nowMs = Date.now();
     const session: ActiveTransferSession = {
       transferId: body.transfer_id,
       sessionToken,
       sender: body.sender,
-      downloadDir: settings.downloadDir,
+      downloadDir: targetDownloadDir,
       totalSize,
       chunkSize: body.chunk_size,
       createdAt: nowMs,
@@ -1428,6 +1468,8 @@ export class TransferServer extends EventEmitter {
       const progressEvent: TransferProgressEvent = {
         transferId: session.transferId,
         fileId: fileState.spec.file_id,
+        fileName: path.basename(fileState.sanitizedPath),
+        peerName: session.sender.display_name,
         bytesTransferred: session.bytesTransferred,
         totalBytes: session.totalSize,
         speedBps,

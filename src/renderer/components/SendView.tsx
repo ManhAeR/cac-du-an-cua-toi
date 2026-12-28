@@ -1,8 +1,9 @@
-import { type DragEvent, type FormEvent, useMemo, useState } from 'react';
-import type { PeerRecord } from '../../shared/protocol';
-import { getBaseName, getDroppedFilePaths } from '../lib/ipc';
+import { type ClipboardEvent, type DragEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
+import type { PeerRecord, StagedClipboardImage } from '../../shared/protocol';
+import { formatBytes, getBaseName, getDroppedFilePaths } from '../lib/ipc';
 import { useAppStore } from '../store/appStore';
 import { MonitorIcon, UploadCloudIcon, WifiRadarIcon } from './Icons';
+import { WebDropModal } from './WebDropModal';
 
 function formatOsLabel(os: string): string {
   const lower = os.toLowerCase();
@@ -22,6 +23,9 @@ export function SendView() {
     pinRequiredError,
     outgoingPayloads,
     interrupted,
+    prefilledPaths,
+    consumePrefilledPaths,
+    webDrop,
     dismissVerificationCode,
     dismissPinRequiredError,
     refreshPeers,
@@ -32,11 +36,15 @@ export function SendView() {
     pickFiles,
     pickFolder,
     readClipboardText,
+    stageClipboardImage,
+    discardStagedImage,
     showToast,
   } = useAppStore();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [stagedImages, setStagedImages] = useState<Record<string, StagedClipboardImage>>({});
+  const [showWebDropModal, setShowWebDropModal] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -53,10 +61,28 @@ export function SendView() {
   const [retryPin, setRetryPin] = useState('');
   const [isRetryingPin, setIsRetryingPin] = useState(false);
 
+  const trustedById = useMemo(() => {
+    const map = new Map<string, (typeof trustedPeers)[number]>();
+    for (const peer of trustedPeers) {
+      map.set(peer.device_id, peer);
+    }
+    return map;
+  }, [trustedPeers]);
+
   const trustedIdSet = useMemo(
     () => new Set(trustedPeers.map((peer) => peer.device_id)),
     [trustedPeers],
   );
+
+  useEffect(() => {
+    if (prefilledPaths.length > 0) {
+      const incoming = consumePrefilledPaths();
+      if (incoming.length > 0) {
+        appendPaths(incoming);
+        showToast('info', `Đã nạp ${incoming.length} mục từ Windows Explorer.`);
+      }
+    }
+  }, [prefilledPaths, consumePrefilledPaths, showToast]);
 
   const peerById = useMemo(() => {
     const map = new Map<string, PeerRecord>();
@@ -119,6 +145,52 @@ export function SendView() {
       const msg = err instanceof Error ? err.message : String(err);
       showToast('error', `Không đọc được Clipboard: ${msg}`);
     }
+  };
+
+  const handlePasteImage = async () => {
+    try {
+      const staged = await stageClipboardImage();
+      if (!staged) {
+        showToast('info', 'Không có ảnh nào trong Clipboard.');
+        return;
+      }
+      setStagedImages((prev) => ({ ...prev, [staged.filePath]: staged }));
+      appendPaths([staged.filePath]);
+      showToast('success', `Đã dán ảnh chụp (${formatBytes(staged.size)}).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast('error', `Không dán được ảnh từ Clipboard: ${msg}`);
+    }
+  };
+
+  const handleComposerPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    const hasImage = Array.from(items).some((item) => item.type.startsWith('image/'));
+    if (hasImage) {
+      event.preventDefault();
+      void handlePasteImage();
+    }
+  };
+
+  const handleRemoveSelectedPath = (filePath: string) => {
+    setSelectedPaths((prev) => prev.filter((item) => item !== filePath));
+    if (stagedImages[filePath]) {
+      setStagedImages((prev) => {
+        const next = { ...prev };
+        delete next[filePath];
+        return next;
+      });
+      void discardStagedImage(filePath);
+    }
+  };
+
+  const handleClearAllSelectedPaths = () => {
+    for (const filePath of Object.keys(stagedImages)) {
+      void discardStagedImage(filePath);
+    }
+    setStagedImages({});
+    setSelectedPaths([]);
   };
 
   const handlePickFiles = async () => {
@@ -383,6 +455,13 @@ export function SendView() {
           <div className="button-row">
             <button
               type="button"
+              className={`btn btn-sm ${webDrop.active ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setShowWebDropModal(true)}
+            >
+              {webDrop.active ? '● Web & QR (Đang bật)' : 'Web & QR'}
+            </button>
+            <button
+              type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => {
                 setManualIpError('');
@@ -433,11 +512,16 @@ export function SendView() {
                   </div>
                   <div className="peer-card-body">
                     <div className="peer-card-top">
-                      <span className="peer-name">{peer.display_name}</span>
+                      <span className="peer-name">
+                        {trustedById.get(peer.device_id)?.alias || peer.display_name}
+                      </span>
                       <span className="peer-os">{formatOsLabel(peer.os)}</span>
                     </div>
                     <div className="peer-ip">
                       {peer.ip}:{peer.tcp_port}
+                      {trustedById.get(peer.device_id)?.alias
+                        ? ` · ${peer.display_name}`
+                        : ''}
                     </div>
                     <div className="badge-row">
                       {isTrusted && <span className="badge badge-trust">★ Tin cậy</span>}
@@ -484,6 +568,7 @@ export function SendView() {
               className="composer-textarea"
               placeholder="Nhập hoặc dán văn bản tại đây..."
               value={draftText}
+              onPaste={handleComposerPaste}
               onChange={(e) => setDraftText(e.target.value)}
             />
           </div>
@@ -492,6 +577,13 @@ export function SendView() {
             <div className="pane-header">
               <span className="pane-label">File &amp; Thư mục</span>
               <div className="button-row">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => void handlePasteImage()}
+                >
+                  Dán ảnh
+                </button>
                 <button
                   type="button"
                   className="btn btn-secondary btn-xs"
@@ -537,27 +629,39 @@ export function SendView() {
                   <button
                     type="button"
                     className="link-button"
-                    onClick={() => setSelectedPaths([])}
+                    onClick={handleClearAllSelectedPaths}
                   >
                     Xóa tất cả
                   </button>
                 </div>
                 <ul className="selected-files-list">
-                  {selectedPaths.map((filePath) => (
-                    <li key={filePath} className="selected-file-item" title={filePath}>
-                      <span className="selected-file-name">{getBaseName(filePath)}</span>
-                      <button
-                        type="button"
-                        className="icon-remove-btn"
-                        aria-label={`Bỏ chọn ${getBaseName(filePath)}`}
-                        onClick={() =>
-                          setSelectedPaths((prev) => prev.filter((item) => item !== filePath))
-                        }
-                      >
-                        ×
-                      </button>
-                    </li>
-                  ))}
+                  {selectedPaths.map((filePath) => {
+                    const imgPreview = stagedImages[filePath];
+                    return (
+                      <li key={filePath} className="selected-file-item" title={filePath}>
+                        <div className="selected-file-left">
+                          {imgPreview && (
+                            <img
+                              src={imgPreview.dataUrl}
+                              alt={imgPreview.name}
+                              className="staged-image-thumb"
+                            />
+                          )}
+                          <span className="selected-file-name">
+                            {imgPreview ? imgPreview.name : getBaseName(filePath)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="icon-remove-btn"
+                          aria-label={`Bỏ chọn ${getBaseName(filePath)}`}
+                          onClick={() => handleRemoveSelectedPath(filePath)}
+                        >
+                          ×
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
@@ -587,6 +691,12 @@ export function SendView() {
           </button>
         </div>
       </section>
+
+      <WebDropModal
+        open={showWebDropModal}
+        initialSharedPaths={selectedPaths}
+        onClose={() => setShowWebDropModal(false)}
+      />
 
       {showAddIpModal && (
         <div className="modal-backdrop">

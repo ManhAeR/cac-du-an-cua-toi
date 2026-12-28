@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type Electron from 'electron';
 import {
@@ -10,7 +12,9 @@ import {
   type InterruptedSession,
   type PeerRecord,
   type PromptDecision,
+  type StagedClipboardImage,
   type TrustedPeer,
+  type WebDropStatus,
 } from '../shared/protocol';
 import {
   IPC_CHANNELS,
@@ -21,7 +25,7 @@ import {
   type TransferProgressEventPayload,
   type UpdateSettingsInput,
 } from '../shared/ipc-api';
-import { derivePinSecret } from './security/auth';
+import { derivePinSecretV2, generatePinSalt } from './security/auth';
 import type { DeviceIdentity } from './security/identity';
 import type { AppStore } from './storage/db';
 import {
@@ -31,6 +35,8 @@ import {
   selectLanInterfaces,
 } from './network/discovery';
 import { type CommandRunner, diagnoseFirewall } from './network/firewall';
+import { WebDropServer } from './network/webDrop';
+import type { ClipboardSyncService } from './network/clipboardSync';
 import type {
   ClientCompletedEvent,
   ClientInterruptedEvent,
@@ -61,13 +67,17 @@ export interface AppControllerDeps {
   openPath?: (p: string) => Promise<void>;
   readClipboard?: () => string;
   writeClipboard?: (t: string) => void;
+  readClipboardImagePng?: () => Buffer | null;
   onSettingsUpdated?: (settings: AppSettings) => void;
   firewallRunner?: CommandRunner;
+  webDrop?: WebDropServer;
+  clipboardSync?: ClipboardSyncService;
 }
 
 function redactSettings(settings: AppSettings): AppSettings {
   const copy: AppSettings = { ...settings };
   delete copy.pinSecretHex;
+  delete copy.pinSaltHex;
   return copy;
 }
 
@@ -108,11 +118,32 @@ function buildSettingsPatch(input: UpdateSettingsInput): Partial<AppSettings> {
   if (input.closeToTray !== undefined) {
     patch.closeToTray = input.closeToTray;
   }
+  if (input.autoStart !== undefined) {
+    patch.autoStart = input.autoStart;
+  }
+  if (input.explorerContextMenu !== undefined) {
+    patch.explorerContextMenu = input.explorerContextMenu;
+  }
+  if (input.maxSpeedMbps !== undefined) {
+    patch.maxSpeedMbps = Math.max(0, Number(input.maxSpeedMbps) || 0);
+  }
+  if (input.folderOrganization !== undefined) {
+    patch.folderOrganization = input.folderOrganization;
+  }
+  if (input.soundEnabled !== undefined) {
+    patch.soundEnabled = input.soundEnabled;
+  }
+  if (input.clipboardSyncEnabled !== undefined) {
+    patch.clipboardSyncEnabled = input.clipboardSyncEnabled;
+  }
   if (input.clearPin) {
     patch.pinSecretHex = undefined;
+    patch.pinSaltHex = undefined;
     patch.pinEnabled = false;
   } else if (typeof input.newPin === 'string' && input.newPin.length > 0) {
-    patch.pinSecretHex = derivePinSecret(input.newPin);
+    const saltHex = generatePinSalt();
+    patch.pinSaltHex = saltHex;
+    patch.pinSecretHex = derivePinSecretV2(input.newPin, saltHex);
   }
   return patch;
 }
@@ -132,8 +163,12 @@ export class AppController {
   private readonly openPath?: (p: string) => Promise<void>;
   private readonly readClipboard?: () => string;
   private readonly writeClipboard?: (t: string) => void;
+  private readonly readClipboardImagePng?: () => Buffer | null;
   private readonly onSettingsUpdated?: (settings: AppSettings) => void;
   private readonly firewallRunner?: CommandRunner;
+  private readonly webDrop: WebDropServer;
+  private readonly clipboardSync?: ClipboardSyncService;
+  private readonly stagedImages = new Set<string>();
   private readonly cleanupFns: Array<() => void> = [];
 
   constructor(deps: AppControllerDeps) {
@@ -147,8 +182,11 @@ export class AppController {
     this.openPath = deps.openPath;
     this.readClipboard = deps.readClipboard;
     this.writeClipboard = deps.writeClipboard;
+    this.readClipboardImagePng = deps.readClipboardImagePng;
     this.onSettingsUpdated = deps.onSettingsUpdated;
     this.firewallRunner = deps.firewallRunner;
+    this.webDrop = deps.webDrop ?? new WebDropServer(deps.store);
+    this.clipboardSync = deps.clipboardSync;
 
     this.attachListeners();
   }
@@ -211,6 +249,10 @@ export class AppController {
     ]);
   }
 
+  pauseTransfer(transferId: string): boolean {
+    return this.client.pauseTransfer(transferId);
+  }
+
   async resumeTransfer(transferId: string, pin?: string): Promise<void> {
     await this.client.resumeSession(transferId, pin);
   }
@@ -227,8 +269,20 @@ export class AppController {
     return this.store.listHistory(limit);
   }
 
+  clearHistory(): void {
+    this.store.clearHistory();
+  }
+
+  deleteHistoryEntry(id: string): boolean {
+    return this.store.deleteHistoryEntry(id);
+  }
+
   listTrustedPeers(): TrustedPeer[] {
     return this.store.listTrustedPeers();
+  }
+
+  renameTrustedPeer(deviceId: string, alias?: string): boolean {
+    return this.store.renameTrustedPeer(deviceId, alias);
   }
 
   removeTrustedPeer(deviceId: string): boolean {
@@ -314,11 +368,59 @@ export class AppController {
     this.writeClipboard?.(text);
   }
 
+  stageClipboardImage(): StagedClipboardImage | null {
+    const png = this.readClipboardImagePng?.();
+    if (!png || png.length === 0) {
+      return null;
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const name = `anh-chup-${stamp}.png`;
+    const filePath = path.join(os.tmpdir(), `landrop-clip-${crypto.randomBytes(4).toString('hex')}-${name}`);
+    fs.writeFileSync(filePath, png);
+    this.stagedImages.add(filePath);
+    return {
+      filePath,
+      dataUrl: `data:image/png;base64,${png.toString('base64')}`,
+      size: png.length,
+      name,
+    };
+  }
+
+  discardStagedImage(filePath: string): void {
+    if (!this.stagedImages.has(filePath)) {
+      return;
+    }
+    this.stagedImages.delete(filePath);
+    fs.rmSync(filePath, { force: true });
+  }
+
+  async startWebDrop(sharedPaths?: string[]): Promise<WebDropStatus> {
+    const ip = this.getLocalInfo().ip;
+    return this.webDrop.start(ip, sharedPaths ?? []);
+  }
+
+  async stopWebDrop(): Promise<WebDropStatus> {
+    return this.webDrop.stop();
+  }
+
+  getWebDropStatus(): WebDropStatus {
+    return this.webDrop.getStatus();
+  }
+
+  addWebDropFiles(paths: string[]): WebDropStatus {
+    return this.webDrop.addSharedFiles(paths);
+  }
+
   dispose(): void {
     while (this.cleanupFns.length > 0) {
       const cleanup = this.cleanupFns.pop()!;
       cleanup();
     }
+    for (const filePath of this.stagedImages) {
+      fs.rmSync(filePath, { force: true });
+    }
+    this.stagedImages.clear();
+    void this.webDrop.stop();
   }
 
   private resolveTargetPeers(peerIds: string[]): PeerRecord[] {
@@ -356,6 +458,8 @@ export class AppController {
         direction: 'received',
         transferId: event.transferId,
         fileId: event.fileId,
+        fileName: event.fileName,
+        peerName: event.peerName,
         bytesTransferred: event.bytesTransferred,
         totalBytes: event.totalBytes,
         speedBps: event.speedBps,
@@ -367,6 +471,7 @@ export class AppController {
 
     const onServerCompleted = (event: TransferCompletedEvent): void => {
       if (event.copyText && event.text !== undefined) {
+        this.clipboardSync?.markIncomingText(event.text);
         this.writeClipboard?.(event.text);
       }
       const payload: TransferCompletedEventPayload = {
@@ -449,6 +554,31 @@ export class AppController {
     };
     this.client.on('pin_required', onPinRequired);
     this.cleanupFns.push(() => this.client.off('pin_required', onPinRequired));
+
+    const onWebDropUpdated = (status: WebDropStatus): void => {
+      this.emitEvent(IPC_EVENTS.WEBDROP_UPDATED, status);
+    };
+    this.webDrop.on('updated', onWebDropUpdated);
+    this.cleanupFns.push(() => this.webDrop.off('updated', onWebDropUpdated));
+
+    const onWebDropReceived = (payload: {
+      kind: 'text' | 'files';
+      transferId: string;
+      text?: string;
+      savedPaths?: string[];
+    }): void => {
+      const completed: TransferCompletedEventPayload = {
+        direction: 'received',
+        transferId: payload.transferId,
+        kind: payload.kind,
+        text: payload.text,
+        savedPaths: payload.savedPaths,
+        peerName: 'Trình duyệt Web (LAN)',
+      };
+      this.emitEvent(IPC_EVENTS.TRANSFER_COMPLETED, completed);
+    };
+    this.webDrop.on('received', onWebDropReceived);
+    this.cleanupFns.push(() => this.webDrop.off('received', onWebDropReceived));
   }
 }
 
@@ -490,6 +620,9 @@ export function registerElectronIpc(
   ipcMain.handle(IPC_CHANNELS.TRANSFER_CANCEL, (_event, transferId: string) =>
     controller.cancelTransfer(transferId),
   );
+  ipcMain.handle(IPC_CHANNELS.TRANSFER_PAUSE, (_event, transferId: string) =>
+    controller.pauseTransfer(transferId),
+  );
   ipcMain.handle(
     IPC_CHANNELS.TRANSFER_RESUME,
     (_event, transferId: string, pin?: string) =>
@@ -502,7 +635,18 @@ export function registerElectronIpc(
   ipcMain.handle(IPC_CHANNELS.HISTORY_LIST, (_event, limit?: number) =>
     controller.listHistory(limit),
   );
+  ipcMain.handle(IPC_CHANNELS.HISTORY_CLEAR, () => {
+    controller.clearHistory();
+  });
+  ipcMain.handle(IPC_CHANNELS.HISTORY_DELETE, (_event, id: string) =>
+    controller.deleteHistoryEntry(id),
+  );
   ipcMain.handle(IPC_CHANNELS.TRUSTED_LIST, () => controller.listTrustedPeers());
+  ipcMain.handle(
+    IPC_CHANNELS.TRUSTED_RENAME,
+    (_event, deviceId: string, alias?: string) =>
+      controller.renameTrustedPeer(deviceId, alias),
+  );
   ipcMain.handle(IPC_CHANNELS.TRUSTED_REMOVE, (_event, deviceId: string) =>
     controller.removeTrustedPeer(deviceId),
   );
@@ -545,4 +689,18 @@ export function registerElectronIpc(
   ipcMain.handle(IPC_CHANNELS.CLIPBOARD_WRITE_TEXT, (_event, text: string) => {
     controller.writeClipboardText(text);
   });
+  ipcMain.handle(IPC_CHANNELS.CLIPBOARD_STAGE_IMAGE, () =>
+    controller.stageClipboardImage(),
+  );
+  ipcMain.handle(IPC_CHANNELS.CLIPBOARD_DISCARD_STAGED, (_event, filePath: string) => {
+    controller.discardStagedImage(filePath);
+  });
+  ipcMain.handle(IPC_CHANNELS.WEBDROP_START, (_event, sharedPaths?: string[]) =>
+    controller.startWebDrop(sharedPaths),
+  );
+  ipcMain.handle(IPC_CHANNELS.WEBDROP_STOP, () => controller.stopWebDrop());
+  ipcMain.handle(IPC_CHANNELS.WEBDROP_STATUS, () => controller.getWebDropStatus());
+  ipcMain.handle(IPC_CHANNELS.WEBDROP_ADD_FILES, (_event, paths: string[]) =>
+    controller.addWebDropFiles(paths),
+  );
 }

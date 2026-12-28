@@ -16,6 +16,8 @@ const ALLOWED_EVENTS = new Set<keyof LandropEventMap>([
   'security:key_mismatch',
   'settings:updated',
   'ui:quick_send',
+  'ui:prefill_paths',
+  'webdrop:updated',
 ]);
 
 const api: LandropApi = {
@@ -32,13 +34,19 @@ const api: LandropApi = {
     ipcRenderer.invoke('incoming:respond', transferId, decision),
   cancelTransfer: (transferId) =>
     ipcRenderer.invoke('transfer:cancel', transferId),
+  pauseTransfer: (transferId) =>
+    ipcRenderer.invoke('transfer:pause', transferId),
   resumeTransfer: (transferId, pin) =>
     ipcRenderer.invoke('transfer:resume', transferId, pin),
   dismissInterrupted: (transferId) =>
     ipcRenderer.invoke('interrupted:dismiss', transferId),
   listInterrupted: () => ipcRenderer.invoke('interrupted:list'),
   listHistory: (limit) => ipcRenderer.invoke('history:list', limit),
+  clearHistory: () => ipcRenderer.invoke('history:clear'),
+  deleteHistoryEntry: (id) => ipcRenderer.invoke('history:delete', id),
   listTrustedPeers: () => ipcRenderer.invoke('trusted:list'),
+  renameTrustedPeer: (deviceId, alias) =>
+    ipcRenderer.invoke('trusted:rename', deviceId, alias),
   removeTrustedPeer: (deviceId) =>
     ipcRenderer.invoke('trusted:remove', deviceId),
   getSettings: () => ipcRenderer.invoke('settings:get'),
@@ -52,6 +60,14 @@ const api: LandropApi = {
   readClipboardText: () => ipcRenderer.invoke('clipboard:readText'),
   writeClipboardText: (text) =>
     ipcRenderer.invoke('clipboard:writeText', text),
+  stageClipboardImage: () => ipcRenderer.invoke('clipboard:stageImage'),
+  discardStagedImage: (filePath) =>
+    ipcRenderer.invoke('clipboard:discardStaged', filePath),
+  startWebDrop: (sharedPaths) =>
+    ipcRenderer.invoke('webdrop:start', sharedPaths),
+  stopWebDrop: () => ipcRenderer.invoke('webdrop:stop'),
+  getWebDropStatus: () => ipcRenderer.invoke('webdrop:status'),
+  addWebDropFiles: (paths) => ipcRenderer.invoke('webdrop:addFiles', paths),
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   on(channel, listener) {
     if (!ALLOWED_EVENTS.has(channel)) {

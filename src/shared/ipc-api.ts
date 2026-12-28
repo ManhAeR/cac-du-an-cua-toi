@@ -1,14 +1,19 @@
 import type {
   AppSettings,
   DeviceInfo,
+  ExportedConfigBundle,
   FirewallStatus,
   HistoryEntry,
   IncomingPrompt,
+  InspectPathsResult,
   InterruptedSession,
   PeerRecord,
   PromptDecision,
+  QuickSnippet,
   ReceiveMode,
+  SpeedTestResult,
   StagedClipboardImage,
+  TodayTransferStats,
   TransferKind,
   TrustedPeer,
   WebDropStatus,
@@ -48,6 +53,19 @@ export const IPC_CHANNELS = {
   WEBDROP_STOP: 'webdrop:stop',
   WEBDROP_STATUS: 'webdrop:status',
   WEBDROP_ADD_FILES: 'webdrop:addFiles',
+  FILES_INSPECT_PATHS: 'files:inspectPaths',
+  NETWORK_PING_PEER: 'network:pingPeer',
+  NETWORK_SPEED_TEST: 'network:speedTest',
+  SNIPPETS_LIST: 'snippets:list',
+  SNIPPETS_SAVE: 'snippets:save',
+  SNIPPETS_DELETE: 'snippets:delete',
+  STATS_TODAY: 'stats:today',
+  CONFIG_EXPORT: 'config:export',
+  CONFIG_IMPORT: 'config:import',
+  WINDOW_MINIMIZE: 'window:minimize',
+  WINDOW_MAXIMIZE_TOGGLE: 'window:maximizeToggle',
+  WINDOW_CLOSE: 'window:close',
+  WINDOW_TOGGLE_MINI_DROP: 'window:toggleMiniDrop',
 } as const;
 
 export const IPC_EVENTS = {
@@ -81,6 +99,7 @@ export interface LocalDeviceSummary {
   receive_mode: ReceiveMode;
   pin_enabled: boolean;
   pubkey_short: string;
+  app_version?: string;
 }
 
 export interface NetInterfaceInfo {
@@ -191,6 +210,7 @@ export interface MmLANDropApi {
     peerIds: string[],
     paths: string[],
     pins?: Record<string, string>,
+    options?: { bundleZip?: boolean },
   ): Promise<string[]>;
   respondIncoming(
     transferId: string,
@@ -222,6 +242,19 @@ export interface MmLANDropApi {
   stopWebDrop?(): Promise<WebDropStatus>;
   getWebDropStatus?(): Promise<WebDropStatus>;
   addWebDropFiles?(paths: string[]): Promise<WebDropStatus>;
+  inspectPaths?(paths: string[]): Promise<InspectPathsResult>;
+  pingPeer?(deviceId: string): Promise<number | null>;
+  runSpeedTest?(deviceId: string): Promise<SpeedTestResult>;
+  listSnippets?(): Promise<QuickSnippet[]>;
+  saveSnippet?(input: { id?: string; title: string; content: string }): Promise<QuickSnippet>;
+  deleteSnippet?(id: string): Promise<boolean>;
+  getTodayStats?(): Promise<TodayTransferStats>;
+  exportConfig?(): Promise<ExportedConfigBundle>;
+  importConfig?(bundle: ExportedConfigBundle): Promise<{ trustedImported: number; snippetsImported: number }>;
+  minimizeWindow?(): Promise<void>;
+  maximizeToggleWindow?(): Promise<boolean>;
+  closeWindow?(): Promise<void>;
+  toggleMiniDrop?(): Promise<boolean>;
   getPathForFile?: (file: File) => string;
   on<K extends keyof MmLANDropEventMap>(
     channel: K,

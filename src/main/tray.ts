@@ -33,8 +33,10 @@ export interface TrayManagerOptions {
   onClipboardSyncToggle?: (enabled: boolean) => void;
   onQuickSendClipboard: () => void;
   onOpenDownloadFolder: () => void;
+  onToggleMiniDrop?: () => void;
   onQuit: () => void;
   iconPath?: string;
+  appVersion?: string;
 }
 
 export interface TrayManager {
@@ -61,7 +63,8 @@ function loadTrayIcon(iconPath?: string): NativeImage {
  */
 export function createTrayManager(options: TrayManagerOptions): TrayManager {
   const tray = new Tray(loadTrayIcon(options.iconPath));
-  tray.setToolTip('mLANDrop');
+  const versionShort = (options.appVersion ?? '2.5.0').split('.').slice(0, 2).join('.');
+  tray.setToolTip(`mLANDrop v${versionShort}`);
   tray.on('click', () => options.showWindow());
   tray.on('double-click', () => options.showWindow());
 
@@ -86,6 +89,14 @@ export function createTrayManager(options: TrayManagerOptions): TrayManager {
         label: 'Mở cửa sổ',
         click: () => options.showWindow(),
       },
+      ...(options.onToggleMiniDrop
+        ? [
+            {
+              label: 'Cửa sổ Thả Nhanh (Mini Drop)',
+              click: () => options.onToggleMiniDrop?.(),
+            },
+          ]
+        : []),
       {
         label: 'Gửi nhanh Clipboard...',
         click: () => options.onQuickSendClipboard(),

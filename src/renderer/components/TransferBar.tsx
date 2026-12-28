@@ -1,10 +1,46 @@
 import { formatBytes, formatEta, formatSpeed } from '../lib/ipc';
 import { useAppStore } from '../store/appStore';
 
+function SpeedSparkline({ samples }: { samples: number[] }) {
+  if (samples.length < 2) {
+    return null;
+  }
+  const w = 64;
+  const h = 18;
+  const maxVal = Math.max(...samples, 1);
+  const stepX = w / (samples.length - 1);
+  const points = samples
+    .map((v, i) => {
+      const x = Number((i * stepX).toFixed(1));
+      const y = Number((h - 2 - (v / maxVal) * (h - 4)).toFixed(1));
+      return `${x},${y}`;
+    })
+    .join(' ');
+  return (
+    <svg
+      className="speed-sparkline"
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      aria-hidden="true"
+    >
+      <polyline
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+    </svg>
+  );
+}
+
 export function TransferBar() {
   const {
     activeTransfers,
     interrupted,
+    speedHistory,
     pauseTransfer,
     cancelTransfer,
     resumeTransfer,
@@ -41,6 +77,7 @@ export function TransferBar() {
                 </div>
 
                 <div className="transfer-metrics">
+                  <SpeedSparkline samples={speedHistory[tx.transferId] ?? []} />
                   <span>{pct}%</span>
                   <span>{formatSpeed(tx.speedBps)}</span>
                   <span>Còn lại: {formatEta(tx.etaSecs)}</span>

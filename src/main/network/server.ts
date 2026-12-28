@@ -53,6 +53,7 @@ const MAX_ACTIVE_NONCES = 1_000;
 const MAX_TEXT_BODY_BYTES = MAX_TEXT_BYTES + 64 * 1024;
 const MAX_PREPARE_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_CANCEL_BODY_BYTES = 16 * 1024;
+const MAX_SPEEDTEST_BYTES = 32 * 1024 * 1024;
 
 const SESSION_TOKEN_HEADER = 'x-mlandrop-session-token';
 const CHUNK_SHA256_HEADER = 'x-chunk-sha256';
@@ -683,6 +684,16 @@ export class TransferServer extends EventEmitter {
         return;
       }
 
+      if (method === 'GET' && pathname === '/v1/ping') {
+        sendJson(req, res, 200, { ts: Date.now() });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/v1/speedtest') {
+        await this.handleSpeedTest(req, res, pathname);
+        return;
+      }
+
       if (method === 'POST' && pathname === '/v1/auth/challenge') {
         this.handleAuthChallenge(req, res);
         return;
@@ -771,6 +782,63 @@ export class TransferServer extends EventEmitter {
         : {}),
     };
     sendJson(req, res, 200, payload);
+  }
+
+  private async handleSpeedTest(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    pathname: string,
+  ): Promise<void> {
+    const settings = this.store.getSettings();
+    if (settings.receiveMode === 'disabled') {
+      throw new HttpError(403, 'receiving_disabled');
+    }
+
+    const auth = this.verifySignedRequest(
+      req,
+      'speedtest',
+      `POST ${pathname}`,
+      undefined,
+      settings,
+    );
+    this.enforcePinIfRequired(req, auth, settings);
+
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > MAX_SPEEDTEST_BYTES) {
+      throw new HttpError(413, 'payload_too_large', { closeConnection: true });
+    }
+
+    const startedAt = Date.now();
+    const bytes = await new Promise<number>((resolve, reject) => {
+      let total = 0;
+      let settled = false;
+      const fail = (err: Error): void => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      };
+      req.on('data', (chunk: Buffer) => {
+        if (settled) return;
+        total += chunk.length;
+        if (total > MAX_SPEEDTEST_BYTES) {
+          fail(new HttpError(413, 'payload_too_large', { closeConnection: true }));
+        }
+      });
+      req.on('end', () => {
+        if (settled) return;
+        settled = true;
+        resolve(total);
+      });
+      req.on('error', (err) => fail(err));
+    });
+
+    const elapsedMs = Math.max(1, Date.now() - startedAt);
+    const speedMBps = Number(((bytes / (1024 * 1024)) / (elapsedMs / 1000)).toFixed(1));
+    sendJson(req, res, 200, {
+      bytes,
+      elapsed_ms: elapsedMs,
+      speed_mbps: speedMBps,
+    });
   }
 
   private verifySignedRequest(

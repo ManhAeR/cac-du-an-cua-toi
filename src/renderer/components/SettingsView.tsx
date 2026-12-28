@@ -1,11 +1,26 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import type { UpdateSettingsInput } from '../../shared/ipc-api';
-import type { FolderOrganization } from '../../shared/protocol';
+import type {
+  AccentTheme,
+  ExportedConfigBundle,
+  FolderOrganization,
+  ThemePreference,
+} from '../../shared/protocol';
 import { useAppStore } from '../store/appStore';
 
 export function SettingsView() {
-  const { settings, localInfo, networkInterfaces, updateSettings, pickFolder, showToast } =
-    useAppStore();
+  const {
+    settings,
+    localInfo,
+    networkInterfaces,
+    updateSettings,
+    pickFolder,
+    exportConfig,
+    importConfig,
+    showToast,
+  } = useAppStore();
+
+  const importFileRef = useRef<HTMLInputElement | null>(null);
 
   const [displayName, setDisplayName] = useState('');
   const [downloadDir, setDownloadDir] = useState('');
@@ -22,6 +37,8 @@ export function SettingsView() {
   const [folderOrganization, setFolderOrganization] = useState<FolderOrganization>('flat');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [clipboardSyncEnabled, setClipboardSyncEnabled] = useState(false);
+  const [themeMode, setThemeMode] = useState<ThemePreference>('system');
+  const [accentTheme, setAccentTheme] = useState<AccentTheme>('blue');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -39,9 +56,44 @@ export function SettingsView() {
     setFolderOrganization(settings.folderOrganization ?? 'flat');
     setSoundEnabled(settings.soundEnabled !== false);
     setClipboardSyncEnabled(Boolean(settings.clipboardSyncEnabled));
+    setThemeMode(settings.themeMode ?? 'system');
+    setAccentTheme(settings.accentTheme ?? 'blue');
     setNewPin('');
     setClearPin(false);
   }, [settings]);
+
+  const handleExportConfig = async () => {
+    try {
+      const bundle = await exportConfig();
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mlandrop-config-v${(localInfo?.app_version ?? '2.5.0').split('.').slice(0, 2).join('.')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('success', 'Đã xuất cấu hình JSON (không bao gồm khóa riêng tư và mã PIN).');
+    } catch (err) {
+      showToast('error', `Không xuất được cấu hình: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const handleImportFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as ExportedConfigBundle;
+      const res = await importConfig(parsed);
+      showToast(
+        'success',
+        `Đã khôi phục cấu hình (${res.trustedImported} máy tin cậy, ${res.snippetsImported} mẫu văn bản).`,
+      );
+    } catch (err) {
+      showToast('error', `Tệp cấu hình không hợp lệ: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
 
   const handleChooseFolder = async () => {
     try {
@@ -77,6 +129,8 @@ export function SettingsView() {
       folderOrganization,
       soundEnabled,
       clipboardSyncEnabled,
+      themeMode,
+      accentTheme,
     };
 
     if (clearPin) {
@@ -116,12 +170,78 @@ export function SettingsView() {
           <div>
             <h2 className="section-title">Cài đặt</h2>
             <p className="section-desc">
-              Cấu hình định danh thiết bị, thư mục lưu trữ, bảo mật PIN, tốc độ và đồng bộ
+              Cấu hình định danh thiết bị, giao diện, thư mục lưu trữ, bảo mật PIN và sao lưu
             </p>
           </div>
         </div>
 
+        <div className="version-info-card">
+          <div>
+            <strong>
+              mLANDrop v{(localInfo?.app_version ?? '2.5.0').split('.').slice(0, 2).join('.')}
+            </strong>{' '}
+            <span className="muted-cell">({localInfo?.app_version ?? '2.5.0'})</span>
+            <div className="toggle-sub">
+              Mã hóa TLS 1.3 · Định danh Ed25519
+              {localInfo ? ` · Khóa công khai: ${localInfo.pubkey_short}` : ''}
+            </div>
+          </div>
+          <div className="button-row">
+            <button
+              type="button"
+              className="btn btn-secondary btn-xs"
+              onClick={() => void handleExportConfig()}
+            >
+              Xuất cấu hình (.json)
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-xs"
+              onClick={() => importFileRef.current?.click()}
+            >
+              Nhập cấu hình (.json)
+            </button>
+            <input
+              ref={importFileRef}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: 'none' }}
+              onChange={(e) => void handleImportFile(e)}
+            />
+          </div>
+        </div>
+
         <form className="settings-form" onSubmit={(e) => void handleSubmit(e)}>
+          <div className="composer-grid">
+            <div className="form-field">
+              <label htmlFor="settings-theme-mode">Giao diện nền (Sáng / Tối)</label>
+              <select
+                id="settings-theme-mode"
+                className="input"
+                value={themeMode}
+                onChange={(e) => setThemeMode(e.target.value as ThemePreference)}
+              >
+                <option value="system">Theo hệ điều hành Windows</option>
+                <option value="light">Nền sáng (Light Mode)</option>
+                <option value="dark">Nền tối (Dark Mode)</option>
+              </select>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="settings-accent-theme">Màu nhấn giao diện</label>
+              <select
+                id="settings-accent-theme"
+                className="input"
+                value={accentTheme}
+                onChange={(e) => setAccentTheme(e.target.value as AccentTheme)}
+              >
+                <option value="blue">Xanh Dương (Mặc định)</option>
+                <option value="indigo">Chàm Indigo</option>
+                <option value="emerald">Xanh Ngọc (Emerald)</option>
+                <option value="amber">Hổ Phách (Amber)</option>
+              </select>
+            </div>
+          </div>
           <div className="form-field">
             <label htmlFor="settings-display-name">Tên hiển thị thiết bị</label>
             <input

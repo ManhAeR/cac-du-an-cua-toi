@@ -21,6 +21,7 @@ import {
   type PeerRecord,
   type PrepareRequest,
   type PrepareResponse,
+  type SpeedTestResult,
   type TextTransferRequest,
   type TransferKind,
 } from '../../shared/protocol';
@@ -33,6 +34,7 @@ import type { DeviceIdentity } from '../security/identity';
 import { extractPeerCertFingerprint } from '../security/tls';
 import type { AppStore } from '../storage/db';
 import { toWindowsExtendedPath } from '../storage/files';
+import { createZipArchive } from '../storage/zipper';
 
 const SESSION_TOKEN_HEADER = 'x-mlandrop-session-token';
 const CHUNK_SHA256_HEADER = 'x-chunk-sha256';
@@ -414,6 +416,7 @@ export class TransferClient extends EventEmitter {
     peers: PeerRecord[],
     inputPaths: string[],
     pins: Record<string, string> = {},
+    options?: { bundleZip?: boolean },
   ): Promise<string[]> {
     if (peers.length === 0) {
       return [];
@@ -424,7 +427,92 @@ export class TransferClient extends EventEmitter {
       throw new Error('No files found to send');
     }
 
+    if (options?.bundleZip) {
+      const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'mlandrop-zip-'));
+      const baseName =
+        inputPaths.length === 1
+          ? path.basename(path.resolve(inputPaths[0])).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'mLANDrop-bundle'
+          : `mLANDrop-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
+      const zipPath = path.join(tempDir, `${baseName}.zip`);
+      try {
+        await createZipArchive(
+          items.map((item) => ({
+            absPath: item.absPath,
+            archivePath: item.relativePath,
+          })),
+          zipPath,
+        );
+        const zipItems = await collectTransferItems([zipPath]);
+        this.tempDirs.set(tempDir, { refs: peers.length });
+        return this.launchFileTransfers(peers, zipItems, pins, tempDir);
+      } catch (err) {
+        await fs.promises.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+        throw err;
+      }
+    }
+
     return this.launchFileTransfers(peers, items, pins);
+  }
+
+  async pingPeer(peer: PeerRecord): Promise<number | null> {
+    const startedAt = Date.now();
+    try {
+      const res = await this.httpsRequest({
+        peer,
+        method: 'GET',
+        path: '/v1/ping',
+        timeoutMs: 3_000,
+      });
+      if (res.statusCode !== 200) {
+        return null;
+      }
+      return Math.max(1, Date.now() - startedAt);
+    } catch {
+      return null;
+    }
+  }
+
+  async runSpeedTest(
+    peer: PeerRecord,
+    sizeBytes = 8 * 1024 * 1024,
+    pin?: string,
+  ): Promise<SpeedTestResult> {
+    const clampedSize = Math.max(256 * 1024, Math.min(32 * 1024 * 1024, Math.floor(sizeBytes)));
+    const { nonce, receiverTlsFp, pinSalt } = await this.requestChallenge(peer);
+    const headers: Record<string, string> = {
+      'content-type': 'application/octet-stream',
+      'content-length': String(clampedSize),
+      ...this.buildSignedHeaders(
+        nonce,
+        receiverTlsFp,
+        'speedtest',
+        'POST /v1/speedtest',
+        pin,
+        pinSalt,
+      ),
+    };
+    const payload = Buffer.alloc(clampedSize);
+    const startedAt = Date.now();
+    const res = await this.httpsRequest({
+      peer,
+      method: 'POST',
+      path: '/v1/speedtest',
+      headers,
+      body: payload,
+      timeoutMs: 30_000,
+    });
+    const elapsedMs = Math.max(1, Date.now() - startedAt);
+    if (res.statusCode !== 200) {
+      throw new Error(parseErrorCode(res.body) ?? `speedtest_http_${res.statusCode}`);
+    }
+    const speedMBps = Number(((clampedSize / (1024 * 1024)) / (elapsedMs / 1000)).toFixed(1));
+    return {
+      peerDeviceId: peer.device_id,
+      peerName: peer.display_name,
+      bytes: clampedSize,
+      elapsedMs,
+      speedMBps,
+    };
   }
 
   async resumeSession(transferId: string, pin?: string): Promise<void> {

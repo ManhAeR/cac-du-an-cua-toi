@@ -1,9 +1,22 @@
 import { type ClipboardEvent, type DragEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
-import type { PeerRecord, StagedClipboardImage } from '../../shared/protocol';
+import type { FileCategory, InspectPathsResult, PeerRecord, StagedClipboardImage } from '../../shared/protocol';
 import { formatBytes, getBaseName, getDroppedFilePaths } from '../lib/ipc';
 import { useAppStore } from '../store/appStore';
-import { MonitorIcon, UploadCloudIcon, WifiRadarIcon } from './Icons';
+import { GaugeSpeedIcon, MonitorIcon, UploadCloudIcon, WifiRadarIcon } from './Icons';
 import { WebDropModal } from './WebDropModal';
+
+const FILE_CATEGORY_LABEL: Record<FileCategory, string> = {
+  folder: 'DIR',
+  image: 'IMG',
+  pdf: 'PDF',
+  sheet: 'XLS',
+  doc: 'DOC',
+  archive: 'ZIP',
+  video: 'VID',
+  audio: 'AUD',
+  code: 'CODE',
+  file: 'FILE',
+};
 
 function formatOsLabel(os: string): string {
   const lower = os.toLowerCase();
@@ -26,12 +39,20 @@ export function SendView() {
     prefilledPaths,
     clearPrefilledPaths,
     webDrop,
+    snippets,
+    peerPings,
     dismissVerificationCode,
     dismissPinRequiredError,
     refreshPeers,
     addManualPeer,
     sendText,
     sendPaths,
+    inspectPaths,
+    pingPeer,
+    runSpeedTest,
+    saveSnippet,
+    deleteSnippet,
+    openChatWithPeer,
     resumeTransfer,
     pickFiles,
     pickFolder,
@@ -44,6 +65,11 @@ export function SendView() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [stagedImages, setStagedImages] = useState<Record<string, StagedClipboardImage>>({});
+  const [inspected, setInspected] = useState<InspectPathsResult | null>(null);
+  const [bundleZip, setBundleZip] = useState(false);
+  const [testingSpeedPeerId, setTestingSpeedPeerId] = useState<string | null>(null);
+  const [showSnippetsMenu, setShowSnippetsMenu] = useState(false);
+  const [newSnippetTitle, setNewSnippetTitle] = useState('');
   const [showWebDropModal, setShowWebDropModal] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -78,9 +104,50 @@ export function SendView() {
     if (prefilledPaths.length > 0) {
       appendPaths(prefilledPaths);
       clearPrefilledPaths();
-      showToast('info', `Đã nạp ${prefilledPaths.length} mục từ Windows Explorer.`);
+      showToast('info', `Đã nạp ${prefilledPaths.length} mục vào khung gửi.`);
     }
   }, [prefilledPaths, clearPrefilledPaths, showToast]);
+
+  // Inspect selected files/folders for pre-send size, counts, categories & thumbnails.
+  useEffect(() => {
+    let cancelled = false;
+    if (selectedPaths.length === 0) {
+      setInspected(null);
+      setBundleZip(false);
+      return;
+    }
+    void inspectPaths(selectedPaths).then((res) => {
+      if (cancelled) return;
+      setInspected(res);
+      if (res && res.totalFiles > 20) {
+        setBundleZip(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPaths, inspectPaths]);
+
+  // Lightweight live LAN ping for discovered peers.
+  const peerIdsKey = peers.map((p) => p.device_id).join(',');
+  useEffect(() => {
+    if (peers.length === 0) return;
+    for (const peer of peers) {
+      if (peerPings[peer.device_id] === undefined) {
+        void pingPeer(peer.device_id);
+      }
+    }
+  }, [peerIdsKey, peers, peerPings, pingPeer]);
+
+  const inspectedByPath = useMemo(() => {
+    const map = new Map<string, NonNullable<InspectPathsResult['items'][number]>>();
+    if (inspected) {
+      for (const item of inspected.items) {
+        map.set(item.path, item);
+      }
+    }
+    return map;
+  }, [inspected]);
 
   const peerById = useMemo(() => {
     const map = new Map<string, PeerRecord>();
@@ -215,6 +282,7 @@ export function SendView() {
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
+    event.stopPropagation();
     setIsDragOver(false);
     const dropped = getDroppedFilePaths(event.dataTransfer.files);
     if (dropped.length === 0) {
@@ -222,6 +290,40 @@ export function SendView() {
       return;
     }
     appendPaths(dropped);
+  };
+
+  const handleSpeedTest = async (peer: PeerRecord) => {
+    if (testingSpeedPeerId) return;
+    setTestingSpeedPeerId(peer.device_id);
+    try {
+      const result = await runSpeedTest(peer.device_id);
+      showToast(
+        'success',
+        `Tốc độ LAN tới ${result.peerName}: ${result.speedMBps} MB/s (${result.elapsedMs} ms)`,
+      );
+    } catch (err) {
+      showToast(
+        'error',
+        `Đo tốc độ thất bại (${peer.display_name}): ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      setTestingSpeedPeerId(null);
+    }
+  };
+
+  const handleSaveCurrentSnippet = async () => {
+    const content = draftText.trim();
+    if (!content) {
+      showToast('info', 'Hãy nhập nội dung văn bản trước khi lưu mẫu.');
+      return;
+    }
+    const title = newSnippetTitle.trim() || content.slice(0, 28);
+    try {
+      await saveSnippet({ title, content });
+      setNewSnippetTitle('');
+    } catch (err) {
+      showToast('error', `Không lưu được mẫu: ${err instanceof Error ? err.message : String(err)}`);
+    }
   };
 
   const handleAddManualSubmit = async (event: FormEvent) => {
@@ -262,9 +364,15 @@ export function SendView() {
         setDraftText('');
       }
       if (hasPaths) {
-        await sendPaths(activeSelectedIds, selectedPaths, pins);
+        await sendPaths(
+          activeSelectedIds,
+          selectedPaths,
+          pins,
+          bundleZip ? { bundleZip: true } : undefined,
+        );
         setSelectedPaths([]);
         setStagedImages({});
+        setBundleZip(false);
       }
       setPinPromptPeers([]);
       setPinValues({});
@@ -482,7 +590,7 @@ export function SendView() {
 
         {peers.length === 0 ? (
           <div className="empty-state empty-state-radar">
-            <div className="empty-icon-circle" aria-hidden="true">
+            <div className="radar-empty-icon" aria-hidden="true">
               <WifiRadarIcon size={26} />
             </div>
             <p className="empty-title">Chưa tìm thấy thiết bị mLANDrop nào khác trong mạng LAN.</p>
@@ -495,6 +603,7 @@ export function SendView() {
             {peers.map((peer) => {
               const isSelected = activeSelectedIds.includes(peer.device_id);
               const isTrusted = trustedIdSet.has(peer.device_id);
+              const pingMs = peerPings[peer.device_id];
               return (
                 <label
                   key={peer.device_id}
@@ -524,6 +633,11 @@ export function SendView() {
                     </div>
                     <div className="badge-row">
                       {isTrusted && <span className="badge badge-trust">★ Tin cậy</span>}
+                      {typeof pingMs === 'number' && (
+                        <span className={`ping-pill ${pingMs > 30 ? 'ping-pill-slow' : ''}`}>
+                          {pingMs} ms
+                        </span>
+                      )}
                       {peer.pin_required && (
                         <span
                           className={`badge ${isTrusted ? 'badge-muted' : 'badge-pin'}`}
@@ -537,6 +651,32 @@ export function SendView() {
                         </span>
                       )}
                       {peer.is_manual && <span className="badge badge-neutral">Thủ công</span>}
+                    </div>
+                    <div className="peer-card-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openChatWithPeer(peer.device_id);
+                        }}
+                      >
+                        💬 Trao đổi
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs"
+                        disabled={testingSpeedPeerId === peer.device_id}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void handleSpeedTest(peer);
+                        }}
+                      >
+                        <GaugeSpeedIcon size={12} />{' '}
+                        {testingSpeedPeerId === peer.device_id ? 'Đang đo...' : 'Đo LAN'}
+                      </button>
                     </div>
                   </div>
                 </label>
@@ -554,13 +694,71 @@ export function SendView() {
               <label htmlFor="send-text-input" className="pane-label">
                 Văn bản nhanh
               </label>
-              <button
-                type="button"
-                className="btn btn-secondary btn-xs"
-                onClick={() => void handlePasteClipboard()}
-              >
-                Dán từ Clipboard
-              </button>
+              <div className="button-row snippet-popover-wrap">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => setShowSnippetsMenu((prev) => !prev)}
+                >
+                  Mẫu ({snippets.length}) ▾
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-xs"
+                  onClick={() => void handlePasteClipboard()}
+                >
+                  Dán từ Clipboard
+                </button>
+                {showSnippetsMenu && (
+                  <div className="snippet-popover" role="region" aria-label="Mẫu văn bản nhanh">
+                    <div className="button-row">
+                      <input
+                        type="text"
+                        className="input input-sm"
+                        placeholder="Tên mẫu để lưu văn bản hiện tại..."
+                        value={newSnippetTitle}
+                        onChange={(e) => setNewSnippetTitle(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-xs"
+                        onClick={() => void handleSaveCurrentSnippet()}
+                      >
+                        Lưu
+                      </button>
+                    </div>
+                    {snippets.length === 0 ? (
+                      <div className="muted-cell" style={{ padding: '6px 4px', fontSize: 12 }}>
+                        Chưa có mẫu nào. Nhập văn bản rồi bấm Lưu.
+                      </div>
+                    ) : (
+                      snippets.map((sn) => (
+                        <div key={sn.id} className="snippet-item-row">
+                          <button
+                            type="button"
+                            className="snippet-item-btn"
+                            onClick={() => {
+                              setDraftText(sn.content);
+                              setShowSnippetsMenu(false);
+                            }}
+                          >
+                            <div className="snippet-item-title">{sn.title}</div>
+                            <div className="snippet-item-preview">{sn.content}</div>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-remove-btn"
+                            aria-label={`Xóa mẫu ${sn.title}`}
+                            onClick={() => void deleteSnippet(sn.id)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
             <textarea
               id="send-text-input"
@@ -624,7 +822,12 @@ export function SendView() {
             {selectedPaths.length > 0 && (
               <div className="selected-files-box">
                 <div className="selected-files-header">
-                  <span>Đã chọn {selectedPaths.length} mục</span>
+                  <span>
+                    Đã chọn {selectedPaths.length} mục
+                    {inspected
+                      ? ` · ${inspected.totalFiles} tệp (${formatBytes(inspected.totalSize)})`
+                      : ''}
+                  </span>
                   <button
                     type="button"
                     className="link-button"
@@ -633,21 +836,49 @@ export function SendView() {
                     Xóa tất cả
                   </button>
                 </div>
+
+                {inspected && inspected.totalFiles >= 2 && (
+                  <div className="file-summary-bar">
+                    <label className="zip-toggle-label">
+                      <input
+                        type="checkbox"
+                        checked={bundleZip}
+                        onChange={(e) => setBundleZip(e.target.checked)}
+                      />
+                      <span>Gộp thành 1 tệp .zip khi gửi</span>
+                    </label>
+                    {inspected.totalFiles > 20 && (
+                      <span className="badge badge-info">Gợi ý tăng tốc (&gt;20 tệp)</span>
+                    )}
+                  </div>
+                )}
+
                 <ul className="selected-files-list">
                   {selectedPaths.map((filePath) => {
                     const imgPreview = stagedImages[filePath];
+                    const info = inspectedByPath.get(filePath);
+                    const thumbSrc = imgPreview?.dataUrl ?? info?.thumbnailDataUrl;
                     return (
                       <li key={filePath} className="selected-file-item" title={filePath}>
                         <div className="selected-file-left">
-                          {imgPreview && (
+                          {thumbSrc ? (
                             <img
-                              src={imgPreview.dataUrl}
-                              alt={imgPreview.name}
+                              src={thumbSrc}
+                              alt={imgPreview ? imgPreview.name : getBaseName(filePath)}
                               className="staged-image-thumb"
                             />
-                          )}
+                          ) : info ? (
+                            <span className={`file-cat-badge file-cat-${info.category}`}>
+                              {FILE_CATEGORY_LABEL[info.category]}
+                            </span>
+                          ) : null}
                           <span className="selected-file-name">
                             {imgPreview ? imgPreview.name : getBaseName(filePath)}
+                            {info
+                              ? info.isDirectory
+                                ? ` (${info.fileCount} tệp · ${formatBytes(info.totalSize)})`
+                                : ` (${formatBytes(info.totalSize)})`
+                              : ''}
                           </span>
                         </div>
                         <button

@@ -1,11 +1,15 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
   RESUME_TTL_MS,
   type AppSettings,
+  type ExportedConfigBundle,
   type HistoryEntry,
   type InterruptedSession,
+  type QuickSnippet,
+  type TodayTransferStats,
   type TrustedPeer,
 } from '../../shared/protocol';
 
@@ -13,7 +17,9 @@ const SETTINGS_FILENAME = 'settings.json';
 const TRUSTED_PEERS_FILENAME = 'trusted_peers.json';
 const HISTORY_FILENAME = 'history.json';
 const INTERRUPTED_SESSIONS_FILENAME = 'interrupted_sessions.json';
+const SNIPPETS_FILENAME = 'snippets.json';
 const MAX_HISTORY_ENTRIES = 500;
+const MAX_SNIPPETS = 100;
 
 export type TrustCheckResult =
   | { status: 'trusted'; peer: TrustedPeer }
@@ -161,6 +167,142 @@ export class AppStore {
     return true;
   }
 
+  listSnippets(): QuickSnippet[] {
+    return this.readJson<QuickSnippet[]>(SNIPPETS_FILENAME, []);
+  }
+
+  saveSnippet(input: { id?: string; title: string; content: string }): QuickSnippet {
+    const title = input.title.trim();
+    const content = input.content;
+    if (!title || !content.trim()) {
+      throw new Error('Tiêu đề và nội dung mẫu không được để trống.');
+    }
+    const list = this.listSnippets();
+    if (input.id) {
+      const idx = list.findIndex((item) => item.id === input.id);
+      if (idx >= 0) {
+        const updated: QuickSnippet = { ...list[idx], title, content };
+        list[idx] = updated;
+        this.writeJsonAtomic(SNIPPETS_FILENAME, list);
+        return updated;
+      }
+    }
+    const created: QuickSnippet = {
+      id: input.id ?? crypto.randomUUID(),
+      title,
+      content,
+      created_at: Date.now(),
+    };
+    const next = [created, ...list].slice(0, MAX_SNIPPETS);
+    this.writeJsonAtomic(SNIPPETS_FILENAME, next);
+    return created;
+  }
+
+  deleteSnippet(id: string): boolean {
+    const list = this.listSnippets();
+    const next = list.filter((item) => item.id !== id);
+    if (next.length === list.length) {
+      return false;
+    }
+    this.writeJsonAtomic(SNIPPETS_FILENAME, next);
+    return true;
+  }
+
+  getTodayStats(nowMs: number = Date.now()): TodayTransferStats {
+    const startOfDay = new Date(nowMs);
+    startOfDay.setHours(0, 0, 0, 0);
+    const cutoff = startOfDay.getTime();
+    let sentBytes = 0;
+    let receivedBytes = 0;
+    let transferCount = 0;
+    for (const entry of this.listHistory()) {
+      if (entry.status !== 'completed' || entry.created_at < cutoff) {
+        continue;
+      }
+      transferCount += 1;
+      if (entry.direction === 'sent') {
+        sentBytes += entry.total_size;
+      } else {
+        receivedBytes += entry.total_size;
+      }
+    }
+    return {
+      totalBytes: sentBytes + receivedBytes,
+      transferCount,
+      sentBytes,
+      receivedBytes,
+    };
+  }
+
+  exportConfig(appVersion: string): ExportedConfigBundle {
+    const settings = this.getSettings();
+    const safeSettings: Partial<Omit<AppSettings, 'pinSecretHex' | 'pinSaltHex'>> = {
+      displayName: settings.displayName,
+      receiveMode: settings.receiveMode,
+      autoCopyTrustedText: settings.autoCopyTrustedText,
+      globalHotkey: settings.globalHotkey,
+      closeToTray: settings.closeToTray,
+      autoStart: settings.autoStart,
+      maxSpeedMbps: settings.maxSpeedMbps,
+      folderOrganization: settings.folderOrganization,
+      soundEnabled: settings.soundEnabled,
+      clipboardSyncEnabled: settings.clipboardSyncEnabled,
+      themeMode: settings.themeMode,
+      accentTheme: settings.accentTheme,
+    };
+    return {
+      format: 'mlandrop-config-v1',
+      exported_at: Date.now(),
+      app_version: appVersion,
+      settings: safeSettings,
+      trusted_peers: this.listTrustedPeers(),
+      snippets: this.listSnippets(),
+    };
+  }
+
+  importConfig(bundle: ExportedConfigBundle): { trustedImported: number; snippetsImported: number } {
+    if (!bundle || bundle.format !== 'mlandrop-config-v1') {
+      throw new Error('Định dạng tệp sao lưu mLANDrop không hợp lệ.');
+    }
+    if (bundle.settings && typeof bundle.settings === 'object') {
+      const s = bundle.settings;
+      this.saveSettings({
+        displayName: typeof s.displayName === 'string' && s.displayName.trim() ? s.displayName : undefined,
+        receiveMode: s.receiveMode,
+        autoCopyTrustedText: s.autoCopyTrustedText,
+        globalHotkey: s.globalHotkey,
+        closeToTray: s.closeToTray,
+        autoStart: s.autoStart,
+        maxSpeedMbps: s.maxSpeedMbps,
+        folderOrganization: s.folderOrganization,
+        soundEnabled: s.soundEnabled,
+        clipboardSyncEnabled: s.clipboardSyncEnabled,
+        themeMode: s.themeMode,
+        accentTheme: s.accentTheme,
+      });
+    }
+    let trustedImported = 0;
+    if (Array.isArray(bundle.trusted_peers)) {
+      for (const peer of bundle.trusted_peers) {
+        if (peer && typeof peer.device_id === 'string' && typeof peer.ed25519_pubkey === 'string') {
+          this.trustPeer(peer);
+          trustedImported += 1;
+        }
+      }
+    }
+    let snippetsImported = 0;
+    if (Array.isArray(bundle.snippets)) {
+      const existingIds = new Set(this.listSnippets().map((sn) => sn.id));
+      for (const sn of bundle.snippets) {
+        if (sn && typeof sn.title === 'string' && typeof sn.content === 'string' && !existingIds.has(sn.id)) {
+          this.saveSnippet({ id: sn.id, title: sn.title, content: sn.content });
+          snippetsImported += 1;
+        }
+      }
+    }
+    return { trustedImported, snippetsImported };
+  }
+
   saveInterruptedSession(session: InterruptedSession): void {
     const sessions = this.listInterruptedSessions();
     const idx = sessions.findIndex(
@@ -227,6 +369,8 @@ export class AppStore {
       folderOrganization: 'flat',
       soundEnabled: true,
       clipboardSyncEnabled: false,
+      themeMode: 'system',
+      accentTheme: 'blue',
     };
   }
 
@@ -282,6 +426,12 @@ export class AppStore {
     }
     if (patch.clipboardSyncEnabled !== undefined) {
       merged.clipboardSyncEnabled = patch.clipboardSyncEnabled;
+    }
+    if (patch.themeMode !== undefined) {
+      merged.themeMode = patch.themeMode;
+    }
+    if (patch.accentTheme !== undefined) {
+      merged.accentTheme = patch.accentTheme;
     }
     return merged;
   }

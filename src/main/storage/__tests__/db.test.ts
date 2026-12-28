@@ -116,6 +116,8 @@ describe('AppStore', () => {
         folderOrganization: 'flat',
         soundEnabled: true,
         clipboardSyncEnabled: false,
+        themeMode: 'system',
+        accentTheme: 'blue',
       });
     });
 
@@ -149,6 +151,8 @@ describe('AppStore', () => {
         folderOrganization: 'flat',
         soundEnabled: true,
         clipboardSyncEnabled: false,
+        themeMode: 'system',
+        accentTheme: 'blue',
       });
 
       const reloaded = new AppStore(dataDir, customDownloadDir);

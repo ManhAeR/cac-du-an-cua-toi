@@ -6,13 +6,18 @@ import type Electron from 'electron';
 import {
   PROTOCOL_VERSION,
   type AppSettings,
+  type ExportedConfigBundle,
   type FirewallStatus,
   type HistoryEntry,
   type IncomingPrompt,
+  type InspectPathsResult,
   type InterruptedSession,
   type PeerRecord,
   type PromptDecision,
+  type QuickSnippet,
+  type SpeedTestResult,
   type StagedClipboardImage,
+  type TodayTransferStats,
   type TrustedPeer,
   type WebDropStatus,
 } from '../shared/protocol';
@@ -28,6 +33,7 @@ import {
 import { derivePinSecretV2, generatePinSalt } from './security/auth';
 import type { DeviceIdentity } from './security/identity';
 import type { AppStore } from './storage/db';
+import { inspectPaths as inspectLocalPaths } from './storage/inspect';
 import {
   type DiscoveryService,
   listIpv4Interfaces,
@@ -72,6 +78,7 @@ export interface AppControllerDeps {
   firewallRunner?: CommandRunner;
   webDrop?: WebDropServer;
   clipboardSync?: ClipboardSyncService;
+  appVersion?: string;
 }
 
 function redactSettings(settings: AppSettings): AppSettings {
@@ -136,6 +143,12 @@ function buildSettingsPatch(input: UpdateSettingsInput): Partial<AppSettings> {
   if (input.clipboardSyncEnabled !== undefined) {
     patch.clipboardSyncEnabled = input.clipboardSyncEnabled;
   }
+  if (input.themeMode !== undefined) {
+    patch.themeMode = input.themeMode;
+  }
+  if (input.accentTheme !== undefined) {
+    patch.accentTheme = input.accentTheme;
+  }
   if (input.clearPin) {
     patch.pinSecretHex = undefined;
     patch.pinSaltHex = undefined;
@@ -168,6 +181,7 @@ export class AppController {
   private readonly firewallRunner?: CommandRunner;
   private readonly webDrop: WebDropServer;
   private readonly clipboardSync?: ClipboardSyncService;
+  private readonly appVersion: string;
   private readonly stagedImages = new Set<string>();
   private readonly cleanupFns: Array<() => void> = [];
 
@@ -187,6 +201,7 @@ export class AppController {
     this.firewallRunner = deps.firewallRunner;
     this.webDrop = deps.webDrop ?? new WebDropServer(deps.store);
     this.clipboardSync = deps.clipboardSync;
+    this.appVersion = deps.appVersion ?? '2.5.0';
 
     this.attachListeners();
   }
@@ -203,6 +218,7 @@ export class AppController {
       receive_mode: settings.receiveMode,
       pin_enabled: settings.pinEnabled && Boolean(settings.pinSecretHex),
       pubkey_short: this.identity.pubkeyShort,
+      app_version: this.appVersion,
     };
   }
 
@@ -233,9 +249,60 @@ export class AppController {
     peerIds: string[],
     paths: string[],
     pins?: Record<string, string>,
+    options?: { bundleZip?: boolean },
   ): Promise<string[]> {
     const targets = this.resolveTargetPeers(peerIds);
-    return this.client.sendPaths(targets, paths, pins);
+    return this.client.sendPaths(targets, paths, pins, options);
+  }
+
+  async inspectPaths(paths: string[]): Promise<InspectPathsResult> {
+    return inspectLocalPaths(paths);
+  }
+
+  async pingPeer(deviceId: string): Promise<number | null> {
+    const peer = this.discovery.listPeers().find((p) => p.device_id === deviceId);
+    if (!peer) {
+      return null;
+    }
+    return this.client.pingPeer(peer);
+  }
+
+  async runSpeedTest(deviceId: string): Promise<SpeedTestResult> {
+    const peer = this.discovery.listPeers().find((p) => p.device_id === deviceId);
+    if (!peer) {
+      throw new Error('Thiết bị hiện không trực tuyến.');
+    }
+    return this.client.runSpeedTest(peer);
+  }
+
+  listSnippets(): QuickSnippet[] {
+    return this.store.listSnippets();
+  }
+
+  saveSnippet(input: { id?: string; title: string; content: string }): QuickSnippet {
+    return this.store.saveSnippet(input);
+  }
+
+  deleteSnippet(id: string): boolean {
+    return this.store.deleteSnippet(id);
+  }
+
+  getTodayStats(): TodayTransferStats {
+    return this.store.getTodayStats();
+  }
+
+  exportConfig(): ExportedConfigBundle {
+    return this.store.exportConfig(this.appVersion);
+  }
+
+  importConfig(
+    bundle: ExportedConfigBundle,
+  ): { trustedImported: number; snippetsImported: number } {
+    const result = this.store.importConfig(bundle);
+    const redacted = redactSettings(this.store.getSettings());
+    this.onSettingsUpdated?.(redacted);
+    this.emitEvent(IPC_EVENTS.SETTINGS_UPDATED, redacted);
+    return result;
   }
 
   respondIncoming(transferId: string, decision: PromptDecision): boolean {
@@ -594,6 +661,7 @@ export function registerElectronIpc(
   ipcMain: Electron.IpcMain,
   controller: AppController,
   mainWindowGetter: () => Electron.BrowserWindow | null,
+  windowActions?: { toggleMiniDrop?: () => boolean },
 ): void {
   // Loaded lazily so pure Node/Vitest tests can import AppController without Electron.
   const electron = require('electron') as typeof Electron;
@@ -613,8 +681,13 @@ export function registerElectronIpc(
   );
   ipcMain.handle(
     IPC_CHANNELS.TRANSFER_SEND_PATHS,
-    (_event, peerIds: string[], paths: string[], pins?: Record<string, string>) =>
-      controller.sendPaths(peerIds, paths, pins),
+    (
+      _event,
+      peerIds: string[],
+      paths: string[],
+      pins?: Record<string, string>,
+      options?: { bundleZip?: boolean },
+    ) => controller.sendPaths(peerIds, paths, pins, options),
   );
   ipcMain.handle(
     IPC_CHANNELS.INCOMING_RESPOND,
@@ -707,4 +780,51 @@ export function registerElectronIpc(
   ipcMain.handle(IPC_CHANNELS.WEBDROP_ADD_FILES, (_event, paths: string[]) =>
     controller.addWebDropFiles(paths),
   );
+  ipcMain.handle(IPC_CHANNELS.FILES_INSPECT_PATHS, (_event, paths: string[]) =>
+    controller.inspectPaths(paths),
+  );
+  ipcMain.handle(IPC_CHANNELS.NETWORK_PING_PEER, (_event, deviceId: string) =>
+    controller.pingPeer(deviceId),
+  );
+  ipcMain.handle(IPC_CHANNELS.NETWORK_SPEED_TEST, (_event, deviceId: string) =>
+    controller.runSpeedTest(deviceId),
+  );
+  ipcMain.handle(IPC_CHANNELS.SNIPPETS_LIST, () => controller.listSnippets());
+  ipcMain.handle(
+    IPC_CHANNELS.SNIPPETS_SAVE,
+    (_event, input: { id?: string; title: string; content: string }) =>
+      controller.saveSnippet(input),
+  );
+  ipcMain.handle(IPC_CHANNELS.SNIPPETS_DELETE, (_event, id: string) =>
+    controller.deleteSnippet(id),
+  );
+  ipcMain.handle(IPC_CHANNELS.STATS_TODAY, () => controller.getTodayStats());
+  ipcMain.handle(IPC_CHANNELS.CONFIG_EXPORT, () => controller.exportConfig());
+  ipcMain.handle(
+    IPC_CHANNELS.CONFIG_IMPORT,
+    (_event, bundle: ExportedConfigBundle) => controller.importConfig(bundle),
+  );
+  ipcMain.handle(IPC_CHANNELS.WINDOW_MINIMIZE, (event) => {
+    const win = electron.BrowserWindow.fromWebContents(event.sender) ?? mainWindowGetter();
+    win?.minimize();
+  });
+  ipcMain.handle(IPC_CHANNELS.WINDOW_MAXIMIZE_TOGGLE, (event) => {
+    const win = electron.BrowserWindow.fromWebContents(event.sender) ?? mainWindowGetter();
+    if (!win) {
+      return false;
+    }
+    if (win.isMaximized()) {
+      win.unmaximize();
+      return false;
+    }
+    win.maximize();
+    return true;
+  });
+  ipcMain.handle(IPC_CHANNELS.WINDOW_CLOSE, (event) => {
+    const win = electron.BrowserWindow.fromWebContents(event.sender) ?? mainWindowGetter();
+    win?.close();
+  });
+  ipcMain.handle(IPC_CHANNELS.WINDOW_TOGGLE_MINI_DROP, () => {
+    return windowActions?.toggleMiniDrop ? windowActions.toggleMiniDrop() : false;
+  });
 }

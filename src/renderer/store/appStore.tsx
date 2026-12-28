@@ -19,20 +19,25 @@ import type {
 } from '../../shared/ipc-api';
 import type {
   AppSettings,
+  ExportedConfigBundle,
   FirewallStatus,
   HistoryEntry,
   IncomingPrompt,
+  InspectPathsResult,
   InterruptedSession,
   PeerRecord,
   PromptDecision,
+  QuickSnippet,
+  SpeedTestResult,
   StagedClipboardImage,
+  TodayTransferStats,
   TrustedPeer,
   WebDropStatus,
 } from '../../shared/protocol';
 import { getMmLANDropApi } from '../lib/ipc';
 import { playNotificationChime } from '../lib/sound';
 
-export type NavTab = 'send' | 'history' | 'trusted' | 'settings' | 'help';
+export type NavTab = 'send' | 'chat' | 'history' | 'trusted' | 'settings' | 'help';
 
 export interface ActiveTransfer {
   transferId: string;
@@ -47,10 +52,16 @@ export interface ActiveTransfer {
   etaSecs?: number;
 }
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastMessage {
   id: number;
   kind: 'info' | 'success' | 'error';
   message: string;
+  action?: ToastAction;
 }
 
 export type OutgoingSendPayload =
@@ -77,15 +88,42 @@ export interface AppStoreValue {
   draftText: string;
   setDraftText: (text: string) => void;
   prefilledPaths: string[];
+  appendPrefilledPaths: (paths: string[]) => void;
   clearPrefilledPaths: () => void;
   webDrop: WebDropStatus;
+  snippets: QuickSnippet[];
+  todayStats: TodayTransferStats;
+  peerPings: Record<string, number | null>;
+  speedHistory: Record<string, number[]>;
+  chatPeerId: string | null;
+  setChatPeerId: (deviceId: string | null) => void;
+  openChatWithPeer: (deviceId: string) => void;
+  commandPaletteOpen: boolean;
+  setCommandPaletteOpen: (open: boolean) => void;
   toast: ToastMessage | null;
   dismissToast: () => void;
-  showToast: (kind: ToastMessage['kind'], message: string) => void;
+  showToast: (kind: ToastMessage['kind'], message: string, action?: ToastAction) => void;
   refreshPeers: () => Promise<void>;
   addManualPeer: (ipOrHostPort: string) => Promise<PeerRecord>;
   sendText: (peerIds: string[], text: string, pins?: Record<string, string>) => Promise<string[]>;
-  sendPaths: (peerIds: string[], paths: string[], pins?: Record<string, string>) => Promise<string[]>;
+  sendPaths: (
+    peerIds: string[],
+    paths: string[],
+    pins?: Record<string, string>,
+    options?: { bundleZip?: boolean },
+  ) => Promise<string[]>;
+  inspectPaths: (paths: string[]) => Promise<InspectPathsResult | null>;
+  pingPeer: (deviceId: string) => Promise<number | null>;
+  runSpeedTest: (deviceId: string) => Promise<SpeedTestResult>;
+  saveSnippet: (input: { id?: string; title: string; content: string }) => Promise<QuickSnippet>;
+  deleteSnippet: (id: string) => Promise<void>;
+  refreshTodayStats: () => Promise<void>;
+  exportConfig: () => Promise<ExportedConfigBundle>;
+  importConfig: (bundle: ExportedConfigBundle) => Promise<{ trustedImported: number; snippetsImported: number }>;
+  minimizeWindow: () => Promise<void>;
+  maximizeToggleWindow: () => Promise<void>;
+  closeWindow: () => Promise<void>;
+  toggleMiniDrop: () => Promise<void>;
   respondIncoming: (transferId: string, decision: PromptDecision) => Promise<void>;
   pauseTransfer: (transferId: string) => Promise<void>;
   cancelTransfer: (transferId: string) => Promise<void>;
@@ -157,6 +195,17 @@ export function AppStoreProvider({
     received_count: 0,
     shared_files: [],
   });
+  const [snippets, setSnippets] = useState<QuickSnippet[]>([]);
+  const [todayStats, setTodayStats] = useState<TodayTransferStats>({
+    totalBytes: 0,
+    transferCount: 0,
+    sentBytes: 0,
+    receivedBytes: 0,
+  });
+  const [peerPings, setPeerPings] = useState<Record<string, number | null>>({});
+  const [speedHistory, setSpeedHistory] = useState<Record<string, number[]>>({});
+  const [chatPeerId, setChatPeerId] = useState<string | null>(null);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const soundEnabledRef = useRef(true);
   const toastSeqRef = useRef(0);
@@ -185,17 +234,31 @@ export function AppStoreProvider({
     setToast(null);
   }, []);
 
-  const showToast = useCallback((kind: ToastMessage['kind'], message: string) => {
-    toastSeqRef.current += 1;
-    const id = toastSeqRef.current;
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
+  const showToast = useCallback(
+    (kind: ToastMessage['kind'], message: string, action?: ToastAction) => {
+      toastSeqRef.current += 1;
+      const id = toastSeqRef.current;
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      setToast({ id, kind, message, action });
+      toastTimerRef.current = setTimeout(() => {
+        setToast((current) => (current?.id === id ? null : current));
+      }, action ? 6500 : 4500);
+    },
+    [],
+  );
+
+  const refreshTodayStats = useCallback(async () => {
+    try {
+      if (api.getTodayStats) {
+        const next = await api.getTodayStats();
+        setTodayStats(next);
+      }
+    } catch {
+      // Keep previous stats on transient failure.
     }
-    setToast({ id, kind, message });
-    toastTimerRef.current = setTimeout(() => {
-      setToast((current) => (current?.id === id ? null : current));
-    }, 4500);
-  }, []);
+  }, [api]);
 
   const refreshHistory = useCallback(async () => {
     try {
@@ -247,6 +310,8 @@ export function AppStoreProvider({
         api.getSettings(),
         api.listNetworkInterfaces(),
         api.getWebDropStatus ? api.getWebDropStatus() : Promise.resolve(null),
+        api.listSnippets ? api.listSnippets() : Promise.resolve(null),
+        api.getTodayStats ? api.getTodayStats() : Promise.resolve(null),
       ]);
 
       if (cancelled) {
@@ -262,6 +327,8 @@ export function AppStoreProvider({
       if (results[6].status === 'fulfilled') setSettings(results[6].value);
       if (results[7].status === 'fulfilled') setNetworkInterfaces(results[7].value);
       if (results[8].status === 'fulfilled' && results[8].value) setWebDrop(results[8].value);
+      if (results[9].status === 'fulfilled' && results[9].value) setSnippets(results[9].value);
+      if (results[10].status === 'fulfilled' && results[10].value) setTodayStats(results[10].value);
     }
 
     void loadInitial();
@@ -314,19 +381,51 @@ export function AppStoreProvider({
           };
           return copy;
         });
+        if (payload.speedBps > 0) {
+          setSpeedHistory((prev) => {
+            const list = prev[payload.transferId] ?? [];
+            const nextList = [...list.slice(-17), payload.speedBps];
+            return { ...prev, [payload.transferId]: nextList };
+          });
+        }
       }),
       api.on('transfer:completed', (payload) => {
         if (soundEnabledRef.current) {
           playNotificationChime('completed');
         }
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
+        setSpeedHistory((prev) => {
+          if (!(payload.transferId in prev)) return prev;
+          const next = { ...prev };
+          delete next[payload.transferId];
+          return next;
+        });
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         removeOutgoingPayload(payload.transferId);
         void refreshHistory();
         void refreshInterrupted();
+        void refreshTodayStats();
         const label = payload.direction === 'sent' ? 'Đã gửi xong' : 'Đã nhận xong';
         const peerText = payload.peerName ? ` (${payload.peerName})` : '';
-        showToast('success', `${label}${peerText}.`);
+        let action: ToastAction | undefined;
+        if (payload.direction === 'received' && payload.savedPaths && payload.savedPaths.length > 0) {
+          const targetPath = payload.savedPaths[0];
+          action = {
+            label: 'Mở thư mục',
+            onClick: () => {
+              void api.openFolder(targetPath).catch(() => {});
+            },
+          };
+        } else if (payload.direction === 'received' && payload.text) {
+          const receivedText = payload.text;
+          action = {
+            label: 'Sao chép',
+            onClick: () => {
+              void api.writeClipboardText(receivedText).catch(() => {});
+            },
+          };
+        }
+        showToast('success', `${label}${peerText}.`, action);
       }),
       api.on('transfer:interrupted', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
@@ -414,7 +513,7 @@ export function AppStoreProvider({
         unsub();
       }
     };
-  }, [api, refreshHistory, refreshInterrupted, refreshLocalInfo, removeOutgoingPayload, showToast]);
+  }, [api, refreshHistory, refreshInterrupted, refreshLocalInfo, refreshTodayStats, removeOutgoingPayload, showToast]);
 
   const refreshPeers = useCallback(async () => {
     try {
@@ -455,8 +554,13 @@ export function AppStoreProvider({
   );
 
   const sendPaths = useCallback(
-    async (peerIds: string[], paths: string[], pins?: Record<string, string>) => {
-      const ids = await api.sendPaths(peerIds, paths, pins);
+    async (
+      peerIds: string[],
+      paths: string[],
+      pins?: Record<string, string>,
+      options?: { bundleZip?: boolean },
+    ) => {
+      const ids = await api.sendPaths(peerIds, paths, pins, options);
       setOutgoingPayloads((prev) => {
         const next = { ...prev };
         ids.forEach((transferId) => {
@@ -464,11 +568,134 @@ export function AppStoreProvider({
         });
         return next;
       });
-      showToast('info', `Đang gửi ${paths.length} mục tới ${peerIds.length} máy...`);
+      showToast(
+        'info',
+        options?.bundleZip
+          ? `Đang đóng gói .zip & gửi tới ${peerIds.length} máy...`
+          : `Đang gửi ${paths.length} mục tới ${peerIds.length} máy...`,
+      );
       return ids;
     },
     [api, showToast],
   );
+
+  const inspectPaths = useCallback(
+    async (paths: string[]): Promise<InspectPathsResult | null> => {
+      if (!api.inspectPaths || paths.length === 0) {
+        return null;
+      }
+      try {
+        return await api.inspectPaths(paths);
+      } catch {
+        return null;
+      }
+    },
+    [api],
+  );
+
+  const pingPeer = useCallback(
+    async (deviceId: string): Promise<number | null> => {
+      if (!api.pingPeer) {
+        return null;
+      }
+      try {
+        const ms = await api.pingPeer(deviceId);
+        setPeerPings((prev) => ({ ...prev, [deviceId]: ms }));
+        return ms;
+      } catch {
+        setPeerPings((prev) => ({ ...prev, [deviceId]: null }));
+        return null;
+      }
+    },
+    [api],
+  );
+
+  const runSpeedTest = useCallback(
+    async (deviceId: string): Promise<SpeedTestResult> => {
+      if (!api.runSpeedTest) {
+        throw new Error('Tính năng đo tốc độ LAN chưa sẵn sàng.');
+      }
+      return api.runSpeedTest(deviceId);
+    },
+    [api],
+  );
+
+  const saveSnippet = useCallback(
+    async (input: { id?: string; title: string; content: string }): Promise<QuickSnippet> => {
+      if (!api.saveSnippet) {
+        throw new Error('Tính năng mẫu văn bản chưa sẵn sàng.');
+      }
+      const saved = await api.saveSnippet(input);
+      setSnippets((prev) => {
+        const idx = prev.findIndex((s) => s.id === saved.id);
+        if (idx === -1) return [saved, ...prev];
+        const copy = [...prev];
+        copy[idx] = saved;
+        return copy;
+      });
+      showToast('success', `Đã lưu mẫu "${saved.title}".`);
+      return saved;
+    },
+    [api, showToast],
+  );
+
+  const deleteSnippet = useCallback(
+    async (id: string) => {
+      await api.deleteSnippet?.(id);
+      setSnippets((prev) => prev.filter((s) => s.id !== id));
+      showToast('info', 'Đã xóa mẫu văn bản.');
+    },
+    [api, showToast],
+  );
+
+  const exportConfig = useCallback(async (): Promise<ExportedConfigBundle> => {
+    if (!api.exportConfig) {
+      throw new Error('Tính năng xuất cấu hình chưa sẵn sàng.');
+    }
+    return api.exportConfig();
+  }, [api]);
+
+  const importConfig = useCallback(
+    async (bundle: ExportedConfigBundle) => {
+      if (!api.importConfig) {
+        throw new Error('Tính năng nhập cấu hình chưa sẵn sàng.');
+      }
+      const res = await api.importConfig(bundle);
+      await Promise.allSettled([
+        refreshTrustedPeers(),
+        refreshLocalInfo(),
+        api.listSnippets ? api.listSnippets().then(setSnippets) : Promise.resolve(),
+      ]);
+      return res;
+    },
+    [api, refreshLocalInfo, refreshTrustedPeers],
+  );
+
+  const minimizeWindow = useCallback(async () => {
+    await api.minimizeWindow?.();
+  }, [api]);
+
+  const maximizeToggleWindow = useCallback(async () => {
+    await api.maximizeToggleWindow?.();
+  }, [api]);
+
+  const closeWindow = useCallback(async () => {
+    await api.closeWindow?.();
+  }, [api]);
+
+  const toggleMiniDrop = useCallback(async () => {
+    await api.toggleMiniDrop?.();
+  }, [api]);
+
+  const openChatWithPeer = useCallback((deviceId: string) => {
+    setChatPeerId(deviceId);
+    setActiveTab('chat');
+  }, []);
+
+  const appendPrefilledPaths = useCallback((paths: string[]) => {
+    if (paths.length === 0) return;
+    setPrefilledPaths((prev) => [...prev, ...paths]);
+  }, []);
 
   const respondIncoming = useCallback(
     async (transferId: string, decision: PromptDecision) => {
@@ -713,8 +940,18 @@ export function AppStoreProvider({
       draftText,
       setDraftText,
       prefilledPaths,
+      appendPrefilledPaths,
       clearPrefilledPaths,
       webDrop,
+      snippets,
+      todayStats,
+      peerPings,
+      speedHistory,
+      chatPeerId,
+      setChatPeerId,
+      openChatWithPeer,
+      commandPaletteOpen,
+      setCommandPaletteOpen,
       toast,
       dismissToast,
       showToast,
@@ -722,6 +959,18 @@ export function AppStoreProvider({
       addManualPeer,
       sendText,
       sendPaths,
+      inspectPaths,
+      pingPeer,
+      runSpeedTest,
+      saveSnippet,
+      deleteSnippet,
+      refreshTodayStats,
+      exportConfig,
+      importConfig,
+      minimizeWindow,
+      maximizeToggleWindow,
+      closeWindow,
+      toggleMiniDrop,
       respondIncoming,
       pauseTransfer,
       cancelTransfer,
@@ -766,8 +1015,16 @@ export function AppStoreProvider({
       outgoingPayloads,
       draftText,
       prefilledPaths,
+      appendPrefilledPaths,
       clearPrefilledPaths,
       webDrop,
+      snippets,
+      todayStats,
+      peerPings,
+      speedHistory,
+      chatPeerId,
+      openChatWithPeer,
+      commandPaletteOpen,
       toast,
       dismissToast,
       showToast,
@@ -775,6 +1032,18 @@ export function AppStoreProvider({
       addManualPeer,
       sendText,
       sendPaths,
+      inspectPaths,
+      pingPeer,
+      runSpeedTest,
+      saveSnippet,
+      deleteSnippet,
+      refreshTodayStats,
+      exportConfig,
+      importConfig,
+      minimizeWindow,
+      maximizeToggleWindow,
+      closeWindow,
+      toggleMiniDrop,
       respondIncoming,
       pauseTransfer,
       cancelTransfer,

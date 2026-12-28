@@ -28,6 +28,10 @@ export type TransferKind = 'text' | 'files';
 
 export type FolderOrganization = 'flat' | 'by_sender' | 'by_date';
 
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export type AccentTheme = 'blue' | 'indigo' | 'emerald' | 'amber';
+
 export interface DeviceInfo {
   protocol_version: number;
   device_id: string;
@@ -128,6 +132,8 @@ export interface AppSettings {
   folderOrganization?: FolderOrganization;
   soundEnabled?: boolean;
   clipboardSyncEnabled?: boolean;
+  themeMode?: ThemePreference;
+  accentTheme?: AccentTheme;
 }
 
 export interface TrustedPeer {
@@ -187,6 +193,66 @@ export interface WebDropStatus {
   expires_at?: number;
   received_count: number;
   shared_files: WebDropSharedFile[];
+}
+
+export interface QuickSnippet {
+  id: string;
+  title: string;
+  content: string;
+  created_at: number;
+}
+
+export type FileCategory =
+  | 'folder'
+  | 'image'
+  | 'pdf'
+  | 'sheet'
+  | 'doc'
+  | 'archive'
+  | 'video'
+  | 'audio'
+  | 'code'
+  | 'file';
+
+export interface InspectedPathItem {
+  path: string;
+  name: string;
+  isDirectory: boolean;
+  fileCount: number;
+  totalSize: number;
+  ext: string;
+  category: FileCategory;
+  thumbnailDataUrl?: string;
+}
+
+export interface InspectPathsResult {
+  items: InspectedPathItem[];
+  totalFiles: number;
+  totalSize: number;
+}
+
+export interface SpeedTestResult {
+  peerDeviceId: string;
+  peerName: string;
+  bytes: number;
+  elapsedMs: number;
+  speedMBps: number;
+}
+
+export interface TodayTransferStats {
+  totalBytes: number;
+  transferCount: number;
+  sentBytes: number;
+  receivedBytes: number;
+}
+
+export interface ExportedConfigBundle {
+  format: 'mlandrop-config-v1';
+  exported_at: number;
+  app_version: string;
+  settings: Partial<Omit<AppSettings, 'pinSecretHex' | 'pinSaltHex'>>;
+  trusted_peers: TrustedPeer[];
+  snippets: QuickSnippet[];
 }
 
 export interface IncomingPrompt {

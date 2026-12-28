@@ -1,28 +1,43 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import type { ReceiveMode } from '../../shared/protocol';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import type { AccentTheme, ReceiveMode, ThemePreference } from '../../shared/protocol';
+import { formatBytes, getDroppedFilePaths } from '../lib/ipc';
 import { type NavTab, useAppStore } from '../store/appStore';
 import {
   BookHelpIcon,
   BrandMarkIcon,
+  ChatNavIcon,
   HistoryNavIcon,
+  MiniWindowIcon,
   MoonIcon,
+  SearchCommandIcon,
   SendNavIcon,
   SettingsNavIcon,
   ShieldNavIcon,
   SunIcon,
+  UploadCloudIcon,
+  WinCloseIcon,
+  WinMaxIcon,
+  WinMinIcon,
 } from './Icons';
 
-type ThemeMode = 'light' | 'dark';
+type ResolvedTheme = 'light' | 'dark';
 
 const THEME_STORAGE_KEY = 'mlandrop-theme';
+const ACCENT_STORAGE_KEY = 'mlandrop-accent';
 
-function getInitialTheme(): ThemeMode {
+const ACCENT_OPTIONS: Array<{ id: AccentTheme; label: string; hex: string }> = [
+  { id: 'blue', label: 'Xanh Dương', hex: '#2563EB' },
+  { id: 'indigo', label: 'Chàm Indigo', hex: '#4F46E5' },
+  { id: 'emerald', label: 'Xanh Ngọc', hex: '#059669' },
+  { id: 'amber', label: 'Hổ Phách', hex: '#D97706' },
+];
+
+function resolveSystemTheme(): ResolvedTheme {
   try {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') {
-      return saved;
-    }
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    ) {
       return 'dark';
     }
   } catch {
@@ -31,8 +46,33 @@ function getInitialTheme(): ThemeMode {
   return 'light';
 }
 
+function getInitialThemePref(): ThemePreference {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark' || saved === 'system') {
+      return saved;
+    }
+  } catch {
+    // Fallback
+  }
+  return 'system';
+}
+
+function getInitialAccent(): AccentTheme {
+  try {
+    const saved = window.localStorage.getItem(ACCENT_STORAGE_KEY);
+    if (saved === 'blue' || saved === 'indigo' || saved === 'emerald' || saved === 'amber') {
+      return saved;
+    }
+  } catch {
+    // Fallback
+  }
+  return 'blue';
+}
+
 const NAV_ITEMS: Array<{ id: NavTab; label: string; renderIcon: () => ReactNode }> = [
   { id: 'send', label: 'Gửi', renderIcon: () => <SendNavIcon /> },
+  { id: 'chat', label: 'Trao đổi', renderIcon: () => <ChatNavIcon /> },
   { id: 'history', label: 'Lịch sử', renderIcon: () => <HistoryNavIcon /> },
   { id: 'trusted', label: 'Tin cậy', renderIcon: () => <ShieldNavIcon /> },
   { id: 'settings', label: 'Cài đặt', renderIcon: () => <SettingsNavIcon /> },
@@ -45,6 +85,12 @@ const RECEIVE_MODE_OPTIONS: Array<{ value: ReceiveMode; label: string }> = [
   { value: 'trusted_only', label: 'Chỉ máy tin cậy' },
   { value: 'disabled', label: 'Tắt nhận' },
 ];
+
+function formatShortVersion(version?: string): string {
+  if (!version) return 'v2.5';
+  const parts = version.replace(/^v/i, '').split('.');
+  return `v${parts.slice(0, 2).join('.')}`;
+}
 
 export function AppShell({
   children,
@@ -61,26 +107,70 @@ export function AppShell({
     settings,
     trustedPeers,
     interrupted,
+    todayStats,
     toast,
     dismissToast,
     updateSettings,
     writeClipboardText,
     showToast,
+    appendPrefilledPaths,
+    setCommandPaletteOpen,
+    minimizeWindow,
+    maximizeToggleWindow,
+    closeWindow,
+    toggleMiniDrop,
   } = useAppStore();
 
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [themePref, setThemePref] = useState<ThemePreference>(getInitialThemePref);
+  const [accent, setAccent] = useState<AccentTheme>(getInitialAccent);
+  const [globalDragOver, setGlobalDragOver] = useState(false);
+  const dragDepthRef = useRef(0);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    if (settings?.themeMode) {
+      setThemePref(settings.themeMode);
+    }
+    if (settings?.accentTheme) {
+      setAccent(settings.accentTheme);
+    }
+  }, [settings?.themeMode, settings?.accentTheme]);
+
+  const resolvedTheme: ResolvedTheme =
+    themePref === 'system' ? resolveSystemTheme() : themePref;
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', resolvedTheme);
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+      window.localStorage.setItem(THEME_STORAGE_KEY, themePref);
     } catch {
       // Ignore storage errors.
     }
-  }, [theme]);
+  }, [resolvedTheme, themePref]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-accent', accent);
+    try {
+      window.localStorage.setItem(ACCENT_STORAGE_KEY, accent);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [accent]);
+
+  // Global Ctrl+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setCommandPaletteOpen]);
 
   const currentMode: ReceiveMode = settings?.receiveMode ?? localInfo?.receive_mode ?? 'ask_always';
   const isDisabled = currentMode === 'disabled';
+  const versionBadge = formatShortVersion(localInfo?.app_version);
 
   const handleModeChange = async (mode: ReceiveMode) => {
     try {
@@ -91,20 +181,82 @@ export function AppShell({
     }
   };
 
+  const handleToggleTheme = () => {
+    const next: ThemePreference = resolvedTheme === 'dark' ? 'light' : 'dark';
+    setThemePref(next);
+    void updateSettings({ themeMode: next }).catch(() => {});
+  };
+
+  const handleAccentSelect = (next: AccentTheme) => {
+    setAccent(next);
+    void updateSettings({ accentTheme: next }).catch(() => {});
+  };
+
+  const handleShellDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    dragDepthRef.current += 1;
+    setGlobalDragOver(true);
+  };
+
+  const handleShellDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+  };
+
+  const handleShellDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setGlobalDragOver(false);
+    }
+  };
+
+  const handleShellDrop = (e: DragEvent<HTMLDivElement>) => {
+    dragDepthRef.current = 0;
+    setGlobalDragOver(false);
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    const dropped = getDroppedFilePaths(e.dataTransfer.files);
+    if (dropped.length > 0) {
+      appendPrefilledPaths(dropped);
+      setActiveTab('send');
+      showToast('info', `Đã thêm ${dropped.length} mục vào khung gửi.`);
+    }
+  };
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
+    <div
+      className="app-shell"
+      onDragEnter={handleShellDragEnter}
+      onDragOver={handleShellDragOver}
+      onDragLeave={handleShellDragLeave}
+      onDrop={handleShellDrop}
+    >
+      <header className="topbar topbar-frameless">
         <div className="brand-group">
           <div className="brand-logo" aria-hidden="true">
-            <BrandMarkIcon size={20} />
+            <BrandMarkIcon size={18} />
           </div>
-          <div>
+          <div className="brand-title-row">
             <h1 className="brand-title">mLANDrop</h1>
-            <span className="brand-subtitle">Truyền file &amp; văn bản nội bộ LAN</span>
+            <span className="version-badge" title={`Phiên bản ${localInfo?.app_version ?? '2.5.0'}`}>
+              {versionBadge}
+            </span>
           </div>
         </div>
 
-        <div className="topbar-actions">
+        <button
+          type="button"
+          className="cmd-trigger-btn no-drag"
+          onClick={() => setCommandPaletteOpen(true)}
+          aria-label="Mở bảng lệnh nhanh (Ctrl+K)"
+        >
+          <SearchCommandIcon size={14} />
+          <span className="cmd-trigger-text">Tìm nhanh máy, mẫu, lệnh...</span>
+          <kbd className="cmd-kbd">Ctrl+K</kbd>
+        </button>
+
+        <div className="topbar-actions no-drag">
           <div
             className={`status-pill ${isDisabled ? 'status-pill-muted' : 'status-pill-ready'}`}
             title={localInfo ? `Mã thiết bị: ${localInfo.device_id}` : undefined}
@@ -116,6 +268,30 @@ export function AppShell({
             </span>
           </div>
 
+          <div className="accent-swatches" role="group" aria-label="Màu nhấn giao diện">
+            {ACCENT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`accent-dot ${accent === opt.id ? 'accent-dot-active' : ''}`}
+                style={{ backgroundColor: opt.hex }}
+                onClick={() => handleAccentSelect(opt.id)}
+                title={`Màu nhấn: ${opt.label}`}
+                aria-label={`Chọn màu nhấn ${opt.label}`}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            onClick={() => void toggleMiniDrop()}
+            title="Mở cửa sổ Thả Nhanh nổi (Mini Drop)"
+            aria-label="Mở cửa sổ Thả Nhanh nổi"
+          >
+            <MiniWindowIcon size={15} />
+          </button>
+
           <button
             type="button"
             className={`theme-toggle-btn ${activeTab === 'help' ? 'theme-toggle-btn-active' : ''}`}
@@ -123,18 +299,48 @@ export function AppShell({
             title="Mở hướng dẫn sử dụng chi tiết"
             aria-label="Mở hướng dẫn sử dụng chi tiết"
           >
-            <BookHelpIcon size={16} />
+            <BookHelpIcon size={15} />
           </button>
 
           <button
             type="button"
             className="theme-toggle-btn"
-            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-            title={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-            aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            onClick={handleToggleTheme}
+            title={resolvedTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            aria-label={resolvedTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
           >
-            {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+            {resolvedTheme === 'dark' ? <SunIcon size={15} /> : <MoonIcon size={15} />}
           </button>
+
+          <div className="win-controls" aria-label="Điều khiển cửa sổ">
+            <button
+              type="button"
+              className="win-ctrl-btn"
+              onClick={() => void minimizeWindow()}
+              aria-label="Thu nhỏ cửa sổ"
+              title="Thu nhỏ"
+            >
+              <WinMinIcon />
+            </button>
+            <button
+              type="button"
+              className="win-ctrl-btn"
+              onClick={() => void maximizeToggleWindow()}
+              aria-label="Phóng to / Khôi phục cửa sổ"
+              title="Phóng to"
+            >
+              <WinMaxIcon />
+            </button>
+            <button
+              type="button"
+              className="win-ctrl-btn win-ctrl-close"
+              onClick={() => void closeWindow()}
+              aria-label="Đóng cửa sổ"
+              title="Đóng"
+            >
+              <WinCloseIcon />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -194,28 +400,41 @@ export function AppShell({
             })}
           </nav>
 
-          <section className="receive-mode-panel" aria-labelledby="receive-mode-heading">
-            <h2 id="receive-mode-heading" className="panel-eyebrow">
-              Chế độ nhận
-            </h2>
-            <div className="radio-stack" role="radiogroup" aria-labelledby="receive-mode-heading">
-              {RECEIVE_MODE_OPTIONS.map((option) => (
-                <label
-                  key={option.value}
-                  className={`radio-option ${currentMode === option.value ? 'radio-option-active' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="receiveMode"
-                    value={option.value}
-                    checked={currentMode === option.value}
-                    onChange={() => void handleModeChange(option.value)}
-                  />
-                  <span>{option.label}</span>
-                </label>
-              ))}
-            </div>
-          </section>
+          <div className="sidebar-footer-stack">
+            <section className="today-stat-card" aria-label="Lưu lượng hôm nay">
+              <div className="today-stat-head">
+                <span className="panel-eyebrow">Hôm nay</span>
+                <span className="today-stat-count">{todayStats.transferCount} lượt</span>
+              </div>
+              <div className="today-stat-value">{formatBytes(todayStats.totalBytes)}</div>
+              <div className="today-stat-sub">
+                ↑ {formatBytes(todayStats.sentBytes)} · ↓ {formatBytes(todayStats.receivedBytes)}
+              </div>
+            </section>
+
+            <section className="receive-mode-panel" aria-labelledby="receive-mode-heading">
+              <h2 id="receive-mode-heading" className="panel-eyebrow">
+                Chế độ nhận
+              </h2>
+              <div className="radio-stack" role="radiogroup" aria-labelledby="receive-mode-heading">
+                {RECEIVE_MODE_OPTIONS.map((option) => (
+                  <label
+                    key={option.value}
+                    className={`radio-option ${currentMode === option.value ? 'radio-option-active' : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="receiveMode"
+                      value={option.value}
+                      checked={currentMode === option.value}
+                      onChange={() => void handleModeChange(option.value)}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          </div>
         </aside>
 
         <main className="main-content">{children}</main>
@@ -223,12 +442,36 @@ export function AppShell({
 
       {footer}
 
+      {globalDragOver && (
+        <div className="global-drop-overlay" aria-hidden="true">
+          <div className="global-drop-card">
+            <div className="global-drop-icon">
+              <UploadCloudIcon size={40} />
+            </div>
+            <h3>Thả tệp hoặc thư mục vào đây</h3>
+            <p>mLANDrop sẽ thêm ngay vào danh sách gửi trong mạng LAN</p>
+          </div>
+        </div>
+      )}
+
       {toast && (
         <div
           className={`toast toast-${toast.kind}`}
           role={toast.kind === 'error' ? 'alert' : 'status'}
         >
           <span>{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className="toast-action-btn"
+              onClick={() => {
+                toast.action?.onClick();
+                dismissToast();
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
           <button
             type="button"
             className="toast-close"

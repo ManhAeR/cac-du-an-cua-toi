@@ -28,8 +28,8 @@ const api: MmLANDropApi = {
     ipcRenderer.invoke('peers:addManual', ipOrHostPort),
   sendText: (peerIds, text, pins) =>
     ipcRenderer.invoke('transfer:sendText', peerIds, text, pins),
-  sendPaths: (peerIds, paths, pins) =>
-    ipcRenderer.invoke('transfer:sendPaths', peerIds, paths, pins),
+  sendPaths: (peerIds, paths, pins, options) =>
+    ipcRenderer.invoke('transfer:sendPaths', peerIds, paths, pins, options),
   respondIncoming: (transferId, decision) =>
     ipcRenderer.invoke('incoming:respond', transferId, decision),
   cancelTransfer: (transferId) =>
@@ -68,6 +68,19 @@ const api: MmLANDropApi = {
   stopWebDrop: () => ipcRenderer.invoke('webdrop:stop'),
   getWebDropStatus: () => ipcRenderer.invoke('webdrop:status'),
   addWebDropFiles: (paths) => ipcRenderer.invoke('webdrop:addFiles', paths),
+  inspectPaths: (paths) => ipcRenderer.invoke('files:inspectPaths', paths),
+  pingPeer: (deviceId) => ipcRenderer.invoke('network:pingPeer', deviceId),
+  runSpeedTest: (deviceId) => ipcRenderer.invoke('network:speedTest', deviceId),
+  listSnippets: () => ipcRenderer.invoke('snippets:list'),
+  saveSnippet: (input) => ipcRenderer.invoke('snippets:save', input),
+  deleteSnippet: (id) => ipcRenderer.invoke('snippets:delete', id),
+  getTodayStats: () => ipcRenderer.invoke('stats:today'),
+  exportConfig: () => ipcRenderer.invoke('config:export'),
+  importConfig: (bundle) => ipcRenderer.invoke('config:import', bundle),
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  maximizeToggleWindow: () => ipcRenderer.invoke('window:maximizeToggle'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  toggleMiniDrop: () => ipcRenderer.invoke('window:toggleMiniDrop'),
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   on(channel, listener) {
     if (!ALLOWED_EVENTS.has(channel)) {

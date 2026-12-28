@@ -23,6 +23,7 @@ import { AppController, registerElectronIpc } from './ipc';
 import { type TrayManager, createTrayManager } from './tray';
 
 let mainWindow: BrowserWindow | null = null;
+let miniDropWindow: BrowserWindow | null = null;
 let trayManager: TrayManager | null = null;
 let controller: AppController | null = null;
 let discovery: DiscoveryService | null = null;
@@ -48,20 +49,102 @@ function showMainWindow(): void {
 }
 
 function sendToRenderer(channel: string, payload: unknown): void {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload);
   }
-  mainWindow.webContents.send(channel, payload);
+  if (miniDropWindow && !miniDropWindow.isDestroyed()) {
+    miniDropWindow.webContents.send(channel, payload);
+  }
+}
+
+function attachNavigationGuard(win: BrowserWindow): void {
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  const allowedOrigin = (() => {
+    if (!devServerUrl) {
+      return null;
+    }
+    try {
+      return new URL(devServerUrl).origin;
+    } catch {
+      return null;
+    }
+  })();
+  const expectedIndexUrl = pathToFileURL(path.join(__dirname, '../../dist/index.html'));
+
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      if (allowedOrigin) {
+        if (parsed.origin === allowedOrigin) {
+          return;
+        }
+      } else if (
+        parsed.protocol === 'file:' &&
+        parsed.pathname.toLowerCase() === expectedIndexUrl.pathname.toLowerCase()
+      ) {
+        return;
+      }
+    } catch {
+      // Malformed URL: prevent navigation below.
+    }
+    event.preventDefault();
+  });
+}
+
+function toggleMiniDropWindow(): boolean {
+  if (miniDropWindow && !miniDropWindow.isDestroyed()) {
+    miniDropWindow.close();
+    miniDropWindow = null;
+    return false;
+  }
+
+  const windowIconPath = path.join(__dirname, '../../assets/icon.png');
+  const mini = new BrowserWindow({
+    width: 280,
+    height: 172,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    backgroundColor: '#0F172A',
+    title: 'mLANDrop Mini Drop',
+    icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  attachNavigationGuard(mini);
+  mini.on('closed', () => {
+    if (miniDropWindow === mini) {
+      miniDropWindow = null;
+    }
+  });
+
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devServerUrl) {
+    void mini.loadURL(`${devServerUrl.replace(/\/$/, '')}/#mini`);
+  } else {
+    void mini.loadFile(path.join(__dirname, '../../dist/index.html'), { hash: 'mini' });
+  }
+
+  miniDropWindow = mini;
+  return true;
 }
 
 function createMainWindow(): BrowserWindow {
   const windowIconPath = path.join(__dirname, '../../assets/icon.png');
   const win = new BrowserWindow({
-    width: 1040,
-    height: 700,
-    minWidth: 780,
-    minHeight: 540,
-    title: 'mLANDrop — Chuyển văn bản & tệp mạng LAN',
+    width: 1120,
+    height: 730,
+    minWidth: 820,
+    minHeight: 560,
+    titleBarStyle: 'hidden',
+    backgroundColor: '#0F172A',
+    title: 'mLANDrop v2.5 — Chuyển văn bản & tệp mạng LAN',
     icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
     show: false,
     webPreferences: {
@@ -99,39 +182,9 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
+  attachNavigationGuard(win);
+
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
-  const allowedOrigin = (() => {
-    if (!devServerUrl) {
-      return null;
-    }
-    try {
-      return new URL(devServerUrl).origin;
-    } catch {
-      return null;
-    }
-  })();
-  const expectedIndexUrl = pathToFileURL(path.join(__dirname, '../../dist/index.html'));
-
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event, targetUrl) => {
-    try {
-      const parsed = new URL(targetUrl);
-      if (allowedOrigin) {
-        if (parsed.origin === allowedOrigin) {
-          return;
-        }
-      } else if (
-        parsed.protocol === 'file:' &&
-        parsed.pathname.toLowerCase() === expectedIndexUrl.pathname.toLowerCase()
-      ) {
-        return;
-      }
-    } catch {
-      // Malformed URL: prevent navigation below.
-    }
-    event.preventDefault();
-  });
-
   if (devServerUrl) {
     void win.loadURL(devServerUrl);
   } else {
@@ -146,6 +199,11 @@ function shutdownServices(): Promise<void> {
     return shutdownPromise;
   }
   shutdownPromise = (async () => {
+    if (miniDropWindow && !miniDropWindow.isDestroyed()) {
+      miniDropWindow.close();
+    }
+    miniDropWindow = null;
+
     clipboardSync?.dispose();
     clipboardSync = null;
 
@@ -229,6 +287,8 @@ async function bootstrap(): Promise<void> {
   let currentAutoStart = Boolean(initialSettings.autoStart);
   let currentContextMenu = Boolean(initialSettings.explorerContextMenu);
 
+  const appVersion = app.getVersion() || '2.5.0';
+
   controller = new AppController({
     identity,
     store,
@@ -237,6 +297,7 @@ async function bootstrap(): Promise<void> {
     client,
     clipboardSync,
     exePath,
+    appVersion,
     emitEvent: (channel, payload) => {
       sendToRenderer(channel, payload);
       if (channel === IPC_EVENTS.INCOMING_REQUEST) {
@@ -289,7 +350,9 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  registerElectronIpc(ipcMain, controller, () => mainWindow);
+  registerElectronIpc(ipcMain, controller, () => mainWindow, {
+    toggleMiniDrop: toggleMiniDropWindow,
+  });
 
   const iconCandidate = path.join(__dirname, '../../assets/icon.png');
   trayManager = createTrayManager({
@@ -308,11 +371,15 @@ async function bootstrap(): Promise<void> {
     onOpenDownloadFolder: () => {
       void controller?.openFolder();
     },
+    onToggleMiniDrop: () => {
+      toggleMiniDropWindow();
+    },
     onQuit: () => {
       isQuitting = true;
       app.quit();
     },
     iconPath: fs.existsSync(iconCandidate) ? iconCandidate : undefined,
+    appVersion,
   });
 
   mainWindow = createMainWindow();

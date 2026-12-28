@@ -1,6 +1,6 @@
-# Hướng dẫn sử dụng mLANDrop chi tiết
+# Hướng dẫn sử dụng mLANDrop v2.5 chi tiết
 
-Tài liệu này mô tả đầy đủ cách cài đặt, sử dụng và xử lý sự cố cho phần mềm **mLANDrop** (chuyển văn bản, ảnh chụp màn hình và tệp/thư mục dung lượng lớn trong mạng nội bộ LAN).
+Tài liệu này mô tả đầy đủ cách cài đặt, sử dụng và xử lý sự cố cho phần mềm **mLANDrop v2.5** (chuyển văn bản, trò chuyện 1-1, ảnh chụp màn hình và tệp/thư mục dung lượng lớn trong mạng nội bộ LAN).
 
 ---
 
@@ -44,6 +44,15 @@ Tài liệu này mô tả đầy đủ cách cài đặt, sử dụng và xử l
 - **Đồng bộ Clipboard 2 chiều:** Bật trong *Cài đặt* hoặc bật/tắt nhanh từ biểu tượng khay hệ thống (System Tray). Văn bản bạn sao chép sẽ tự đẩy sang các máy tin cậy trực tuyến (có chống vòng lặp CRLF và tự bỏ qua khóa riêng tư PEM / nội dung ẩn của trình quản lý mật khẩu).
 - **Tự phân loại thư mục nhận:** Chọn lưu chung (`Downloads\mLANDrop`), chia theo **Tên máy gửi** hoặc chia theo **Ngày (`YYYY-MM-DD`)** trong *Cài đặt*. Tệp trùng tên luôn được tự đổi thành `tên (1).ext`, không bao giờ ghi đè.
 - **Khởi động cùng Windows & Chế độ Portable:** Bật *Khởi động cùng Windows* để tự chạy ẩn dưới khay hệ thống. Khi dùng bản Portable, giữ tệp rỗng `portable.flag` cạnh file `.exe` để toàn bộ dữ liệu nằm gọn trong thư mục `data/`.
+
+---
+
+## 5.5. Tính năng mới trên mLANDrop v2.5
+- **Trao đổi 1-1 trong LAN (Tab Trao đổi):** Nhắn tin nhanh dạng bong bóng với từng máy, nhấn `Enter` để gửi, `Ctrl+V` để dán ảnh chụp màn hình, hoặc bấm `📎 Tệp` đính kèm tệp gửi thẳng.
+- **Bảng lệnh nhanh (`Ctrl + K`):** Mở hộp tìm kiếm nhanh từ bất kỳ màn hình nào để nhảy tới tab, chọn máy để chat, bật/tắt Mini Drop, đổi chế độ nhận hoặc chèn mẫu văn bản.
+- **Cửa sổ Thả Nhanh nổi (Mini Drop):** Bấm biểu tượng cửa sổ nổi trên thanh tiêu đề (hoặc từ khay hệ thống) để mở khung thả nhỏ gọn luôn nổi trên mọi ứng dụng Windows.
+- **Gộp tệp `.zip` & Đo tốc độ LAN:** Khi chọn nhiều tệp nhỏ (>20 tệp), tích **Gộp thành 1 tệp .zip khi gửi** để giảm chi phí tạo từng tệp nhỏ. Mỗi thẻ thiết bị hiển thị độ trễ `ms` và nút **Đo LAN** kiểm tra băng thông thực ngay trong bộ nhớ (không ghi ổ cứng).
+- **Thư viện Mẫu văn bản & Sao lưu cấu hình:** Lưu sẵn các đoạn văn bản hay gửi trong mục **Mẫu ▾**, và dùng **Xuất / Nhập cấu hình (.json)** trong *Cài đặt* để mang danh sách máy tin cậy & mẫu văn bản sang máy mới (khóa riêng tư và mã PIN không bao giờ bị xuất ra ngoài).
 
 ---
 

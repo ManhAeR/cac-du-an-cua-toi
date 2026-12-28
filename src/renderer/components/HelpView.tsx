@@ -117,6 +117,11 @@ export function HelpView() {
             detail:
               'Bật mục "Thêm Gửi qua mLANDrop vào menu chuột phải Explorer" trong Cài đặt (không cần quyền Admin). Sau đó chuột phải bất kỳ tệp hoặc thư mục nào ngoài màn hình để gửi nhanh.',
           },
+          {
+            title: 'Gộp nhiều tệp thành 1 file .zip & Đo tốc độ LAN (Mới ở v2.5)',
+            detail:
+              'Khi chọn từ 2 tệp trở lên (đặc biệt trên 20 tệp nhỏ), mLANDrop gợi ý tích "Gộp thành 1 tệp .zip khi gửi" để tăng tốc mạng LAN. Ngoài ra mỗi thẻ thiết bị hiển thị độ trễ ms và nút "Đo LAN" kiểm tra băng thông thực ngay trong bộ nhớ mà không ghi rác ổ cứng.',
+          },
         ],
         tip: `Tệp nhận được lưu mặc định tại "${downloadDir}". Nếu trùng tên, mLANDrop tự đổi thành "tên (1).ext" và không bao giờ ghi đè âm thầm.`,
         actionTab: 'send',
@@ -223,6 +228,11 @@ export function HelpView() {
             detail:
               'Bật "Khởi động cùng Windows" để mLANDrop tự mở ẩn dưới khay hệ thống khi bật máy. Với bản Portable, chỉ cần đặt tệp rỗng "portable.flag" cùng thư mục file .exe để lưu toàn bộ dữ liệu tại thư mục "data" cạnh file chạy.',
           },
+          {
+            title: 'Trao đổi 1-1 LAN, Bảng lệnh Ctrl+K, Cửa sổ Mini Drop & Sao lưu cấu hình (v2.5)',
+            detail:
+              '• Tab Trao đổi: nhắn tin 1-1 dạng bong bóng, nhấn Enter gửi nhanh, Ctrl+V dán ảnh trực tiếp.\n• Phím tắt Ctrl+K: tìm nhanh máy LAN, chuyển tab, chèn mẫu văn bản đã lưu.\n• Nút Mini Drop trên thanh tiêu đề (hoặc khay hệ thống): ghim cửa sổ thả nhanh nhỏ gọn luôn nổi trên mọi ứng dụng.\n• Trong Cài đặt: dùng Xuất / Nhập cấu hình (.json) để đồng bộ danh sách máy tin cậy & mẫu văn bản sang máy mới (không bao gồm khóa riêng tư hay mã PIN).',
+          },
         ],
         actionTab: 'settings',
         actionLabel: 'Mở Cài đặt',
@@ -294,10 +304,14 @@ export function HelpView() {
       <section className="section-card">
         <div className="section-header">
           <div>
-            <h2 className="section-title">Hướng dẫn sử dụng mLANDrop chi tiết</h2>
+            <div className="brand-title-row">
+              <h2 className="section-title">Hướng dẫn sử dụng mLANDrop chi tiết</h2>
+              <span className="version-badge">
+                v{(localInfo?.app_version ?? '2.5.0').split('.').slice(0, 2).join('.')}
+              </span>
+            </div>
             <p className="section-desc">
-              Tra cứu nhanh cách kết nối LAN, gửi tệp lớn, chia sẻ Web &amp; QR, bảo mật PIN và xử lý
-              sự cố
+              Tra cứu nhanh cách kết nối LAN, trao đổi 1-1, Mini Drop, chia sẻ Web &amp; QR, bảo mật PIN và xử lý sự cố
             </p>
           </div>
           <div className="button-row">
@@ -346,6 +360,9 @@ export function HelpView() {
         </div>
 
         <div className="help-shortcuts-bar">
+          <span className="help-shortcut-item">
+            <kbd>Ctrl + K</kbd> Bảng lệnh nhanh
+          </span>
           <span className="help-shortcut-item">
             <kbd>{hotkeyLabel}</kbd> Gửi nhanh Clipboard
           </span>

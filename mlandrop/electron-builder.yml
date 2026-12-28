@@ -1,0 +1,27 @@
+appId: dev.mlandrop.app
+productName: mLANDrop
+copyright: "© 2026 mLANDrop — Phần mềm nội bộ LAN"
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-main/**
+  - assets/**
+  - package.json
+win:
+  requestedExecutionLevel: asInvoker
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  perMachine: true
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  include: build/installer.nsh
+portable:
+  artifactName: mLANDrop-${version}-portable.${ext}

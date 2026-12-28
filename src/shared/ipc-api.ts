@@ -1,0 +1,205 @@
+import type {
+  AppSettings,
+  DeviceInfo,
+  FirewallStatus,
+  HistoryEntry,
+  IncomingPrompt,
+  InterruptedSession,
+  PeerRecord,
+  PromptDecision,
+  ReceiveMode,
+  TransferKind,
+  TrustedPeer,
+} from './protocol';
+
+export const IPC_CHANNELS = {
+  LOCAL_GET_INFO: 'local:getInfo',
+  PEERS_LIST: 'peers:list',
+  PEERS_REFRESH: 'peers:refresh',
+  PEERS_ADD_MANUAL: 'peers:addManual',
+  TRANSFER_SEND_TEXT: 'transfer:sendText',
+  TRANSFER_SEND_PATHS: 'transfer:sendPaths',
+  INCOMING_RESPOND: 'incoming:respond',
+  TRANSFER_CANCEL: 'transfer:cancel',
+  TRANSFER_RESUME: 'transfer:resume',
+  INTERRUPTED_DISMISS: 'interrupted:dismiss',
+  INTERRUPTED_LIST: 'interrupted:list',
+  HISTORY_LIST: 'history:list',
+  TRUSTED_LIST: 'trusted:list',
+  TRUSTED_REMOVE: 'trusted:remove',
+  SETTINGS_GET: 'settings:get',
+  SETTINGS_UPDATE: 'settings:update',
+  NETWORK_LIST_INTERFACES: 'network:listInterfaces',
+  SHELL_OPEN_FOLDER: 'shell:openFolder',
+  FIREWALL_CHECK: 'firewall:check',
+  DIALOG_PICK_FILES: 'dialog:pickFiles',
+  DIALOG_PICK_FOLDER: 'dialog:pickFolder',
+  CLIPBOARD_READ_TEXT: 'clipboard:readText',
+  CLIPBOARD_WRITE_TEXT: 'clipboard:writeText',
+} as const;
+
+export const IPC_EVENTS = {
+  PEERS_UPDATED: 'peers:updated',
+  INCOMING_REQUEST: 'incoming:request',
+  TRANSFER_PROGRESS: 'transfer:progress',
+  TRANSFER_COMPLETED: 'transfer:completed',
+  TRANSFER_INTERRUPTED: 'transfer:interrupted',
+  TRANSFER_REJECTED: 'transfer:rejected',
+  TRANSFER_CANCELLED: 'transfer:cancelled',
+  TRANSFER_VERIFICATION_CODE: 'transfer:verification_code',
+  TRANSFER_PIN_REQUIRED: 'transfer:pin_required',
+  SECURITY_KEY_MISMATCH: 'security:key_mismatch',
+  SETTINGS_UPDATED: 'settings:updated',
+  UI_QUICK_SEND: 'ui:quick_send',
+} as const;
+
+export interface UpdateSettingsInput
+  extends Partial<Omit<AppSettings, 'pinSecretHex'>> {
+  newPin?: string;
+  clearPin?: boolean;
+}
+
+export interface LocalDeviceSummary {
+  device_id: string;
+  display_name: string;
+  ip: string;
+  tcp_port: number;
+  receive_mode: ReceiveMode;
+  pin_enabled: boolean;
+  pubkey_short: string;
+}
+
+export interface NetInterfaceInfo {
+  name: string;
+  address: string;
+  netmask: string;
+  internal: boolean;
+}
+
+export interface KeyMismatchPayload {
+  deviceId: string;
+  displayName: string;
+  ip: string;
+}
+
+export interface TransferProgressEventPayload {
+  direction: 'sent' | 'received';
+  transferId: string;
+  fileId: string;
+  bytesTransferred: number;
+  totalBytes: number;
+  speedBps: number;
+  peerDeviceId?: string;
+  peerName?: string;
+  fileName?: string;
+  etaSecs?: number;
+}
+
+export interface TransferCompletedEventPayload {
+  direction: 'sent' | 'received';
+  transferId: string;
+  kind: TransferKind;
+  savedPaths?: string[];
+  text?: string;
+  copyText?: boolean;
+  sender?: DeviceInfo;
+  peerDeviceId?: string;
+  peerName?: string;
+}
+
+export interface TransferCancelledEventPayload {
+  transferId: string;
+  reason?: string;
+}
+
+export interface TransferInterruptedEventPayload {
+  transferId: string;
+  peerDeviceId: string;
+  peerName: string;
+  reason: string;
+}
+
+export interface TransferRejectedEventPayload {
+  transferId: string;
+  peerDeviceId: string;
+  peerName: string;
+  reason: string;
+}
+
+export interface VerificationCodeEventPayload {
+  transferId: string;
+  peerDeviceId: string;
+  code: string;
+}
+
+export interface PinRequiredEventPayload {
+  transferId: string;
+  peerDeviceId: string;
+  reason: 'pin_required' | 'invalid_pin';
+}
+
+export interface QuickSendEventPayload {
+  text: string;
+}
+
+export interface LandropEventMap {
+  'peers:updated': PeerRecord[];
+  'incoming:request': IncomingPrompt;
+  'transfer:progress': TransferProgressEventPayload;
+  'transfer:completed': TransferCompletedEventPayload;
+  'transfer:interrupted': TransferInterruptedEventPayload;
+  'transfer:rejected': TransferRejectedEventPayload;
+  'transfer:cancelled': TransferCancelledEventPayload;
+  'transfer:verification_code': VerificationCodeEventPayload;
+  'transfer:pin_required': PinRequiredEventPayload;
+  'security:key_mismatch': KeyMismatchPayload;
+  'settings:updated': AppSettings;
+  'ui:quick_send': QuickSendEventPayload;
+}
+
+export interface LandropApi {
+  getLocalInfo(): Promise<LocalDeviceSummary>;
+  listPeers(): Promise<PeerRecord[]>;
+  refreshPeers(): Promise<void>;
+  addManualPeer(ipOrHostPort: string): Promise<PeerRecord>;
+  sendText(
+    peerIds: string[],
+    text: string,
+    pins?: Record<string, string>,
+  ): Promise<string[]>;
+  sendPaths(
+    peerIds: string[],
+    paths: string[],
+    pins?: Record<string, string>,
+  ): Promise<string[]>;
+  respondIncoming(
+    transferId: string,
+    decision: PromptDecision,
+  ): Promise<boolean>;
+  cancelTransfer(transferId: string): Promise<void>;
+  resumeTransfer(transferId: string, pin?: string): Promise<void>;
+  dismissInterrupted(transferId: string): Promise<boolean>;
+  listInterrupted(): Promise<InterruptedSession[]>;
+  listHistory(limit?: number): Promise<HistoryEntry[]>;
+  listTrustedPeers(): Promise<TrustedPeer[]>;
+  removeTrustedPeer(deviceId: string): Promise<boolean>;
+  getSettings(): Promise<AppSettings>;
+  updateSettings(input: UpdateSettingsInput): Promise<AppSettings>;
+  listNetworkInterfaces(): Promise<NetInterfaceInfo[]>;
+  openFolder(targetPath?: string): Promise<void>;
+  checkFirewallStatus(): Promise<FirewallStatus>;
+  pickFiles(): Promise<string[]>;
+  pickFolder(): Promise<string | null>;
+  readClipboardText(): Promise<string>;
+  writeClipboardText(text: string): Promise<void>;
+  on<K extends keyof LandropEventMap>(
+    channel: K,
+    listener: (payload: LandropEventMap[K]) => void,
+  ): () => void;
+}
+
+declare global {
+  interface Window {
+    landrop?: LandropApi;
+  }
+}

@@ -1,0 +1,260 @@
+import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  PROTOCOL_VERSION,
+  type AppSettings,
+  type DeviceInfo,
+  type PeerRecord,
+} from '../../shared/protocol';
+import { derivePinSecret } from '../security/auth';
+import type { DeviceIdentity } from '../security/identity';
+import { AppStore } from '../storage/db';
+import { AppController } from '../ipc';
+import { buildFirewallFixCommand, diagnoseFirewall } from '../network/firewall';
+
+const tempDirs: string[] = [];
+
+function createTempStore(): AppStore {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'landrop-ipc-test-'));
+  tempDirs.push(dir);
+  return new AppStore(dir, path.join(dir, 'downloads'));
+}
+
+function createFakeIdentity(): DeviceIdentity {
+  return {
+    deviceId: '0123456789abcdef',
+    ed25519PublicKeyHex: 'a'.repeat(88),
+    pubkeyShort: 'aaaaaaaa',
+    tlsCertPem: 'FAKE-CERT',
+    tlsKeyPem: 'FAKE-KEY',
+    tlsCertFingerprint: 'f'.repeat(64),
+    sign: () => '0'.repeat(128),
+  };
+}
+
+class FakeDiscovery extends EventEmitter {
+  updateBeacon = vi.fn();
+  setPreferredNic = vi.fn();
+  refreshNow = vi.fn();
+  addManualPeer = vi.fn();
+  listPeers = vi.fn<() => PeerRecord[]>(() => []);
+}
+
+class FakeServer extends EventEmitter {
+  boundPort = 53317;
+  respondPrompt = vi.fn(() => true);
+  cancelTransfer = vi.fn(async () => undefined);
+}
+
+class FakeClient extends EventEmitter {
+  sendText = vi.fn(async () => ['tx-1']);
+  sendPaths = vi.fn(async () => ['tx-2']);
+  resumeSession = vi.fn(async () => undefined);
+  cancelTransfer = vi.fn(async () => undefined);
+}
+
+function createHarness() {
+  const store = createTempStore();
+  const identity = createFakeIdentity();
+  const discovery = new FakeDiscovery();
+  const server = new FakeServer();
+  const client = new FakeClient();
+  const emitEvent = vi.fn();
+  const writeClipboard = vi.fn();
+  const readClipboard = vi.fn(() => 'clip-text');
+  const openPath = vi.fn(async () => undefined);
+  const onSettingsUpdated = vi.fn<(settings: AppSettings) => void>();
+
+  const controller = new AppController({
+    identity,
+    store,
+    discovery: discovery as never,
+    server: server as never,
+    client: client as never,
+    exePath: 'C:\\Apps\\LanDrop\\LanDrop.exe',
+    emitEvent,
+    readClipboard,
+    writeClipboard,
+    openPath,
+    onSettingsUpdated,
+  });
+
+  return {
+    store,
+    identity,
+    discovery,
+    server,
+    client,
+    emitEvent,
+    writeClipboard,
+    readClipboard,
+    openPath,
+    onSettingsUpdated,
+    controller,
+  };
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('firewall diagnostics', () => {
+  it('buildFirewallFixCommand targets profile=private,domain and never public', () => {
+    const exePath = 'C:\\Program Files\\LanDrop\\LanDrop.exe';
+    const cmd = buildFirewallFixCommand(exePath);
+
+    expect(cmd).toContain('netsh advfirewall firewall add rule');
+    expect(cmd).toContain('name="LanDrop"');
+    expect(cmd).toContain(`program="${exePath}"`);
+    expect(cmd).toContain('profile=private,domain');
+    expect(cmd.toLowerCase()).not.toContain('public');
+  });
+
+  it('diagnoseFirewall returns ok=true when rule exists without requiring admin', async () => {
+    const runner = vi.fn(async () => ({
+      code: 0,
+      stdout: [
+        'Rule Name: LanDrop',
+        'Enabled: Yes',
+        'Direction: In',
+        'Profiles: Private,Domain',
+        'Action: Allow',
+      ].join('\n'),
+    }));
+
+    const status = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', runner);
+
+    expect(runner).toHaveBeenCalledWith('netsh', [
+      'advfirewall',
+      'firewall',
+      'show',
+      'rule',
+      'name=LanDrop',
+    ]);
+    expect(status).toEqual({ ok: true, bound_port: 53317 });
+  });
+
+  it('diagnoseFirewall returns ok=false with fix_command when rule is missing', async () => {
+    const runner = vi.fn(async () => ({
+      code: 1,
+      stdout: 'No rules match the specified criteria.',
+    }));
+
+    const status = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', runner);
+
+    expect(status.ok).toBe(false);
+    expect(status.bound_port).toBe(53317);
+    expect(status.fix_command).toContain('profile=private,domain');
+    expect(status.fix_command?.toLowerCase()).not.toContain('public');
+  });
+
+  it('diagnoseFirewall returns ok=false with fix_command when port is unbound', async () => {
+    const runner = vi.fn(async () => ({
+      code: 0,
+      stdout: 'Rule Name: LanDrop\nEnabled: Yes\nAction: Allow',
+    }));
+
+    const status = await diagnoseFirewall(0, 'C:\\LanDrop.exe', runner);
+
+    expect(status.ok).toBe(false);
+    expect(status.bound_port).toBe(0);
+    expect(status.message).toBeTruthy();
+    expect(status.fix_command).toContain('profile=private,domain');
+    expect(runner).not.toHaveBeenCalled();
+  });
+});
+
+describe('AppController', () => {
+  it('updateSettings hashes newPin, redacts pinSecretHex, and updates discovery pin_required', () => {
+    const { controller, store, discovery, onSettingsUpdated, identity } = createHarness();
+
+    const updated = controller.updateSettings({
+      pinEnabled: true,
+      newPin: '4829',
+      displayName: 'Desk PC',
+    });
+
+    const stored = store.getSettings();
+    const expectedHash = derivePinSecret('4829');
+    expect(stored.pinEnabled).toBe(true);
+    expect(stored.pinSecretHex).toBe(expectedHash);
+    expect(stored.pinSecretHex).not.toBe('4829');
+
+    expect(updated.pinEnabled).toBe(true);
+    expect(updated.pinSecretHex).toBeUndefined();
+    expect(controller.getSettings().pinSecretHex).toBeUndefined();
+
+    expect(discovery.updateBeacon).toHaveBeenCalledWith({
+      type: 'announce',
+      protocol_version: PROTOCOL_VERSION,
+      device_id: identity.deviceId,
+      display_name: 'Desk PC',
+      os: process.platform,
+      tcp_port: 53317,
+      pin_required: true,
+      pubkey_short: identity.pubkeyShort,
+    });
+    expect(onSettingsUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pinEnabled: true,
+        displayName: 'Desk PC',
+      }),
+    );
+    expect(onSettingsUpdated.mock.calls[0][0].pinSecretHex).toBeUndefined();
+    expect('pinSecretHex' in updated).toBe(false);
+  });
+
+  it('auto-copies received text to clipboard when copyText is true and emits transfer:completed', () => {
+    const { server, emitEvent, writeClipboard } = createHarness();
+    const sender: DeviceInfo = {
+      protocol_version: PROTOCOL_VERSION,
+      device_id: 'fedcba9876543210',
+      display_name: 'Laptop',
+      os: 'win32',
+      tcp_port: 53317,
+      pin_required: false,
+      ed25519_pubkey: 'b'.repeat(88),
+      tls_cert_fingerprint: 'c'.repeat(64),
+    };
+
+    server.emit('transfer_completed', {
+      transferId: 'tx-text-1',
+      kind: 'text',
+      text: 'Xin chào LanDrop',
+      copyText: true,
+      sender,
+    });
+
+    expect(writeClipboard).toHaveBeenCalledWith('Xin chào LanDrop');
+    expect(emitEvent).toHaveBeenCalledWith(
+      'transfer:completed',
+      expect.objectContaining({
+        direction: 'received',
+        transferId: 'tx-text-1',
+        kind: 'text',
+        text: 'Xin chào LanDrop',
+        copyText: true,
+        sender,
+      }),
+    );
+  });
+
+  it('forwards security:key_mismatch from server to emitEvent', () => {
+    const { server, emitEvent } = createHarness();
+    const payload = {
+      deviceId: 'fedcba9876543210',
+      displayName: 'Spoofed Laptop',
+      ip: '192.168.1.50',
+    };
+
+    server.emit('key_mismatch', payload);
+
+    expect(emitEvent).toHaveBeenCalledWith('security:key_mismatch', payload);
+  });
+});

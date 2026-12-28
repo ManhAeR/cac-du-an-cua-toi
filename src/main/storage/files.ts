@@ -116,7 +116,7 @@ export function toWindowsExtendedPath(absPath: string, forceWin32?: boolean): st
 
 function pathExists(targetPath: string): boolean {
   try {
-    fs.lstatSync(toWindowsExtendedPath(targetPath));
+    fs.lstatSync(toWindowsExtendedPath(path.resolve(targetPath)));
     return true;
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
@@ -127,20 +127,22 @@ function pathExists(targetPath: string): boolean {
   }
 }
 
-/** Returns `destPath` if free, otherwise `stem (1).ext`, `stem (2).ext`, etc. */
-export function resolveCollisionPath(destPath: string): string {
-  if (!pathExists(destPath)) {
+function formatCollisionCandidate(destPath: string, counter: number): string {
+  if (counter === 0) {
     return destPath;
   }
-
   const dir = path.dirname(destPath);
   const base = path.basename(destPath);
   const ext = path.extname(base);
   const stem = path.basename(base, ext);
+  return path.join(dir, `${stem} (${counter})${ext}`);
+}
 
-  let counter = 1;
+/** Returns `destPath` if free, otherwise `stem (1).ext`, `stem (2).ext`, etc. */
+export function resolveCollisionPath(destPath: string): string {
+  let counter = 0;
   while (true) {
-    const candidate = path.join(dir, `${stem} (${counter})${ext}`);
+    const candidate = formatCollisionCandidate(destPath, counter);
     if (!pathExists(candidate)) {
       return candidate;
     }
@@ -205,7 +207,7 @@ function validateFileSpec(totalSize: number, sourceMtime: number, chunkSize: num
 function getStagePaths(downloadDir: string, transferId: string, fileId: string) {
   const safeTransferId = validateSafeId(transferId, 'transferId');
   const safeFileId = validateSafeId(fileId, 'fileId');
-  const tmpRoot = path.join(downloadDir, TMP_DIR_NAME);
+  const tmpRoot = path.join(path.resolve(downloadDir), TMP_DIR_NAME);
   const transferDir = path.join(tmpRoot, safeTransferId);
   const partPath = path.join(transferDir, `${safeFileId}.part`);
   const metaPath = path.join(transferDir, `${safeFileId}.part.meta`);
@@ -519,20 +521,72 @@ export class ChunkPartWriter {
       );
     }
 
-    const finalDest = resolveCollisionPath(this.destPath);
-    await fs.promises.mkdir(toWindowsExtendedPath(path.dirname(finalDest)), { recursive: true });
-    await fs.promises.rename(partExtPath, toWindowsExtendedPath(finalDest));
+    await fs.promises.mkdir(toWindowsExtendedPath(path.dirname(this.destPath)), { recursive: true });
+    const finalDest = await this.claimDestination(partExtPath);
     await fs.promises.rm(toWindowsExtendedPath(this.metaPath), { force: true });
     await removeDirIfEmpty(this.transferDir);
     await removeDirIfEmpty(this.tmpRoot);
     return finalDest;
+  }
+
+  private async claimDestination(partExtPath: string): Promise<string> {
+    let counter = 0;
+    while (true) {
+      const candidate = formatCollisionCandidate(this.destPath, counter);
+      const candidateExt = toWindowsExtendedPath(candidate);
+      let linked = false;
+      try {
+        await fs.promises.link(partExtPath, candidateExt);
+        linked = true;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code;
+        if (code === 'EEXIST') {
+          counter += 1;
+          continue;
+        }
+        if (code === 'EXDEV' || code === 'ENOTSUP' || code === 'EPERM') {
+          return this.claimWithExclusivePlaceholder(partExtPath, counter);
+        }
+        throw err;
+      }
+      if (linked) {
+        await fs.promises.unlink(partExtPath);
+        return candidate;
+      }
+    }
+  }
+
+  private async claimWithExclusivePlaceholder(partExtPath: string, startCounter: number): Promise<string> {
+    let counter = startCounter;
+    while (true) {
+      const candidate = formatCollisionCandidate(this.destPath, counter);
+      const candidateExt = toWindowsExtendedPath(candidate);
+      let handle: fs.promises.FileHandle;
+      try {
+        handle = await fs.promises.open(candidateExt, 'wx');
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+          counter += 1;
+          continue;
+        }
+        throw err;
+      }
+      await handle.close();
+      try {
+        await fs.promises.rename(partExtPath, candidateExt);
+        return candidate;
+      } catch (err) {
+        await fs.promises.unlink(candidateExt).catch(() => {});
+        throw err;
+      }
+    }
   }
 }
 
 /** Deletes all staged `.part` and `.part.meta` files for a transfer. */
 export async function deleteTransferParts(downloadDir: string, transferId: string): Promise<void> {
   const safeTransferId = validateSafeId(transferId, 'transferId');
-  const tmpRoot = path.join(downloadDir, TMP_DIR_NAME);
+  const tmpRoot = path.join(path.resolve(downloadDir), TMP_DIR_NAME);
   const transferDir = path.join(tmpRoot, safeTransferId);
   await fs.promises.rm(toWindowsExtendedPath(transferDir), { recursive: true, force: true });
   await removeDirIfEmpty(tmpRoot);
@@ -590,7 +644,7 @@ export async function cleanupExpiredParts(
   maxAgeMs: number = RESUME_TTL_MS,
   nowMs: number = Date.now(),
 ): Promise<number> {
-  const tmpRoot = path.join(downloadDir, TMP_DIR_NAME);
+  const tmpRoot = path.join(path.resolve(downloadDir), TMP_DIR_NAME);
   let entries: fs.Dirent[];
   try {
     entries = await fs.promises.readdir(toWindowsExtendedPath(tmpRoot), { withFileTypes: true });

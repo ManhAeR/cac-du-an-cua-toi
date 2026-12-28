@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHUNK_SIZE_BYTES, RESUME_TTL_MS } from '../../../shared/protocol';
 import {
   ChunkIntegrityError,
@@ -384,5 +384,161 @@ describe('ChunkPartWriter and resume lifecycle', () => {
     expect(cleaned).toBe(1);
     expect(fs.existsSync(oldDir)).toBe(false);
     expect(fs.existsSync(freshDir)).toBe(true);
+  });
+
+  it('claims distinct collision-free paths across concurrent finalize() calls', async () => {
+    const count = 5;
+    const payloads = Array.from({ length: count }, (_, idx) =>
+      Buffer.from(`payload-number-${idx}-${'x'.repeat(32)}`),
+    );
+    const writers = await Promise.all(
+      payloads.map(async (payload, idx) => {
+        const writer = ChunkPartWriter.openOrCreate(
+          downloadDir,
+          `tx-concurrent-${idx}`,
+          `file-${idx}`,
+          'shared.txt',
+          payload.length,
+          1_700_000_000_000 + idx,
+        );
+        await writer.writeChunk(0, payload, sha256Hex(payload));
+        return writer;
+      }),
+    );
+
+    const finalPaths = await Promise.all(writers.map((writer) => writer.finalize()));
+    expect(new Set(finalPaths).size).toBe(count);
+
+    const expectedNames = [
+      'shared.txt',
+      'shared (1).txt',
+      'shared (2).txt',
+      'shared (3).txt',
+      'shared (4).txt',
+    ];
+    expect(finalPaths.map((p) => path.basename(p)).sort()).toEqual(expectedNames.sort());
+
+    const actualContents = finalPaths.map((p) => fs.readFileSync(p, 'utf8')).sort();
+    expect(actualContents).toEqual(payloads.map((b) => b.toString('utf8')).sort());
+    expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+  });
+
+  it('advances collision counter on link EEXIST and unlinks staging part', async () => {
+    const incoming = Buffer.from('linked payload');
+    const writer = ChunkPartWriter.openOrCreate(
+      downloadDir,
+      'tx-link-eexist',
+      'file-1',
+      'race.txt',
+      incoming.length,
+      1_700_000_000_000,
+    );
+    await writer.writeChunk(0, incoming, sha256Hex(incoming));
+
+    const eexist = Object.assign(new Error('exists'), { code: 'EEXIST' });
+    const linkSpy = vi
+      .spyOn(fs.promises, 'link')
+      .mockRejectedValueOnce(eexist)
+      .mockResolvedValueOnce(undefined);
+    const unlinkSpy = vi.spyOn(fs.promises, 'unlink').mockResolvedValueOnce(undefined);
+    try {
+      const finalPath = await writer.finalize();
+      expect(linkSpy).toHaveBeenCalledTimes(2);
+      expect(linkSpy.mock.calls[0][1]).toBe(path.join(downloadDir, 'race.txt'));
+      expect(linkSpy.mock.calls[1][1]).toBe(path.join(downloadDir, 'race (1).txt'));
+      expect(unlinkSpy).toHaveBeenCalledTimes(1);
+      expect(finalPath).toBe(path.join(downloadDir, 'race (1).txt'));
+    } finally {
+      linkSpy.mockRestore();
+      unlinkSpy.mockRestore();
+    }
+  });
+
+  it('falls back to non-overwriting rename when hard links are unsupported', async () => {
+    const existing = path.join(downloadDir, 'fallback.txt');
+    fs.writeFileSync(existing, 'keep me');
+
+    const incoming = Buffer.from('fallback payload');
+    const writer = ChunkPartWriter.openOrCreate(
+      downloadDir,
+      'tx-fallback',
+      'file-1',
+      'fallback.txt',
+      incoming.length,
+      1_700_000_000_000,
+    );
+    await writer.writeChunk(0, incoming, sha256Hex(incoming));
+
+    const err = Object.assign(new Error('not supported'), { code: 'ENOTSUP' });
+    const linkSpy = vi.spyOn(fs.promises, 'link').mockRejectedValueOnce(err);
+    try {
+      const finalPath = await writer.finalize();
+      expect(linkSpy).toHaveBeenCalledTimes(1);
+      expect(finalPath).toBe(path.join(downloadDir, 'fallback (1).txt'));
+      expect(fs.readFileSync(existing, 'utf8')).toBe('keep me');
+      expect(fs.readFileSync(finalPath).equals(incoming)).toBe(true);
+      expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+    } finally {
+      linkSpy.mockRestore();
+    }
+  });
+
+  it('resolves relative paths longer than 240 chars before applying \\\\?\\ prefix', async () => {
+    const originalCwd = process.cwd();
+    const relLongDir = path.join('a'.repeat(80), 'b'.repeat(80), 'c'.repeat(85));
+    expect(relLongDir.length).toBeGreaterThan(240);
+
+    const absLongDir = path.resolve(downloadDir, relLongDir);
+    fs.mkdirSync(toWindowsExtendedPath(absLongDir), { recursive: true });
+
+    process.chdir(downloadDir);
+    try {
+      const relExisting = path.join(relLongDir, 'note.txt');
+      fs.writeFileSync(toWindowsExtendedPath(path.resolve(downloadDir, relExisting)), 'orig');
+      expect(resolveCollisionPath(relExisting)).toBe(path.join(relLongDir, 'note (1).txt'));
+
+      const payload = Buffer.from('long relative payload');
+      const writer = ChunkPartWriter.openOrCreate(
+        relLongDir,
+        'tx-rel-long',
+        'file-1',
+        'staged.txt',
+        payload.length,
+        1_700_000_000_000,
+      );
+      await writer.writeChunk(0, payload, sha256Hex(payload));
+      const finalPath = await writer.finalize();
+      expect(finalPath).toBe(path.join(absLongDir, 'staged.txt'));
+      expect(fs.readFileSync(toWindowsExtendedPath(finalPath)).equals(payload)).toBe(true);
+
+      const delWriter = ChunkPartWriter.openOrCreate(
+        relLongDir,
+        'tx-rel-del',
+        'file-1',
+        'del.txt',
+        payload.length,
+        1_700_000_000_000,
+      );
+      await delWriter.writeChunk(0, payload, sha256Hex(payload));
+      await deleteTransferParts(relLongDir, 'tx-rel-del');
+
+      const expWriter = ChunkPartWriter.openOrCreate(
+        relLongDir,
+        'tx-rel-exp',
+        'file-1',
+        'exp.txt',
+        payload.length,
+        1_700_000_000_000,
+      );
+      await expWriter.writeChunk(0, payload, sha256Hex(payload));
+      const cleaned = await cleanupExpiredParts(
+        relLongDir,
+        RESUME_TTL_MS,
+        Date.now() + RESUME_TTL_MS + 1_000,
+      );
+      expect(cleaned).toBe(1);
+    } finally {
+      process.chdir(originalCwd);
+    }
   });
 });

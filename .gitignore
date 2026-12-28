@@ -4,4 +4,7 @@ dist-main/
 release/
 .superpowers/
 *.log
+*.pfx
+*.p12
+*.cer
 

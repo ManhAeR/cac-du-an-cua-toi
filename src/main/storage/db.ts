@@ -264,40 +264,131 @@ export class AppStore {
     if (!bundle || bundle.format !== 'mlandrop-config-v1') {
       throw new Error('Định dạng tệp sao lưu mLANDrop không hợp lệ.');
     }
-    if (bundle.settings && typeof bundle.settings === 'object') {
+
+    const VALID_RECEIVE_MODES = new Set([
+      'ask_always',
+      'auto_accept_trusted',
+      'trusted_only',
+      'disabled',
+    ]);
+    const VALID_FOLDER_ORGS = new Set(['flat', 'by_sender', 'by_date']);
+    const VALID_THEMES = new Set(['system', 'light', 'dark']);
+    const VALID_ACCENTS = new Set(['blue', 'indigo', 'emerald', 'amber']);
+    const HEX64_RE = /^[0-9a-f]{64}$/i;
+
+    if (bundle.settings && typeof bundle.settings === 'object' && !Array.isArray(bundle.settings)) {
       const s = bundle.settings;
-      this.saveSettings({
-        displayName: typeof s.displayName === 'string' && s.displayName.trim() ? s.displayName : undefined,
-        receiveMode: s.receiveMode,
-        autoCopyTrustedText: s.autoCopyTrustedText,
-        globalHotkey: s.globalHotkey,
-        closeToTray: s.closeToTray,
-        autoStart: s.autoStart,
-        maxSpeedMbps: s.maxSpeedMbps,
-        folderOrganization: s.folderOrganization,
-        soundEnabled: s.soundEnabled,
-        clipboardSyncEnabled: s.clipboardSyncEnabled,
-        themeMode: s.themeMode,
-        accentTheme: s.accentTheme,
-      });
-    }
-    let trustedImported = 0;
-    if (Array.isArray(bundle.trusted_peers)) {
-      for (const peer of bundle.trusted_peers) {
-        if (peer && typeof peer.device_id === 'string' && typeof peer.ed25519_pubkey === 'string') {
-          this.trustPeer(peer);
-          trustedImported += 1;
-        }
+      const patch: Partial<AppSettings> = {};
+      if (typeof s.displayName === 'string' && s.displayName.trim().length > 0) {
+        patch.displayName = s.displayName.trim().slice(0, 64);
+      }
+      if (typeof s.receiveMode === 'string' && VALID_RECEIVE_MODES.has(s.receiveMode)) {
+        patch.receiveMode = s.receiveMode;
+      }
+      if (typeof s.autoCopyTrustedText === 'boolean') {
+        patch.autoCopyTrustedText = s.autoCopyTrustedText;
+      }
+      if (typeof s.globalHotkey === 'string' && s.globalHotkey.length <= 64) {
+        patch.globalHotkey = s.globalHotkey.trim();
+      }
+      if (typeof s.closeToTray === 'boolean') {
+        patch.closeToTray = s.closeToTray;
+      }
+      if (typeof s.autoStart === 'boolean') {
+        patch.autoStart = s.autoStart;
+      }
+      if (typeof s.maxSpeedMbps === 'number' && Number.isFinite(s.maxSpeedMbps) && s.maxSpeedMbps >= 0) {
+        patch.maxSpeedMbps = Math.min(10_000, Math.round(s.maxSpeedMbps));
+      }
+      if (typeof s.folderOrganization === 'string' && VALID_FOLDER_ORGS.has(s.folderOrganization)) {
+        patch.folderOrganization = s.folderOrganization;
+      }
+      if (typeof s.soundEnabled === 'boolean') {
+        patch.soundEnabled = s.soundEnabled;
+      }
+      if (typeof s.clipboardSyncEnabled === 'boolean') {
+        patch.clipboardSyncEnabled = s.clipboardSyncEnabled;
+      }
+      if (typeof s.themeMode === 'string' && VALID_THEMES.has(s.themeMode)) {
+        patch.themeMode = s.themeMode;
+      }
+      if (typeof s.accentTheme === 'string' && VALID_ACCENTS.has(s.accentTheme)) {
+        patch.accentTheme = s.accentTheme;
+      }
+      if (Object.keys(patch).length > 0) {
+        this.saveSettings(patch);
       }
     }
+
+    let trustedImported = 0;
+    if (Array.isArray(bundle.trusted_peers)) {
+      const existingById = new Map(this.listTrustedPeers().map((p) => [p.device_id, p]));
+      for (const peer of bundle.trusted_peers.slice(0, 500)) {
+        if (
+          !peer ||
+          typeof peer !== 'object' ||
+          typeof peer.device_id !== 'string' ||
+          !peer.device_id.trim() ||
+          typeof peer.ed25519_pubkey !== 'string' ||
+          !HEX64_RE.test(peer.ed25519_pubkey) ||
+          typeof peer.display_name !== 'string' ||
+          !peer.display_name.trim()
+        ) {
+          continue;
+        }
+        const normalizedKey = peer.ed25519_pubkey.toLowerCase();
+        const existing = existingById.get(peer.device_id);
+        // Never silently overwrite an existing pinned key with a different key.
+        if (existing && existing.ed25519_pubkey.toLowerCase() !== normalizedKey) {
+          continue;
+        }
+        const cleanPeer: TrustedPeer = {
+          device_id: peer.device_id.trim().slice(0, 128),
+          ed25519_pubkey: normalizedKey,
+          tls_cert_fingerprint:
+            typeof peer.tls_cert_fingerprint === 'string' && HEX64_RE.test(peer.tls_cert_fingerprint)
+              ? peer.tls_cert_fingerprint.toLowerCase()
+              : (existing?.tls_cert_fingerprint ?? ''),
+          display_name: peer.display_name.trim().slice(0, 64),
+          ...(typeof peer.alias === 'string' && peer.alias.trim()
+            ? { alias: peer.alias.trim().slice(0, 64) }
+            : {}),
+          trusted_at:
+            typeof peer.trusted_at === 'number' && Number.isFinite(peer.trusted_at)
+              ? peer.trusted_at
+              : Date.now(),
+        };
+        this.trustPeer(cleanPeer);
+        existingById.set(cleanPeer.device_id, cleanPeer);
+        trustedImported += 1;
+      }
+    }
+
     let snippetsImported = 0;
     if (Array.isArray(bundle.snippets)) {
       const existingIds = new Set(this.listSnippets().map((sn) => sn.id));
-      for (const sn of bundle.snippets) {
-        if (sn && typeof sn.title === 'string' && typeof sn.content === 'string' && !existingIds.has(sn.id)) {
-          this.saveSnippet({ id: sn.id, title: sn.title, content: sn.content });
-          snippetsImported += 1;
+      for (const sn of bundle.snippets.slice(0, 200)) {
+        if (
+          !sn ||
+          typeof sn !== 'object' ||
+          typeof sn.title !== 'string' ||
+          !sn.title.trim() ||
+          typeof sn.content !== 'string' ||
+          !sn.content.trim()
+        ) {
+          continue;
         }
+        const id = typeof sn.id === 'string' && sn.id.trim() ? sn.id.trim() : undefined;
+        if (id && existingIds.has(id)) {
+          continue;
+        }
+        const saved = this.saveSnippet({
+          id,
+          title: sn.title.trim().slice(0, 80),
+          content: sn.content.slice(0, 100_000),
+        });
+        existingIds.add(saved.id);
+        snippetsImported += 1;
       }
     }
     return { trustedImported, snippetsImported };

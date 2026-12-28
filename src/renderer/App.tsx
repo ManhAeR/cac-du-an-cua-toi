@@ -50,8 +50,9 @@ function MmLANDropWorkspace() {
 }
 
 export function App() {
+  const isMini = typeof window !== 'undefined' && window.location.hash === '#mini';
   return (
-    <AppStoreProvider>
+    <AppStoreProvider isMini={isMini}>
       <MmLANDropWorkspace />
     </AppStoreProvider>
   );

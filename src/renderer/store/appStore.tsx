@@ -163,9 +163,11 @@ function extractErrorMessage(err: unknown): string {
 export function AppStoreProvider({
   children,
   api: injectedApi,
+  isMini = false,
 }: {
   children: ReactNode;
   api?: MmLANDropApi;
+  isMini?: boolean;
 }) {
   const apiRef = useRef<MmLANDropApi | null>(null);
   if (!apiRef.current) {
@@ -217,6 +219,17 @@ export function AppStoreProvider({
 
   const removeOutgoingPayload = useCallback((transferId: string) => {
     setOutgoingPayloads((prev) => {
+      if (!(transferId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[transferId];
+      return next;
+    });
+  }, []);
+
+  const deleteSpeedHistory = useCallback((transferId: string) => {
+    setSpeedHistory((prev) => {
       if (!(transferId in prev)) {
         return prev;
       }
@@ -300,6 +313,17 @@ export function AppStoreProvider({
     let cancelled = false;
 
     async function loadInitial() {
+      if (isMini) {
+        const miniResults = await Promise.allSettled([
+          api.listPeers(),
+          api.getSettings(),
+        ]);
+        if (cancelled) return;
+        if (miniResults[0].status === 'fulfilled') setPeers(miniResults[0].value);
+        if (miniResults[1].status === 'fulfilled') setSettings(miniResults[1].value);
+        return;
+      }
+
       const results = await Promise.allSettled([
         api.getLocalInfo(),
         api.checkFirewallStatus(),
@@ -338,7 +362,7 @@ export function AppStoreProvider({
         setPeers(nextPeers);
       }),
       api.on('incoming:request', (prompt) => {
-        if (soundEnabledRef.current) {
+        if (!isMini && soundEnabledRef.current) {
           playNotificationChime('incoming');
         }
         setIncomingQueue((prev) => {
@@ -390,21 +414,18 @@ export function AppStoreProvider({
         }
       }),
       api.on('transfer:completed', (payload) => {
-        if (soundEnabledRef.current) {
+        if (!isMini && soundEnabledRef.current) {
           playNotificationChime('completed');
         }
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
-        setSpeedHistory((prev) => {
-          if (!(payload.transferId in prev)) return prev;
-          const next = { ...prev };
-          delete next[payload.transferId];
-          return next;
-        });
+        deleteSpeedHistory(payload.transferId);
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         removeOutgoingPayload(payload.transferId);
-        void refreshHistory();
-        void refreshInterrupted();
-        void refreshTodayStats();
+        if (!isMini) {
+          void refreshHistory();
+          void refreshInterrupted();
+          void refreshTodayStats();
+        }
         const label = payload.direction === 'sent' ? 'Đã gửi xong' : 'Đã nhận xong';
         const peerText = payload.peerName ? ` (${payload.peerName})` : '';
         let action: ToastAction | undefined;
@@ -429,6 +450,7 @@ export function AppStoreProvider({
       }),
       api.on('transfer:interrupted', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
+        deleteSpeedHistory(payload.transferId);
         void refreshInterrupted();
         void refreshHistory();
         if (payload.reason === 'paused') {
@@ -439,6 +461,7 @@ export function AppStoreProvider({
       }),
       api.on('transfer:rejected', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
+        deleteSpeedHistory(payload.transferId);
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         removeOutgoingPayload(payload.transferId);
         void refreshHistory();
@@ -446,6 +469,7 @@ export function AppStoreProvider({
       }),
       api.on('transfer:cancelled', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
+        deleteSpeedHistory(payload.transferId);
         setVerificationCodes((prev) => prev.filter((item) => item.transferId !== payload.transferId));
         setIncomingQueue((prev) => prev.filter((item) => item.transfer_id !== payload.transferId));
         removeOutgoingPayload(payload.transferId);
@@ -465,6 +489,7 @@ export function AppStoreProvider({
       }),
       api.on('transfer:pin_required', (payload) => {
         setActiveTransfers((prev) => prev.filter((item) => item.transferId !== payload.transferId));
+        deleteSpeedHistory(payload.transferId);
         setPinRequiredError(payload);
         showToast(
           'error',
@@ -513,7 +538,17 @@ export function AppStoreProvider({
         unsub();
       }
     };
-  }, [api, refreshHistory, refreshInterrupted, refreshLocalInfo, refreshTodayStats, removeOutgoingPayload, showToast]);
+  }, [
+    api,
+    isMini,
+    deleteSpeedHistory,
+    refreshHistory,
+    refreshInterrupted,
+    refreshLocalInfo,
+    refreshTodayStats,
+    removeOutgoingPayload,
+    showToast,
+  ]);
 
   const refreshPeers = useCallback(async () => {
     try {

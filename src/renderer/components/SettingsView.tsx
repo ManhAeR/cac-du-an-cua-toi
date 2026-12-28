@@ -82,6 +82,10 @@ export function SettingsView() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('error', 'Tệp cấu hình quá lớn (tối đa 2 MB).');
+      return;
+    }
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as ExportedConfigBundle;

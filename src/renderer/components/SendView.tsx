@@ -1,4 +1,13 @@
-import { type ClipboardEvent, type DragEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { FileCategory, InspectPathsResult, PeerRecord, StagedClipboardImage } from '../../shared/protocol';
 import { formatBytes, getBaseName, getDroppedFilePaths } from '../lib/ipc';
 import { useAppStore } from '../store/appStore';
@@ -100,13 +109,28 @@ export function SendView() {
     [trustedPeers],
   );
 
+  const appendPaths = useCallback((incoming: string[]) => {
+    if (incoming.length === 0) return;
+    setSelectedPaths((prev) => {
+      const seen = new Set(prev);
+      const next = [...prev];
+      for (const p of incoming) {
+        if (p && !seen.has(p)) {
+          seen.add(p);
+          next.push(p);
+        }
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     if (prefilledPaths.length > 0) {
       appendPaths(prefilledPaths);
       clearPrefilledPaths();
       showToast('info', `Đã nạp ${prefilledPaths.length} mục vào khung gửi.`);
     }
-  }, [prefilledPaths, clearPrefilledPaths, showToast]);
+  }, [prefilledPaths, appendPaths, clearPrefilledPaths, showToast]);
 
   // Inspect selected files/folders for pre-send size, counts, categories & thumbnails.
   useEffect(() => {
@@ -128,16 +152,23 @@ export function SendView() {
     };
   }, [selectedPaths, inspectPaths]);
 
-  // Lightweight live LAN ping for discovered peers.
+  // Lightweight live LAN ping for discovered peers (tracked in ref to avoid N^2 bursts).
+  const pingedPeersRef = useRef<Set<string>>(new Set());
   const peerIdsKey = peers.map((p) => p.device_id).join(',');
   useEffect(() => {
-    if (peers.length === 0) return;
+    const activeSet = new Set(peers.map((p) => p.device_id));
+    for (const id of Array.from(pingedPeersRef.current)) {
+      if (!activeSet.has(id)) {
+        pingedPeersRef.current.delete(id);
+      }
+    }
     for (const peer of peers) {
-      if (peerPings[peer.device_id] === undefined) {
+      if (!pingedPeersRef.current.has(peer.device_id)) {
+        pingedPeersRef.current.add(peer.device_id);
         void pingPeer(peer.device_id);
       }
     }
-  }, [peerIdsKey, peers, peerPings, pingPeer]);
+  }, [peerIdsKey, peers, pingPeer]);
 
   const inspectedByPath = useMemo(() => {
     const map = new Map<string, NonNullable<InspectPathsResult['items'][number]>>();
@@ -172,21 +203,6 @@ export function SendView() {
     setSelectedIds((prev) =>
       prev.includes(deviceId) ? prev.filter((id) => id !== deviceId) : [...prev, deviceId],
     );
-  };
-
-  const appendPaths = (incoming: string[]) => {
-    if (incoming.length === 0) return;
-    setSelectedPaths((prev) => {
-      const seen = new Set(prev);
-      const next = [...prev];
-      for (const p of incoming) {
-        if (p && !seen.has(p)) {
-          seen.add(p);
-          next.push(p);
-        }
-      }
-      return next;
-    });
   };
 
   const handleRefresh = async () => {
@@ -282,7 +298,6 @@ export function SendView() {
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-    event.stopPropagation();
     setIsDragOver(false);
     const dropped = getDroppedFilePaths(event.dataTransfer.files);
     if (dropped.length === 0) {

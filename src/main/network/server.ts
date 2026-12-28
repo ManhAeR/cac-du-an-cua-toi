@@ -495,6 +495,7 @@ export class TransferServer extends EventEmitter {
   private readonly activeNonces = new Map<string, number>();
   private readonly pendingPrompts = new Map<string, PendingPrompt>();
   private readonly sessions = new Map<string, ActiveTransferSession>();
+  private activeSpeedTests = 0;
   private server?: https.Server;
   private _boundPort = 0;
 
@@ -803,42 +804,66 @@ export class TransferServer extends EventEmitter {
     );
     this.enforcePinIfRequired(req, auth, settings);
 
+    if (this.activeSpeedTests >= 2) {
+      throw new HttpError(429, 'speedtest_busy');
+    }
+
     const declared = Number(req.headers['content-length']);
     if (Number.isFinite(declared) && declared > MAX_SPEEDTEST_BYTES) {
       throw new HttpError(413, 'payload_too_large', { closeConnection: true });
     }
 
+    this.activeSpeedTests += 1;
     const startedAt = Date.now();
-    const bytes = await new Promise<number>((resolve, reject) => {
-      let total = 0;
-      let settled = false;
-      const fail = (err: Error): void => {
-        if (settled) return;
-        settled = true;
-        reject(err);
-      };
-      req.on('data', (chunk: Buffer) => {
-        if (settled) return;
-        total += chunk.length;
-        if (total > MAX_SPEEDTEST_BYTES) {
-          fail(new HttpError(413, 'payload_too_large', { closeConnection: true }));
-        }
-      });
-      req.on('end', () => {
-        if (settled) return;
-        settled = true;
-        resolve(total);
-      });
-      req.on('error', (err) => fail(err));
-    });
+    try {
+      const bytes = await new Promise<number>((resolve, reject) => {
+        let total = 0;
+        let settled = false;
+        const timeout = setTimeout(() => {
+          fail(new HttpError(408, 'speedtest_timeout', { closeConnection: true }));
+        }, 30_000);
+        timeout.unref?.();
 
-    const elapsedMs = Math.max(1, Date.now() - startedAt);
-    const speedMBps = Number(((bytes / (1024 * 1024)) / (elapsedMs / 1000)).toFixed(1));
-    sendJson(req, res, 200, {
-      bytes,
-      elapsed_ms: elapsedMs,
-      speed_mbps: speedMBps,
-    });
+        const cleanup = (): void => {
+          clearTimeout(timeout);
+        };
+        const fail = (err: Error): void => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(err);
+        };
+        req.on('data', (chunk: Buffer) => {
+          if (settled) return;
+          total += chunk.length;
+          if (total > MAX_SPEEDTEST_BYTES) {
+            fail(new HttpError(413, 'payload_too_large', { closeConnection: true }));
+          }
+        });
+        req.on('end', () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve(total);
+        });
+        req.on('close', () => {
+          if (!settled && !req.complete) {
+            fail(new HttpError(499, 'client_disconnected', { closeConnection: true }));
+          }
+        });
+        req.on('error', (err) => fail(err));
+      });
+
+      const elapsedMs = Math.max(1, Date.now() - startedAt);
+      const speedMBps = Number(((bytes / (1024 * 1024)) / (elapsedMs / 1000)).toFixed(1));
+      sendJson(req, res, 200, {
+        bytes,
+        elapsed_ms: elapsedMs,
+        speed_mbps: speedMBps,
+      });
+    } finally {
+      this.activeSpeedTests = Math.max(0, this.activeSpeedTests - 1);
+    }
   }
 
   private verifySignedRequest(

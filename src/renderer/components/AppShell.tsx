@@ -156,7 +156,7 @@ export function AppShell({
     }
   }, [accent]);
 
-  // Global Ctrl+K shortcut for Command Palette
+  // Global Ctrl+K shortcut for Command Palette + dragend cleanup
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -164,8 +164,16 @@ export function AppShell({
         setCommandPaletteOpen(true);
       }
     };
+    const onDragEnd = () => {
+      dragDepthRef.current = 0;
+      setGlobalDragOver(false);
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('dragend', onDragEnd);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('dragend', onDragEnd);
+    };
   }, [setCommandPaletteOpen]);
 
   const currentMode: ReceiveMode = settings?.receiveMode ?? localInfo?.receive_mode ?? 'ask_always';
@@ -214,6 +222,8 @@ export function AppShell({
   const handleShellDrop = (e: DragEvent<HTMLDivElement>) => {
     dragDepthRef.current = 0;
     setGlobalDragOver(false);
+    // If a child dropzone (e.g. SendView) already handled the drop, do not double-add.
+    if (e.defaultPrevented) return;
     if (!e.dataTransfer?.files?.length) return;
     e.preventDefault();
     const dropped = getDroppedFilePaths(e.dataTransfer.files);

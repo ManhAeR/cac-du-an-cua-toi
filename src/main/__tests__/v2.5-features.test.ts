@@ -213,6 +213,29 @@ describe('mLANDrop v2.5 backend features', () => {
     expect(storeB.listTrustedPeers()).toHaveLength(1);
     expect(storeB.listSnippets()[0].title).toBe('STK Công ty');
 
+    // Conflicting trusted peer key must NOT overwrite existing pinned key
+    const conflictImport = storeB.importConfig({
+      format: 'mlandrop-config-v1',
+      exported_at: Date.now(),
+      app_version: '2.5.0',
+      settings: {
+        themeMode: 'invalid_theme' as never,
+      },
+      trusted_peers: [
+        {
+          device_id: 'peer-1',
+          ed25519_pubkey: 'ff'.repeat(32),
+          tls_cert_fingerprint: 'cc'.repeat(32),
+          display_name: 'Spoofed',
+          trusted_at: Date.now(),
+        },
+      ],
+      snippets: [],
+    });
+    expect(conflictImport.trustedImported).toBe(0);
+    expect(storeB.listTrustedPeers()[0].ed25519_pubkey).toBe('aa'.repeat(32));
+    expect(storeB.getSettings().themeMode).toBe('dark');
+
     expect(storeA.deleteSnippet(sn.id)).toBe(true);
     expect(storeA.listSnippets()).toHaveLength(0);
   });

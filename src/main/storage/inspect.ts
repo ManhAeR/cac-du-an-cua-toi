@@ -7,7 +7,9 @@ import type {
 } from '../../shared/protocol';
 import { toWindowsExtendedPath } from './files';
 
-const MAX_THUMBNAIL_BYTES = 1_500_000; // 1.5 MB cap for inline image preview
+const MAX_THUMBNAIL_BYTES = 1_500_000; // 1.5 MB cap per image preview
+const MAX_THUMBNAIL_COUNT = 12;
+const MAX_THUMBNAIL_TOTAL_BYTES = 6_000_000; // 6 MB aggregate IPC budget
 const MAX_WALK_FILES = 20_000;
 
 const IMAGE_MIME: Record<string, string> = {
@@ -42,9 +44,14 @@ async function measureDirectory(
 ): Promise<{ fileCount: number; totalSize: number }> {
   let fileCount = 0;
   let totalSize = 0;
-  const entries = await fs.promises.readdir(toWindowsExtendedPath(dirPath), {
-    withFileTypes: true,
-  });
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(toWindowsExtendedPath(dirPath), {
+      withFileTypes: true,
+    });
+  } catch {
+    return { fileCount: 0, totalSize: 0 };
+  }
   for (const entry of entries) {
     if (budget.remaining <= 0) break;
     if (entry.isSymbolicLink()) continue;
@@ -76,13 +83,18 @@ export async function inspectPaths(inputPaths: string[]): Promise<InspectPathsRe
   let totalFiles = 0;
   let totalSize = 0;
   const budget = { remaining: MAX_WALK_FILES };
+  let thumbCount = 0;
+  let thumbTotalBytes = 0;
 
   for (const rawPath of inputPaths) {
     const absPath = path.resolve(rawPath);
     const extPath = toWindowsExtendedPath(absPath);
     let stat: fs.Stats;
     try {
-      stat = await fs.promises.stat(extPath);
+      stat = await fs.promises.lstat(extPath);
+      if (stat.isSymbolicLink()) {
+        continue;
+      }
     } catch {
       continue;
     }
@@ -105,10 +117,18 @@ export async function inspectPaths(inputPaths: string[]): Promise<InspectPathsRe
       const ext = path.extname(name).toLowerCase();
       const category = classifyFileCategory(ext, false);
       let thumbnailDataUrl: string | undefined;
-      if (ext in IMAGE_MIME && stat.size > 0 && stat.size <= MAX_THUMBNAIL_BYTES) {
+      if (
+        ext in IMAGE_MIME &&
+        stat.size > 0 &&
+        stat.size <= MAX_THUMBNAIL_BYTES &&
+        thumbCount < MAX_THUMBNAIL_COUNT &&
+        thumbTotalBytes + stat.size <= MAX_THUMBNAIL_TOTAL_BYTES
+      ) {
         try {
           const buf = await fs.promises.readFile(extPath);
           thumbnailDataUrl = `data:${IMAGE_MIME[ext]};base64,${buf.toString('base64')}`;
+          thumbCount += 1;
+          thumbTotalBytes += stat.size;
         } catch {
           // Ignore thumbnail read failures.
         }

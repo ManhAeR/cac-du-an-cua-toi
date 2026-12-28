@@ -109,9 +109,16 @@ export function ChatView() {
     if (hasImage) {
       e.preventDefault();
       void (async () => {
-        const staged = await stageClipboardImage();
-        if (staged) {
-          await sendPaths([activePeer.deviceId], [staged.filePath]);
+        try {
+          const staged = await stageClipboardImage();
+          if (staged) {
+            await sendPaths([activePeer.deviceId], [staged.filePath]);
+          }
+        } catch (err) {
+          showToast(
+            'error',
+            `Không gửi được ảnh chụp: ${err instanceof Error ? err.message : String(err)}`,
+          );
         }
       })();
     }

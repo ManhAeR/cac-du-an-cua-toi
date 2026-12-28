@@ -10,8 +10,15 @@ export function MiniDropView() {
   const [statusText, setStatusText] = useState('Thả tệp hoặc thư mục vào đây để gửi ngay');
 
   useEffect(() => {
-    const theme = settings?.themeMode === 'light' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
+    const mode = settings?.themeMode ?? 'system';
+    const resolved =
+      mode === 'system'
+        ? typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light'
+        : mode;
+    document.documentElement.setAttribute('data-theme', resolved);
     if (settings?.accentTheme) {
       document.documentElement.setAttribute('data-accent', settings.accentTheme);
     }

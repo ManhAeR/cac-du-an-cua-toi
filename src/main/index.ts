@@ -180,6 +180,10 @@ function createMainWindow(): BrowserWindow {
     if (mainWindow === win) {
       mainWindow = null;
     }
+    if (miniDropWindow && !miniDropWindow.isDestroyed()) {
+      miniDropWindow.close();
+      miniDropWindow = null;
+    }
   });
 
   attachNavigationGuard(win);

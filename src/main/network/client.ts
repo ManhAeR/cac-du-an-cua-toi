@@ -435,13 +435,16 @@ export class TransferClient extends EventEmitter {
           : `mLANDrop-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`;
       const zipPath = path.join(tempDir, `${baseName}.zip`);
       try {
-        await createZipArchive(
+        const zipResult = await createZipArchive(
           items.map((item) => ({
             absPath: item.absPath,
             archivePath: item.relativePath,
           })),
           zipPath,
         );
+        if (zipResult.entryCount === 0) {
+          throw new Error('Không có tệp hợp lệ nào để đóng gói .zip.');
+        }
         const zipItems = await collectTransferItems([zipPath]);
         this.tempDirs.set(tempDir, { refs: peers.length });
         return this.launchFileTransfers(peers, zipItems, pins, tempDir);
@@ -672,10 +675,18 @@ export class TransferClient extends EventEmitter {
       active.abortController.abort();
     }
     this.activeTransfers.clear();
-    for (const dir of new Set(this.interruptedTempDirs.values())) {
-      void fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+    const dirsToRemove = new Set<string>([
+      ...this.interruptedTempDirs.values(),
+      ...this.tempDirs.keys(),
+    ]);
+    for (const transferId of this.interruptedTempDirs.keys()) {
+      this.store.deleteInterruptedSession(transferId);
     }
     this.interruptedTempDirs.clear();
+    this.tempDirs.clear();
+    for (const dir of dirsToRemove) {
+      void fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
     for (const agent of this.agents.values()) {
       agent.destroy();
     }

@@ -40,6 +40,7 @@ import {
   InsufficientDiskSpaceError,
   PathSanitizationError,
   checkDiskSpace,
+  cleanupEmptyTransferDir,
   deleteTransferParts,
   readResumeChunkIndex,
   sanitizeRelativePath,
@@ -569,7 +570,18 @@ export class TransferServer extends EventEmitter {
       pending.resolve(REJECT_DECISION);
     }
 
+    const activeSessions = Array.from(this.sessions.values());
     this.sessions.clear();
+    for (const session of activeSessions) {
+      session.cancelled = true;
+    }
+    const writePromises = activeSessions.flatMap((session) =>
+      Array.from(session.activeWrites),
+    );
+    if (writePromises.length > 0) {
+      await Promise.allSettled(writePromises);
+    }
+
     this.activeNonces.clear();
 
     const server = this.server;
@@ -987,25 +999,31 @@ export class TransferServer extends EventEmitter {
     return session;
   }
 
-  private computeResumeChunks(session: ActiveTransferSession): {
+  private async prepareResumeState(session: ActiveTransferSession): Promise<{
     resumeChunks: Record<string, number>;
     bytesCommitted: number;
-  } {
+    allNonZeroFinalized: boolean;
+  }> {
     const resumeChunks: Record<string, number> = {};
     let bytesCommitted = 0;
 
     for (const fileId of session.fileOrder) {
+      if (session.cancelled) {
+        break;
+      }
       const fileState = session.files.get(fileId)!;
-      if (fileState.spec.size === 0 || fileState.finalized) {
-        resumeChunks[fileId] = fileState.finalized
-          ? Math.ceil(fileState.spec.size / session.chunkSize)
-          : 0;
-        if (fileState.finalized) {
-          bytesCommitted += fileState.spec.size;
-        }
+      if (fileState.finalized) {
+        resumeChunks[fileId] =
+          fileState.spec.size === 0 ? 0 : Math.ceil(fileState.spec.size / session.chunkSize);
+        bytesCommitted += fileState.spec.size;
+        continue;
+      }
+      if (fileState.spec.size === 0) {
+        resumeChunks[fileId] = 0;
         continue;
       }
 
+      const totalChunks = Math.ceil(fileState.spec.size / session.chunkSize);
       const nextIndex = readResumeChunkIndex(
         session.downloadDir,
         session.transferId,
@@ -1014,11 +1032,52 @@ export class TransferServer extends EventEmitter {
         fileState.spec.mtime,
         session.chunkSize,
       );
+
+      if (!fileState.writing && nextIndex === totalChunks) {
+        fileState.writing = true;
+        const task = (async (): Promise<void> => {
+          const writer =
+            fileState.writer ??
+            ChunkPartWriter.openOrCreate(
+              session.downloadDir,
+              session.transferId,
+              fileState.spec.file_id,
+              fileState.sanitizedPath,
+              fileState.spec.size,
+              fileState.spec.mtime,
+              session.chunkSize,
+            );
+          const savedPath = await writer.finalize();
+          fileState.writer = undefined;
+          fileState.finalized = true;
+          fileState.savedPath = savedPath;
+        })();
+        const settledTask = task.then(
+          () => undefined,
+          () => undefined,
+        );
+        session.activeWrites.add(settledTask);
+        try {
+          await task;
+        } finally {
+          fileState.writing = false;
+          session.activeWrites.delete(settledTask);
+        }
+        resumeChunks[fileId] = totalChunks;
+        bytesCommitted += fileState.spec.size;
+        continue;
+      }
+
       resumeChunks[fileId] = nextIndex;
       bytesCommitted += Math.min(nextIndex * session.chunkSize, fileState.spec.size);
     }
 
-    return { resumeChunks, bytesCommitted };
+    const allNonZeroFinalized = session.fileOrder.every((id) => {
+      const state = session.files.get(id)!;
+      return state.spec.size === 0 || state.finalized;
+    });
+
+    return { resumeChunks, bytesCommitted, allNonZeroFinalized };
   }
 
   private async handlePrepare(
@@ -1068,8 +1127,20 @@ export class TransferServer extends EventEmitter {
         throw new HttpError(409, 'manifest_mismatch');
       }
 
-      const { resumeChunks, bytesCommitted } = this.computeResumeChunks(existingSession);
+      const { resumeChunks, bytesCommitted, allNonZeroFinalized } =
+        await this.prepareResumeState(existingSession);
       existingSession.bytesTransferred = bytesCommitted;
+      if (existingSession.cancelled) {
+        throw new HttpError(409, 'transfer_cancelled');
+      }
+      if (allNonZeroFinalized && !existingSession.completing) {
+        existingSession.completing = true;
+        await this.finalizeRemainingZeroByteFiles(existingSession);
+        await this.completeTransfer(existingSession, true);
+        if (existingSession.cancelled) {
+          throw new HttpError(409, 'transfer_cancelled');
+        }
+      }
       const response: PrepareResponse = {
         status: 'accepted',
         session_token: existingSession.sessionToken,
@@ -1135,13 +1206,20 @@ export class TransferServer extends EventEmitter {
       fileOrder,
     };
 
-    const { resumeChunks, bytesCommitted } = this.computeResumeChunks(session);
+    const { resumeChunks, bytesCommitted, allNonZeroFinalized } =
+      await this.prepareResumeState(session);
     session.bytesTransferred = bytesCommitted;
+    if (session.cancelled) {
+      throw new HttpError(409, 'transfer_cancelled');
+    }
 
-    const hasNonZeroFiles = entries.some((entry) => entry.spec.size > 0);
-    if (!hasNonZeroFiles) {
+    if (allNonZeroFinalized) {
+      session.completing = true;
       await this.finalizeRemainingZeroByteFiles(session);
-      this.completeTransfer(session, false);
+      await this.completeTransfer(session, false);
+      if (session.cancelled) {
+        throw new HttpError(409, 'transfer_cancelled');
+      }
     } else {
       if (this.getActiveSession(session.transferId)) {
         throw new HttpError(409, 'transfer_id_conflict');
@@ -1180,7 +1258,10 @@ export class TransferServer extends EventEmitter {
     }
   }
 
-  private completeTransfer(session: ActiveTransferSession, removeActive = true): void {
+  private async completeTransfer(
+    session: ActiveTransferSession,
+    removeActive = true,
+  ): Promise<void> {
     if (session.cancelled) {
       return;
     }
@@ -1189,6 +1270,14 @@ export class TransferServer extends EventEmitter {
         return;
       }
       this.sessions.delete(session.transferId);
+    }
+
+    await cleanupEmptyTransferDir(session.downloadDir, session.transferId).catch(
+      () => undefined,
+    );
+
+    if (session.cancelled) {
+      return;
     }
 
     const savedPaths: string[] = [];
@@ -1385,7 +1474,10 @@ export class TransferServer extends EventEmitter {
         throw new HttpError(409, 'transfer_cancelled');
       }
 
-      this.completeTransfer(session);
+      await this.completeTransfer(session);
+      if (session.cancelled) {
+        throw new HttpError(409, 'transfer_cancelled');
+      }
       writeResult = {
         fileFinalized: true,
         transferCompleted: true,

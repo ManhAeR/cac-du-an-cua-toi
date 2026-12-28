@@ -10,7 +10,7 @@ import {
   type PeerRecord,
 } from '../../shared/protocol';
 import { derivePinSecret } from '../security/auth';
-import type { DeviceIdentity } from '../security/identity';
+import { resolveRuntimePaths, type DeviceIdentity } from '../security/identity';
 import { AppStore } from '../storage/db';
 import { AppController } from '../ipc';
 import { buildFirewallFixCommand, diagnoseFirewall } from '../network/firewall';
@@ -167,6 +167,78 @@ describe('firewall diagnostics', () => {
     expect(status.message).toBeTruthy();
     expect(status.fix_command).toContain('profile=private,domain');
     expect(runner).not.toHaveBeenCalled();
+  });
+
+  it('diagnoseFirewall returns ok=false for outbound-only and Public-only rules', async () => {
+    const outboundRunner = vi.fn(async () => ({
+      code: 0,
+      stdout: [
+        'Rule Name: LanDrop',
+        'Enabled: Yes',
+        'Direction: Out',
+        'Profiles: Private,Domain',
+        'Action: Allow',
+      ].join('\n'),
+    }));
+    const outboundStatus = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', outboundRunner);
+    expect(outboundStatus.ok).toBe(false);
+    expect(outboundStatus.fix_command).toContain('profile=private,domain');
+
+    const publicOnlyRunner = vi.fn(async () => ({
+      code: 0,
+      stdout: [
+        'Rule Name: LanDrop',
+        'Enabled: Yes',
+        'Direction: In',
+        'Profiles: Public',
+        'Action: Allow',
+      ].join('\n'),
+    }));
+    const publicOnlyStatus = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', publicOnlyRunner);
+    expect(publicOnlyStatus.ok).toBe(false);
+    expect(publicOnlyStatus.fix_command).toContain('profile=private,domain');
+  });
+
+  it('diagnoseFirewall returns ok=true if at least one rule block is enabled inbound allow on Private/Domain', async () => {
+    const multiRuleRunner = vi.fn(async () => ({
+      code: 0,
+      stdout: [
+        'Rule Name: LanDrop',
+        'Enabled: No',
+        'Direction: In',
+        'Profiles: Public',
+        'Action: Block',
+        '',
+        'Rule Name: LanDrop',
+        'Enabled: Yes',
+        'Direction: In',
+        'Profiles: Private',
+        'Action: Allow',
+      ].join('\n'),
+    }));
+
+    const status = await diagnoseFirewall(53317, 'C:\\LanDrop.exe', multiRuleRunner);
+    expect(status).toEqual({ ok: true, bound_port: 53317 });
+  });
+
+  it('resolveRuntimePaths prefers PORTABLE_EXECUTABLE_DIR and PORTABLE_EXECUTABLE_FILE', () => {
+    const tempExe = 'C:\\Users\\Alice\\AppData\\Local\\Temp\\1234\\LanDrop.exe';
+    expect(resolveRuntimePaths(tempExe, {})).toEqual({
+      exeDir: path.dirname(tempExe),
+      exePath: tempExe,
+    });
+
+    const portableDir = 'D:\\USB\\LanDrop';
+    const portableExe = 'D:\\USB\\LanDrop\\LanDrop-portable.exe';
+    expect(
+      resolveRuntimePaths(tempExe, {
+        PORTABLE_EXECUTABLE_DIR: portableDir,
+        PORTABLE_EXECUTABLE_FILE: portableExe,
+      }),
+    ).toEqual({
+      exeDir: portableDir,
+      exePath: portableExe,
+    });
   });
 });
 

@@ -52,10 +52,24 @@ function isRuleAllowedAndEnabled(code: number, stdout: string): boolean {
   if (trimmed.length === 0 || /no rules match/i.test(trimmed)) {
     return false;
   }
-  if (/\bEnabled:\s*No\b/i.test(trimmed) || /\bAction:\s*Block\b/i.test(trimmed)) {
-    return false;
+
+  const blocks = trimmed.split(/(?=^Rule Name:\s*)/im);
+  for (const block of blocks) {
+    if (!/^Rule Name:\s*/im.test(block.trimStart())) {
+      continue;
+    }
+    const isEnabled = /^Enabled:\s*Yes\s*$/im.test(block);
+    const isAllow = /^Action:\s*Allow\s*$/im.test(block);
+    const isInbound = /^Direction:\s*In\s*$/im.test(block);
+    const profilesMatch = /^Profiles:\s*(.+)$/im.exec(block);
+    const hasPrivateOrDomain =
+      profilesMatch !== null && /\b(private|domain)\b/i.test(profilesMatch[1]);
+
+    if (isEnabled && isAllow && isInbound && hasPrivateOrDomain) {
+      return true;
+    }
   }
-  return true;
+  return false;
 }
 
 /**

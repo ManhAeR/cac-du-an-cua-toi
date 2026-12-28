@@ -1381,4 +1381,87 @@ describe('TransferServer', () => {
     expect(fs.readFileSync(path.join(downloadDir, 'sender.bin')).equals(senderData)).toBe(true);
     expect(fs.existsSync(path.join(downloadDir, 'attacker.bin'))).toBe(false);
   });
+
+  it('finalizes stranded already-complete .part files cleanly on resume prepare', async () => {
+    const chunkSize = 512;
+    const data = crypto.randomBytes(700);
+    const chunk0 = data.subarray(0, chunkSize);
+    const chunk1 = data.subarray(chunkSize);
+    const mtime = 1_700_000_000_000;
+    const transferId = 'tx-stranded-complete';
+
+    // Simulate process crash right after the final chunk was written to .part/.part.meta
+    // and before finalize() ran.
+    const writer = ChunkPartWriter.openOrCreate(
+      downloadDir,
+      transferId,
+      'f-stranded',
+      'recovered/report.bin',
+      data.length,
+      mtime,
+      chunkSize,
+    );
+    await writer.writeChunk(0, chunk0, sha256Hex(chunk0));
+    await writer.writeChunk(1, chunk1, sha256Hex(chunk1));
+
+    server.on('incoming_request', (prompt: IncomingPrompt) => {
+      server.respondPrompt(prompt.transfer_id, {
+        accepted: true,
+        trust_sender: false,
+        copy_text: false,
+      });
+    });
+
+    const completedPromise = waitForEvent<{
+      transferId: string;
+      kind: string;
+      savedPaths?: string[];
+    }>(server, 'transfer_completed');
+
+    const prepBody: PrepareRequest = {
+      transfer_id: transferId,
+      sender: toDeviceInfo(senderIdentity, 'Sender PC'),
+      total_size: data.length,
+      chunk_size: chunkSize,
+      files: [
+        {
+          file_id: 'f-stranded',
+          relative_path: 'recovered/report.bin',
+          size: data.length,
+          mtime,
+        },
+      ],
+    };
+
+    const challenge = await fetchChallenge(port);
+    const prepRes = await httpsRequest({
+      port,
+      method: 'POST',
+      path: '/v1/transfers/prepare',
+      headers: {
+        'content-type': 'application/json',
+        ...buildAuthHeaders({
+          sender: senderIdentity,
+          nonce: challenge.nonce,
+          receiverTlsFp: challenge.receiver_tls_fp,
+          transferId,
+          methodPath: 'POST /v1/transfers/prepare',
+        }),
+      },
+      body: JSON.stringify(prepBody),
+    });
+
+    expect(prepRes.statusCode).toBe(200);
+    const prep = parseJson<PrepareResponse>(prepRes);
+    expect(prep.status).toBe('accepted');
+    expect(prep.resume_chunks).toEqual({ 'f-stranded': 2 });
+
+    const completed = await completedPromise;
+    const expectedDest = path.join(downloadDir, 'recovered', 'report.bin');
+    expect(completed.transferId).toBe(transferId);
+    expect(completed.savedPaths).toEqual([expectedDest]);
+    expect(fs.readFileSync(expectedDest).equals(data)).toBe(true);
+    expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
+    expect(store.listHistory()[0].transfer_id).toBe(transferId);
+  });
 });

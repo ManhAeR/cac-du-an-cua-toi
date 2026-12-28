@@ -27,6 +27,18 @@ interface PersistedIdentity {
   tlsCertFingerprint: string;
 }
 
+export function resolveRuntimePaths(
+  appExePath: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { exeDir: string; exePath: string } {
+  const portableDir = env.PORTABLE_EXECUTABLE_DIR?.trim() || undefined;
+  const portableExe = env.PORTABLE_EXECUTABLE_FILE?.trim() || undefined;
+  return {
+    exeDir: portableDir || path.dirname(appExePath),
+    exePath: portableExe || appExePath,
+  };
+}
+
 export function resolveDataDir(exeDir: string, appDataDir: string): string {
   if (fs.existsSync(path.join(exeDir, PORTABLE_FLAG_FILENAME))) {
     return path.join(exeDir, 'data');

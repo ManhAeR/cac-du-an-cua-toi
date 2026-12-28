@@ -351,8 +351,6 @@ export function readResumeChunkIndex(
 
 /** Stages incoming sequential chunks under `.landrop-tmp/<transferId>/` with resume and atomic finalize. */
 export class ChunkPartWriter {
-  private readonly tmpRoot: string;
-  private readonly transferDir: string;
   private readonly partPath: string;
   private readonly metaPath: string;
   private readonly destPath: string;
@@ -364,8 +362,6 @@ export class ChunkPartWriter {
   private _nextChunkIndex: number;
 
   private constructor(params: {
-    tmpRoot: string;
-    transferDir: string;
     partPath: string;
     metaPath: string;
     destPath: string;
@@ -376,8 +372,6 @@ export class ChunkPartWriter {
     chunkSize: number;
     nextChunkIndex: number;
   }) {
-    this.tmpRoot = params.tmpRoot;
-    this.transferDir = params.transferDir;
     this.partPath = params.partPath;
     this.metaPath = params.metaPath;
     this.destPath = params.destPath;
@@ -401,7 +395,7 @@ export class ChunkPartWriter {
     validateFileSpec(totalSize, sourceMtime, chunkSize);
     const normalizedRelPath = sanitizeRelativePath(safeRelPath);
     const destPath = resolveInsideDownloadDir(downloadDir, normalizedRelPath);
-    const { safeFileId, tmpRoot, transferDir, partPath, metaPath } = getStagePaths(
+    const { safeFileId, transferDir, partPath, metaPath } = getStagePaths(
       downloadDir,
       transferId,
       fileId,
@@ -439,8 +433,6 @@ export class ChunkPartWriter {
     }
 
     return new ChunkPartWriter({
-      tmpRoot,
-      transferDir,
       partPath,
       metaPath,
       destPath,
@@ -524,8 +516,6 @@ export class ChunkPartWriter {
     await fs.promises.mkdir(toWindowsExtendedPath(path.dirname(this.destPath)), { recursive: true });
     const finalDest = await this.claimDestination(partExtPath);
     await fs.promises.rm(toWindowsExtendedPath(this.metaPath), { force: true });
-    await removeDirIfEmpty(this.transferDir);
-    await removeDirIfEmpty(this.tmpRoot);
     return finalDest;
   }
 
@@ -581,6 +571,15 @@ export class ChunkPartWriter {
       }
     }
   }
+}
+
+/** Removes an empty `.landrop-tmp/<transferId>` directory (and `.landrop-tmp` if empty). */
+export async function cleanupEmptyTransferDir(downloadDir: string, transferId: string): Promise<void> {
+  const safeTransferId = validateSafeId(transferId, 'transferId');
+  const tmpRoot = path.join(path.resolve(downloadDir), TMP_DIR_NAME);
+  const transferDir = path.join(tmpRoot, safeTransferId);
+  await removeDirIfEmpty(transferDir);
+  await removeDirIfEmpty(tmpRoot);
 }
 
 /** Deletes all staged `.part` and `.part.meta` files for a transfer. */

@@ -478,18 +478,23 @@ describe('LanDrop E2E loopback & Windows packaging', () => {
     const nshContent = fs.readFileSync(nshPath, 'utf8');
     expect(nshContent).toContain('customInstall');
     expect(nshContent).toContain('customUnInstall');
-    expect(nshContent).toContain(
-      'netsh advfirewall firewall add rule name="LanDrop" dir=in action=allow program="$INSTDIR\\LanDrop.exe" enable=yes profile=private,domain',
+    const deleteRuleCmd =
+      'netsh advfirewall firewall delete rule name="LanDrop" program="$INSTDIR\\LanDrop.exe"';
+    const addRuleCmd =
+      'netsh advfirewall firewall add rule name="LanDrop" dir=in action=allow program="$INSTDIR\\LanDrop.exe" enable=yes profile=private,domain';
+    const installSection = nshContent.split('!macro customUnInstall')[0];
+    expect(installSection.indexOf(deleteRuleCmd)).toBeGreaterThan(-1);
+    expect(installSection.indexOf(addRuleCmd)).toBeGreaterThan(
+      installSection.indexOf(deleteRuleCmd),
     );
-    expect(nshContent).toContain(
-      'netsh advfirewall firewall delete rule name="LanDrop" program="$INSTDIR\\LanDrop.exe"',
-    );
+    expect(nshContent).toContain(deleteRuleCmd);
     expect(nshContent.toLowerCase()).not.toContain('public');
 
     const builderConfig = fs.readFileSync(builderConfigPath, 'utf8');
     expect(builderConfig).toContain('appId: dev.landrop.app');
     expect(builderConfig).toContain('productName: LanDrop');
     expect(builderConfig).toContain('requestedExecutionLevel: asInvoker');
+    expect(builderConfig).toContain('perMachine: true');
     expect(builderConfig).toContain('dist/**');
     expect(builderConfig).toContain('dist-main/**');
     expect(builderConfig).toContain('package.json');

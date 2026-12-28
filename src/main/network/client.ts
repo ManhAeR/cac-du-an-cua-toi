@@ -32,6 +32,7 @@ import {
 import type { DeviceIdentity } from '../security/identity';
 import { extractPeerCertFingerprint } from '../security/tls';
 import type { AppStore } from '../storage/db';
+import { toWindowsExtendedPath } from '../storage/files';
 
 const SESSION_TOKEN_HEADER = 'x-landrop-session-token';
 const CHUNK_SHA256_HEADER = 'x-chunk-sha256';
@@ -222,7 +223,9 @@ async function walkDirectory(
   results: LocalFileItem[],
   nextId: () => string,
 ): Promise<void> {
-  const entries = await fs.promises.readdir(currentDir, { withFileTypes: true });
+  const entries = await fs.promises.readdir(toWindowsExtendedPath(currentDir), {
+    withFileTypes: true,
+  });
   entries.sort((a, b) => a.name.localeCompare(b.name));
 
   for (const entry of entries) {
@@ -234,7 +237,7 @@ async function walkDirectory(
     if (entry.isDirectory()) {
       await walkDirectory(fullPath, relPath, results, nextId);
     } else if (entry.isFile()) {
-      const stat = await fs.promises.stat(fullPath);
+      const stat = await fs.promises.stat(toWindowsExtendedPath(fullPath));
       results.push({
         fileId: nextId(),
         absPath: fullPath,
@@ -260,7 +263,7 @@ export async function collectTransferItems(inputPaths: string[]): Promise<LocalF
 
   for (const rawPath of inputPaths) {
     const resolved = path.resolve(rawPath);
-    const stat = await fs.promises.stat(resolved);
+    const stat = await fs.promises.stat(toWindowsExtendedPath(resolved));
     if (stat.isFile()) {
       results.push({
         fileId: nextId(),
@@ -437,7 +440,7 @@ export class TransferClient extends EventEmitter {
       if (!absPath) {
         throw new Error(`Missing local path for file ${fileSpec.file_id}`);
       }
-      const stat = await fs.promises.stat(absPath);
+      const stat = await fs.promises.stat(toWindowsExtendedPath(absPath));
       const currentMtime = Math.floor(stat.mtimeMs);
       if (stat.size !== fileSpec.size || currentMtime !== fileSpec.mtime) {
         modified = true;
@@ -551,6 +554,10 @@ export class TransferClient extends EventEmitter {
       active.abortController.abort();
     }
     this.activeTransfers.clear();
+    for (const dir of new Set(this.interruptedTempDirs.values())) {
+      void fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
+    this.interruptedTempDirs.clear();
     for (const agent of this.agents.values()) {
       agent.destroy();
     }
@@ -1270,7 +1277,7 @@ export class TransferClient extends EventEmitter {
     const signal = active.abortController.signal;
     const fileName = path.posix.basename(item.relativePath);
     const buffer = Buffer.allocUnsafe(Math.min(chunkSize, item.size));
-    const handle = await fs.promises.open(item.absPath, 'r');
+    const handle = await fs.promises.open(toWindowsExtendedPath(item.absPath), 'r');
     let bytesSent = initialBytesSent;
 
     try {
@@ -1353,7 +1360,7 @@ export class TransferClient extends EventEmitter {
         if (res.statusCode === 409 && errorCode === 'transfer_cancelled') {
           throw new RejectedError(errorCode, 'failed');
         }
-        if (res.statusCode === 422 || res.statusCode >= 500) {
+        if (res.statusCode === 422 || (res.statusCode >= 500 && res.statusCode !== 507)) {
           throw new TransientNetworkError(errorCode);
         }
         throw new RejectedError(errorCode, 'failed');

@@ -1,12 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { BrowserWindow, app, clipboard, ipcMain, shell } from 'electron';
 import { PROTOCOL_VERSION, type IncomingPrompt } from '../shared/protocol';
 import {
   IPC_EVENTS,
   type TransferCompletedEventPayload,
 } from '../shared/ipc-api';
-import { loadOrCreateIdentity, resolveDataDir } from './security/identity';
+import {
+  loadOrCreateIdentity,
+  resolveDataDir,
+  resolveRuntimePaths,
+} from './security/identity';
 import { AppStore } from './storage/db';
 import { cleanupExpiredParts } from './storage/files';
 import { DiscoveryService } from './network/discovery';
@@ -24,6 +29,7 @@ let client: TransferClient | null = null;
 let store: AppStore | null = null;
 let isQuitting = false;
 let cleanupDone = false;
+let shutdownPromise: Promise<void> | null = null;
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -79,6 +85,38 @@ function createMainWindow(): BrowserWindow {
   });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  const allowedOrigin = (() => {
+    if (!devServerUrl) {
+      return null;
+    }
+    try {
+      return new URL(devServerUrl).origin;
+    } catch {
+      return null;
+    }
+  })();
+  const expectedIndexUrl = pathToFileURL(path.join(__dirname, '../../dist/index.html'));
+
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      if (allowedOrigin) {
+        if (parsed.origin === allowedOrigin) {
+          return;
+        }
+      } else if (
+        parsed.protocol === 'file:' &&
+        parsed.pathname.toLowerCase() === expectedIndexUrl.pathname.toLowerCase()
+      ) {
+        return;
+      }
+    } catch {
+      // Malformed URL: prevent navigation below.
+    }
+    event.preventDefault();
+  });
+
   if (devServerUrl) {
     void win.loadURL(devServerUrl);
   } else {
@@ -88,26 +126,32 @@ function createMainWindow(): BrowserWindow {
   return win;
 }
 
-async function shutdownServices(): Promise<void> {
-  trayManager?.dispose();
-  trayManager = null;
+function shutdownServices(): Promise<void> {
+  if (shutdownPromise) {
+    return shutdownPromise;
+  }
+  shutdownPromise = (async () => {
+    trayManager?.dispose();
+    trayManager = null;
 
-  controller?.dispose();
-  controller = null;
+    controller?.dispose();
+    controller = null;
 
-  client?.destroy();
-  client = null;
+    client?.destroy();
+    client = null;
 
-  await discovery?.shutdown().catch(() => undefined);
-  discovery = null;
+    await discovery?.shutdown().catch(() => undefined);
+    discovery = null;
 
-  await server?.stop().catch(() => undefined);
-  server = null;
+    await server?.stop().catch(() => undefined);
+    server = null;
+  })();
+  return shutdownPromise;
 }
 
 async function bootstrap(): Promise<void> {
-  const exePath = app.getPath('exe');
-  const dataDir = resolveDataDir(path.dirname(exePath), app.getPath('appData'));
+  const { exeDir, exePath } = resolveRuntimePaths(app.getPath('exe'), process.env);
+  const dataDir = resolveDataDir(exeDir, app.getPath('appData'));
 
   const identity = await loadOrCreateIdentity(dataDir);
   store = new AppStore(dataDir);
@@ -239,5 +283,7 @@ if (!gotSingleInstanceLock) {
     }
   });
 
-  void app.whenReady().then(() => bootstrap());
+  void app.whenReady().then(() => bootstrap()).catch((err) => {
+    console.error('[LanDrop] Bootstrap failed:', err);
+  });
 }

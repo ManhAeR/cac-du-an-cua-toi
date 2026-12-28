@@ -17,6 +17,7 @@ win:
       arch:
         - x64
 nsis:
+  perMachine: true
   oneClick: false
   allowToChangeInstallationDirectory: true
   include: build/installer.nsh

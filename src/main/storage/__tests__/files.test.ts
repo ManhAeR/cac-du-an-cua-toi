@@ -10,6 +10,7 @@ import {
   InsufficientDiskSpaceError,
   PathSanitizationError,
   checkDiskSpace,
+  cleanupEmptyTransferDir,
   cleanupExpiredParts,
   deleteTransferParts,
   readResumeChunkIndex,
@@ -245,7 +246,11 @@ describe('ChunkPartWriter and resume lifecycle', () => {
     expect(fs.readFileSync(finalPath).equals(full)).toBe(true);
 
     const transferTmpDir = path.join(downloadDir, '.landrop-tmp', 'tx-resume');
+    expect(fs.existsSync(path.join(transferTmpDir, 'file-1.part'))).toBe(false);
+    expect(fs.existsSync(path.join(transferTmpDir, 'file-1.part.meta'))).toBe(false);
+    await cleanupEmptyTransferDir(downloadDir, 'tx-resume');
     expect(fs.existsSync(transferTmpDir)).toBe(false);
+    expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
   });
 
   it('resets resume index to 0 when source mtime mismatches', async () => {
@@ -316,9 +321,11 @@ describe('ChunkPartWriter and resume lifecycle', () => {
     const finalPath = await writer.finalize();
     expect(finalPath).toBe(path.join(downloadDir, 'empty.txt'));
     expect(fs.statSync(finalPath).size).toBe(0);
-    expect(
-      fs.existsSync(path.join(downloadDir, '.landrop-tmp', 'tx-empty')),
-    ).toBe(false);
+    const transferTmpDir = path.join(downloadDir, '.landrop-tmp', 'tx-empty');
+    expect(fs.existsSync(path.join(transferTmpDir, 'file-0.part'))).toBe(false);
+    expect(fs.existsSync(path.join(transferTmpDir, 'file-0.part.meta'))).toBe(false);
+    await cleanupEmptyTransferDir(downloadDir, 'tx-empty');
+    expect(fs.existsSync(transferTmpDir)).toBe(false);
   });
 
   it('deletes staged parts with deleteTransferParts', async () => {
@@ -420,6 +427,9 @@ describe('ChunkPartWriter and resume lifecycle', () => {
 
     const actualContents = finalPaths.map((p) => fs.readFileSync(p, 'utf8')).sort();
     expect(actualContents).toEqual(payloads.map((b) => b.toString('utf8')).sort());
+    for (let idx = 0; idx < count; idx += 1) {
+      await cleanupEmptyTransferDir(downloadDir, `tx-concurrent-${idx}`);
+    }
     expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
   });
 
@@ -477,6 +487,7 @@ describe('ChunkPartWriter and resume lifecycle', () => {
       expect(finalPath).toBe(path.join(downloadDir, 'fallback (1).txt'));
       expect(fs.readFileSync(existing, 'utf8')).toBe('keep me');
       expect(fs.readFileSync(finalPath).equals(incoming)).toBe(true);
+      await cleanupEmptyTransferDir(downloadDir, 'tx-fallback');
       expect(fs.existsSync(path.join(downloadDir, '.landrop-tmp'))).toBe(false);
     } finally {
       linkSpy.mockRestore();
@@ -510,6 +521,7 @@ describe('ChunkPartWriter and resume lifecycle', () => {
       const finalPath = await writer.finalize();
       expect(finalPath).toBe(path.join(absLongDir, 'staged.txt'));
       expect(fs.readFileSync(toWindowsExtendedPath(finalPath)).equals(payload)).toBe(true);
+      await cleanupEmptyTransferDir(relLongDir, 'tx-rel-long');
 
       const delWriter = ChunkPartWriter.openOrCreate(
         relLongDir,

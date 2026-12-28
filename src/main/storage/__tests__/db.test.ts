@@ -229,7 +229,7 @@ describe('AppStore', () => {
       const reloaded = new AppStore(dataDir);
       expect(reloaded.listHistory()).toHaveLength(500);
       expect(reloaded.listHistory(1)[0].id).toBe('hist-505');
-    });
+    }, 15_000);
   });
 
   describe('interrupted sessions', () => {

@@ -147,7 +147,7 @@ function waitForEvent<T>(
   timeoutMs = 15_000,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const emitterAny = emitter as {
+    const emitterAny = emitter as unknown as {
       on: (ev: string, fn: (arg: T) => void) => unknown;
       off: (ev: string, fn: (arg: T) => void) => unknown;
     };

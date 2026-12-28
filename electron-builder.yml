@@ -1,0 +1,24 @@
+appId: dev.landrop.app
+productName: LanDrop
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-main/**
+  - package.json
+win:
+  requestedExecutionLevel: asInvoker
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  include: build/installer.nsh
+portable:
+  artifactName: LanDrop-${version}-portable.${ext}
